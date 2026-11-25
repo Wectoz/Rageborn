@@ -818,7 +818,10 @@ local function BuildGallery()
         t:SetScript("OnEnter", function() if not t.current then t.edge(C.secondary) end end)
         t:SetScript("OnLeave", function() p.Mark() end)
         t:SetScript("OnClick", function()
-            ns.DB:Alert(key()).style = style.key
+            local opt = ns.DB:Alert(key())
+            opt.style = style.key
+            -- a plain shape is nothing without its icon: turn it on with the design
+            if style.family == "shape" and style.key ~= "vignette" then opt.showIcon = true end
             ns.Alerts:Apply(key()); ns.Engine:Refresh()
             p.Mark()
         end)

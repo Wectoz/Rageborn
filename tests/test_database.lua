@@ -167,8 +167,8 @@ return {
   end
   assert(DB:Alert("shieldWall").showIcon == true and DB:Alert("battleShout").showIcon == true and DB:Alert("sunder").showIcon == true)
   assert(DB:Alert("overpower").showIcon == false and DB:Alert("interrupt").showIcon == false and DB:Alert("lowHealth").showIcon == false) end},
-{"an old save without place loads with auto and keeps its icon and timer choices", function()
-  fresh({profiles = {P = {alerts = {overpower = {showIcon = true, showTimer = true}, shieldWall = {showIcon = false, style = "ring"}}}},
+{"a save without place loads with auto and keeps its icon and timer choices", function()
+  fresh({profiles = {P = {defaultsV = 2, alerts = {overpower = {showIcon = true, showTimer = true}, shieldWall = {showIcon = false, style = "ring"}}}},
          chars = {["Bob-Realm"] = "P"}})
   local a, w = DB:Alert("overpower"), DB:Alert("shieldWall")
   assert(a.place == "auto" and w.place == "auto" and DB:Profile().iconAll == false and DB:Profile().timerAll == false)
@@ -241,6 +241,16 @@ return {
   assert(not DB:Export("Bob-Realm"):find("minimap") and not DB:Export("Bob-Realm"):find("window"))
   assert(DB:Import("In", DB:Export("Bob-Realm")) == true)
   assert(RagebornDB.profiles.In.minimap.hide == false and RagebornDB.profiles.In.window.x == 0) end},
+{"a profile from the first betas is brought once to the effect-only defaults and squares", function()
+  fresh({ profiles = { ["Bob-Realm"] = { alerts = {
+    overpower = { showIcon = true, showTimer = true, showName = true },
+    shieldWall = { style = "ring", showIcon = true, showTimer = true },
+    recklessness = { style = "bar", showTimer = true } } } }, chars = {} })
+  local o, s, r = DB:Alert("overpower"), DB:Alert("shieldWall"), DB:Alert("recklessness")
+  assert(o.showTimer == false and o.showName == false and s.style == "square" and s.showIcon == true and s.showTimer == false)
+  assert(r.style == "bar")                                   -- a design the player chose stays
+  o.showTimer = true; DB:Init("Bob-Realm"); assert(DB:Alert("overpower").showTimer == true)   -- only once
+  fresh(nil); assert(DB:Profile().defaultsV == 2) end},
 {"every alert a preset names exists", function()
   for name, set in pairs(DB.PRESET_ALERTS) do
     for key in pairs(set) do assert(ns.Data.BY_KEY[key], name .. " " .. key) end

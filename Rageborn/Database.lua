@@ -42,7 +42,7 @@ local function alertDefaults(def, index, count)
 end
 
 local function profileDefaults()
-    local p = { enabled = true, scale = 1, iconAll = false, timerAll = false, sounds = false, critSound = "none", glowEveryMacroSpell = false, window = { x = 0, y = 0, scale = 1, headFont = "friz", textFont = "arial" }, minimap = { angle = 200, hide = false }, alerts = {} }
+    local p = { enabled = true, scale = 1, iconAll = false, timerAll = false, defaultsV = 2, sounds = false, critSound = "none", glowEveryMacroSpell = false, window = { x = 0, y = 0, scale = 1, headFont = "friz", textFont = "arial" }, minimap = { angle = 200, hide = false }, alerts = {} }
     local count, index = {}, {}
     for _, def in ipairs(Data.ALERTS) do count[def.group] = (count[def.group] or 0) + 1 end
     for _, def in ipairs(Data.ALERTS) do
@@ -96,6 +96,20 @@ local function repair(name)
     if type(db.profiles[name]) ~= "table" then db.profiles[name] = {} end
     -- settings saved by an older version, before the defaults fill the gaps
     local saved = db.profiles[name].alerts
+    -- Profiles from the first betas showed icon and timer on everything and drew cooldowns as
+    -- rings. Once, bring them to the defaults the owner settled on after seeing it in game:
+    -- the effect only, squares for cooldowns. What the player changes afterwards is kept.
+    if type(saved) == "table" and db.profiles[name].defaultsV == nil then
+        for key, a in pairs(saved) do
+            local def = Data.BY_KEY[key]
+            if type(a) == "table" and def then
+                local fresh = alertDefaults(def, 1, 1)
+                a.showIcon, a.showTimer, a.showName = fresh.showIcon, false, false
+                if a.style == "ring" and def.defaultStyle == "square" then a.style = "square" end
+            end
+        end
+    end
+    db.profiles[name].defaultsV = 2
     for key, a in pairs(type(saved) == "table" and saved or {}) do
         local def = Data.BY_KEY[key]
         if type(a) == "table" and def then
