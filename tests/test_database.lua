@@ -150,6 +150,19 @@ return {
   assert(n2.DB:Alert("overpower").style == "paint:overpower_side1"); assert(n2.DB:Alert("shieldWall").style == "square")
   -- painted art is the effect alone; a plain shape keeps its icon
   assert(n2.DB:Alert("overpower").showIcon == false and n2.DB:Alert("shieldWall").showIcon == true) end},
+{"art themed on the spell's icon replaces an old default once, and never a design the player chose", function()
+  local n2 = Stub.load("Util.lua", {}); Stub.load("Locale.lua", n2); Stub.load("Data.lua", n2)
+  n2.Styles = { DefaultFor = function(def) return (def.key == "shieldWall" or def.key == "lastStand" or def.key == "overpower") and "paint:themed_" .. def.key .. "_side1" or def.defaultStyle end }
+  Stub.load("Database.lua", n2)
+  RagebornDB = {profiles = {P = {defaultsV = 2, alerts = {shieldWall = {style = "square", showIcon = true, x = -70, y = -200},
+    overpower = {style = "paint:overpower_side1"}, lastStand = {style = "ring", x = 35}}}}, chars = {["Bob-Realm"] = "P"}}
+  n2.DB:Init("Bob-Realm")
+  local w, o, l = n2.DB:Alert("shieldWall"), n2.DB:Alert("overpower"), n2.DB:Alert("lastStand")
+  assert(w.style == "paint:themed_shieldWall_side1" and w.showIcon == false and w.x == 0 and w.y == 0 and w.color.r == 1 and w.color.b == 1)
+  assert(o.style == "paint:themed_overpower_side1" and l.style == "ring" and l.x == 35)
+  assert(n2.DB:Alert("recklessness").style == "square" and n2.DB:Alert("recklessness").themed == nil)
+  w.style = "square"; n2.DB:Init("Bob-Realm"); assert(n2.DB:Alert("shieldWall").style == "square")
+  RagebornDB = nil; n2.DB:Init("Bob-Realm"); assert(n2.DB:Alert("shieldWall").themed == true) end},
 {"alert defaults for the look", function()
   fresh(nil); local a = DB:Alert("overpower")
   assert(a.side == "both" and a.recolor == false)

@@ -33,6 +33,7 @@ local function alertDefaults(def, index, count)
         x = x, y = centred and 0 or GROUP_Y[def.group] or 0, spread = 1,
         side = "both", recolor = false,   -- two-sided art: which side; painted art: tint it
         place = "auto",                   -- painted art: "auto" (as designed) | "sides" | "top"
+        themed = style:find("^paint:themed_") and true or nil,   -- see repair()
         -- only the effect; profile.iconAll / timerAll switch the icon / timer on everywhere
         showIcon = ICON_SHAPE[style] or false, showName = false, showTimer = false,
         sound = "none", combatOnly = def.combatOnly or false,
@@ -117,6 +118,15 @@ local function repair(name)
             if a.onScreen == nil and type(a.opacity) == "number" then a.onScreen = a.opacity ~= 0 end
             -- an alert that gained a threshold was saved with 0: take the new default
             if def.defaultThreshold and a.threshold == 0 then a.threshold = nil end
+            -- Art themed on the spell's icon arrives alert by alert. The first time an alert has
+            -- it, an alert still on its old default design takes it; a design the player chose stays.
+            local fresh = alertDefaults(def, 1, 1)
+            if fresh.themed and not a.themed then
+                a.themed = true
+                if a.style == def.defaultStyle or a.style == "paint:" .. key .. "_side1" then
+                    a.style, a.color, a.x, a.y, a.showIcon = fresh.style, fresh.color, fresh.x, fresh.y, fresh.showIcon
+                end
+            end
         end
     end
     U.DeepMerge(db.profiles[name], profileDefaults())

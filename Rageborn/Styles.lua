@@ -100,8 +100,10 @@ end
 
 -- The style a new profile gives an alert: its first painted side design when it has one.
 function Styles.DefaultFor(def)
-    local key = "paint:" .. def.key .. "_side1"
-    if Styles.Get(key) then return key end
+    -- Art themed on the spell's own icon wins over the older generic piece.
+    for _, key in ipairs({ "paint:themed_" .. def.key .. "_side1", "paint:" .. def.key .. "_side1" }) do
+        if Styles.Get(key) then return key end
+    end
     return def.defaultStyle
 end
 

@@ -38,6 +38,14 @@ for dir in docs/art/legacy/*/; do
   for f in "$dir$key"_top*.png; do [ -f "$f" ] || continue
     n=$(basename "$f" .png | sed 's/.*_top//'); conv "$f" "legacy_${key}_top$n" "$key" top 512 256 "$(name "$key"): above $n" ", legacy = true" $LIFT; done
 done
+# docs/art/themed: one motif per alert, taken from the spell's icon, in a modern and a legacy rendering.
+for dir in docs/art/themed/*/; do
+  key=$(basename "$dir")
+  f="$dir${key}_modern_side1.png"; [ -f "$f" ] && conv "$f" "themed_${key}_side1" "$key" sides 256 512 "$(name "$key"): themed sides"
+  f="$dir${key}_modern_top1.png";  [ -f "$f" ] && conv "$f" "themed_${key}_top1" "$key" top 512 256 "$(name "$key"): themed above"
+  f="$dir${key}_legacy_side1.png"; [ -f "$f" ] && conv "$f" "legacy_themed_${key}_side1" "$key" sides 256 512 "$(name "$key"): themed sides" ", legacy = true" $LIFT
+  f="$dir${key}_legacy_top1.png";  [ -f "$f" ] && conv "$f" "legacy_themed_${key}_top1" "$key" top 512 256 "$(name "$key"): themed above" ", legacy = true" $LIFT
+done
 for f in docs/art/pilot/*_[0-9].png docs/art/batch/*/*_[0-9].png; do [ -f "$f" ] || continue
   base=$(basename "$f" .png); key=${base%_*}; n=${base##*_}
   conv "$f" "${key}_emblem$n" "$key" emblem 256 256 "$(name "$key"): emblem $n"

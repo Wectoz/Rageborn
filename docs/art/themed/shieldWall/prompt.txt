@@ -1,0 +1,29 @@
+You are the art director and the artist. Design and paint four pieces of game UI art with your image generation tool and save them in the current directory.
+
+Context: "Rageborn" is a World of Warcraft addon for warriors. When something important happens in a fight it shows glowing art AROUND the player's character: one piece to the left of the character with its mirror image on the right, or one piece arching above the head. The art never covers the character. This alert is: Shield Wall (the warrior raises his shield and takes far less damage for a few seconds)
+
+THE MOTIF COMES FROM THE SPELL'S ICON. The file icon.jpg in this directory is the in-game icon of this ability (if the file is missing, work from the ability's name and what it does). Look at it first. A player must connect the effect with that button at a glance, so build all four pieces on the same subject and the same colours as the icon: if the icon shows a wall of shields, paint shields; a skull, a skull; a blade, that blade; a fist, a fist. Decide ONE motif and use it for all four pieces. Do not copy the icon's pixels or its square frame: redraw its subject as an effect that wraps around a character. Original painting only; no logos, no text.
+
+Two renderings of that one motif:
+A. MODERN: high definition. Crisp, detailed, confident painting with bright glowing edges and a hot core, like a current game's spell effect. Clean and readable, not noisy: no clouds of sparks, no lens flare, nothing that looks machine-generated or generic. The motif must be unmistakable.
+B. LEGACY: standard definition, as if it shipped with the game around 2004-2010, like the old "spell activation overlay" proc textures. The SAME motif and colours as A, but painted with broad, soft, streaky brush strokes that fade out at the edges; a little blurry and low-resolution, as if painted at 256x512 and enlarged; flat tones with a lighter core; loose and visibly hand-made. No crisp edges, no fine detail, no gloss.
+
+Rules for every image:
+- Background pure flat black (#000000) with nothing in it: the art is drawn with additive blending, so black is transparent. No vignette, haze, ground or scenery.
+- Keep the whole design at least 5% away from every edge: nothing may be cut off.
+- Bright enough to read on a green outdoor scene: a strong mid-tone, not a dim smear.
+- Readable when shrunk to one eighth of its size.
+- No text, letters, numbers, borders, frames, UI chrome, logos or characters. A skull is allowed where the icon shows one.
+
+SIDE pieces: tall portrait, 1024 wide x 1536 high. This is the piece LEFT of the character: a tall shape curved like an opening parenthesis "(" that bulges toward the LEFT edge, with its ends curling toward the RIGHT. Keep the RIGHT 35% of the image black and empty: the character stands there.
+TOP pieces: wide landscape, 1536 wide x 1024 high. This floats ABOVE the head: a wide shape arched like a crown, highest in the middle, both ends curving DOWN. Keep the BOTTOM-CENTRE 35% black and empty.
+
+Save exactly these four PNG files:
+1. shieldWall_modern_side1.png
+2. shieldWall_modern_top1.png
+3. shieldWall_legacy_side1.png
+4. shieldWall_legacy_top1.png
+
+How to work: look at icon.jpg and name the motif. Paint each piece, then LOOK at it and judge it honestly: does it show the icon's subject at a glance, and does it match its rendering (A crisp and HD, B soft and SD)? Repaint a piece that fails, up to three attempts each. Delete any other files you made (keep icon.jpg).
+
+Reply with: the motif in one line, then one line per file with its pixel size and what it shows.

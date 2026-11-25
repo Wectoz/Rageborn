@@ -224,9 +224,18 @@ return {
   for _, p in ipairs(ns.PAINTED) do assert(Styles.Get("paint:" .. p.file).era == (p.legacy and "legacy" or "modern"), p.file) end
   assert(#Styles.List("overpower", "modern") == n.modern and #Styles.List("overpower", "legacy") == n.legacy)
   for _, d in ipairs(Styles.List("overpower", "legacy")) do assert(d.era == "legacy", d.key) end end},
-{"DefaultFor: the alert's first side design when it has one, else the definition's style", function()
-  assert(Styles.DefaultFor({key = "overpower", defaultStyle = "gameArt"}) == "paint:overpower_side1")
-  assert(Styles.DefaultFor({key = "shieldWall", defaultStyle = "ring"}) == "ring") end},
+{"DefaultFor: art themed on the spell's icon, else the alert's first side design, else the definition's style", function()
+  for _, key in ipairs({"overpower", "shieldWall"}) do
+    local themed, plain = "paint:themed_" .. key .. "_side1", "paint:" .. key .. "_side1"
+    local want = Styles.Get(themed) and themed or Styles.Get(plain) and plain or "ring"
+    assert(Styles.DefaultFor({key = key, defaultStyle = "ring"}) == want, key)
+  end
+  Styles.Register({key = "paint:themed_zz_side1", family = "painted", label = "t", build = function() end})
+  Styles.Register({key = "paint:zz_side1", family = "painted", label = "p", build = function() end})
+  Styles.Register({key = "paint:yy_side1", family = "painted", label = "p", build = function() end})
+  assert(Styles.DefaultFor({key = "zz", defaultStyle = "ring"}) == "paint:themed_zz_side1")
+  assert(Styles.DefaultFor({key = "yy", defaultStyle = "ring"}) == "paint:yy_side1")
+  assert(Styles.DefaultFor({key = "nothingPainted", defaultStyle = "ring"}) == "ring") end},
 {"every painted file exists as a 32-bit TGA of the listed size", function()
   for _, p in ipairs(ns.PAINTED) do
     local f = assert(io.open("Rageborn/Media/Art/" .. p.file .. ".tga", "rb"), p.file .. " missing")
