@@ -24,6 +24,7 @@ L.STYLE_FRAME = "Pulsing frame"
 L.STYLE_BAR = "Bar"
 L.STYLE_VIGNETTE = "Screen edges"
 L.STYLE_GAME_ART = "Game art (this proc's own)"
+L.STYLE_SQUARE = "Square"
 
 L.SOUND_NONE = "None"
 L.SOUND_RAID_WARNING = "Raid warning"

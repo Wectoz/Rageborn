@@ -39,7 +39,7 @@ Data.STANCE = { battle = 1, defensive = 2, berserker = 3 }
 Data.GROUPS = { "procs", "reminders", "defensives", "offensives", "lowHealth", "target" }
 
 local DEFAULT_STYLE = {
-    procs = "gameArt", reminders = "frame", defensives = "ring", offensives = "ring",
+    procs = "gameArt", reminders = "frame", defensives = "square", offensives = "square",
     lowHealth = "vignette", target = "bar",
 }
 

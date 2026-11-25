@@ -4,7 +4,7 @@ local Data = ns.Data
 local function set(...) local s = {}; for _, v in ipairs({...}) do s[v] = true end; return s end
 local KINDS = set("usable", "reminder", "active", "lowHealth", "debuff", "buff")
 local GROUPS = set("procs", "reminders", "defensives", "offensives", "lowHealth", "target")
-local STYLES = set("gameArt", "arcs", "frame", "ring", "vignette", "bar")
+local STYLES = set("gameArt", "arcs", "frame", "square", "vignette", "bar")
 return {
 {"there are alerts", function() assert(#Data.ALERTS >= 22, #Data.ALERTS) end},
 {"keys are unique and BY_KEY matches", function()
@@ -35,6 +35,10 @@ return {
   local on = set("overpower", "revenge", "execute", "victoryRush", "interrupt", "battleShout",
                  "shieldWall", "lastStand", "recklessness", "deathWish", "lowHealth", "goreDrinker", "enrage", "demoPull", "racial", "fearBreak")
   for _, d in ipairs(Data.ALERTS) do assert(d.defaultOn == (on[d.key] or false), d.key) end end},
+{"defensives and offensives default to the square design", function()
+  for _, d in ipairs(Data.ALERTS) do
+    if d.group == "defensives" or d.group == "offensives" then assert(d.defaultStyle == "square", d.key) end
+  end end},
 {"spec values", function()
   assert(Data.BY_KEY.battleShout.defaultThreshold == 3); assert(Data.BY_KEY.lowHealth.defaultThreshold == 35)
   assert(Data.BY_KEY.overpower.window == 5 and Data.BY_KEY.victoryRush.window == 20)

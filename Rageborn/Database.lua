@@ -15,6 +15,8 @@ local watcher, waiting   -- the frame that hears talent changes; a switch waitin
 
 local GROUP_Y = { procs = 0, reminders = -140, defensives = -200, offensives = -260, lowHealth = 0, target = -320 }
 local COLOR = { gameArt = { 1, 1, 1 }, vignette = { 1, 0.1, 0.1 } }
+-- designs that are a plain shape around the icon: an empty outline without it
+local ICON_SHAPE = { ring = true, square = true, frame = true, bar = true }
 
 local function alertDefaults(def, index, count)
     local style = ns.Styles and ns.Styles.DefaultFor(def) or def.defaultStyle
@@ -30,7 +32,9 @@ local function alertDefaults(def, index, count)
         onScreen = def.defaultOpacity ~= 0,   -- false: sound and button glow only
         x = x, y = centred and 0 or GROUP_Y[def.group] or 0, spread = 1,
         side = "both", recolor = false,   -- two-sided art: which side; painted art: tint it
-        showIcon = not painted, showName = false, showTimer = true,
+        place = "auto",                   -- painted art: "auto" (as designed) | "sides" | "top"
+        -- only the effect; profile.iconAll / timerAll switch the icon / timer on everywhere
+        showIcon = ICON_SHAPE[style] or false, showName = false, showTimer = false,
         sound = "none", combatOnly = def.combatOnly or false,
         glow = true, glowStyle = "procLoop", glowColor = { r = 1, g = 0.85, b = 0.3 },
         stanceHint = true, threshold = def.defaultThreshold or 0,
@@ -38,7 +42,7 @@ local function alertDefaults(def, index, count)
 end
 
 local function profileDefaults()
-    local p = { enabled = true, scale = 1, sounds = false, critSound = "none", glowEveryMacroSpell = false, window = { x = 0, y = 0, scale = 1, headFont = "friz", textFont = "arial" }, minimap = { angle = 200, hide = false }, alerts = {} }
+    local p = { enabled = true, scale = 1, iconAll = false, timerAll = false, sounds = false, critSound = "none", glowEveryMacroSpell = false, window = { x = 0, y = 0, scale = 1, headFont = "friz", textFont = "arial" }, minimap = { angle = 200, hide = false }, alerts = {} }
     local count, index = {}, {}
     for _, def in ipairs(Data.ALERTS) do count[def.group] = (count[def.group] or 0) + 1 end
     for _, def in ipairs(Data.ALERTS) do
