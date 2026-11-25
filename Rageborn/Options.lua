@@ -20,7 +20,8 @@ local C = {
     hover = hex("3A2E30"), rule = hex("4A3536"), quiet = hex("8C7B78"), secondary = hex("C9B9AD"),
     ink = hex("EFE6D6"), ember = hex("D8372B"), emberGround = hex("3A1614"), bar = hex("5C1512"),
 }
--- The game's own fonts; the player picks one for headings and one for text.
+-- The game's own fonts; the player picks one for titles (the window's name, a page's title,
+-- a macro's name) and one for everything else.
 local FONTS = { { "friz", "Fonts\\FRIZQT__.TTF" }, { "morpheus", "Fonts\\MORPHEUS.TTF" },
                 { "skurri", "Fonts\\SKURRI.TTF" }, { "arial", "Fonts\\ARIALN.TTF" } }
 local WINDOW_SCALES = { 70, 80, 90, 100, 110, 120, 130 }
@@ -34,9 +35,20 @@ local applyWindow
 
 local FONT_FILE, lettered = {}, {}      -- lettered: everything with a font, { object, size, title }
 for _, f in ipairs(FONTS) do FONT_FILE[f[1]] = f[2] end
-local function fontFile(title)
+-- The window's own settings. Titles are in Morpheus unless the player chose otherwise: a
+-- profile from before that was the default says "friz", which is turned into "morpheus" once
+-- (fontsV marks it done, so Friz Quadrata picked on purpose afterwards is kept).
+local function windowOpt()
     local w = ns.DB:Profile().window
-    return FONT_FILE[title and w.headFont or w.textFont] or FONT_FILE[title and "friz" or "arial"]
+    if w.fontsV ~= 2 then
+        if w.headFont == nil or w.headFont == "friz" then w.headFont = "morpheus" end
+        w.fontsV = 2
+    end
+    return w
+end
+local function fontFile(title)
+    local w = windowOpt()
+    return FONT_FILE[title and w.headFont or w.textFont] or FONT_FILE[title and "morpheus" or "arial"]
 end
 local function SetFont(obj, size, title)
     lettered[#lettered + 1] = { obj, size, title }
@@ -92,6 +104,16 @@ local function Label(parent, x, y, size, c, text, w, title)
     return fs
 end
 
+-- Inside a scrolled area the wheel belongs to the scroller: a frame that takes the mouse
+-- (a button, a text box, a slider) would otherwise keep the wheel to itself. A scroller
+-- leaves Wheel on its child and on every frame it is handed, so what is built on those
+-- passes the wheel on too.
+local function wheel(frame, parent)
+    local pass = rawget(parent, "Wheel")
+    if pass then pass(frame) end
+    return frame
+end
+
 local function Rule(parent, x, y, w)
     local t = parent:CreateTexture(nil, "ARTWORK")
     t:SetColorTexture(C.rule[1], C.rule[2], C.rule[3], 1)
@@ -116,7 +138,7 @@ end
 -- Widgets. Each has Refresh() (re-read the setting) and Able(on).
 ----------------------------------------------------------------------
 local function Button(parent, x, y, w, label, onClick)
-    local b = CreateFrame("Button", nil, parent)
+    local b = wheel(CreateFrame("Button", nil, parent), parent)
     At(b, parent, x, y, w, 26)
     local fill, edge = Fill(b, C.control), Border(b, C.rule)
     b.text = Text(b, 13, C.ink)
@@ -143,7 +165,7 @@ local function Button(parent, x, y, w, label, onClick)
 end
 
 local function Check(parent, x, y, w, label, get, set)
-    local b = CreateFrame("Button", nil, parent)
+    local b = wheel(CreateFrame("Button", nil, parent), parent)
     At(b, parent, x, y, w, 26)
     local box = CreateFrame("Frame", nil, b)
     At(box, b, 0, 6, 14, 14)
@@ -153,6 +175,7 @@ local function Check(parent, x, y, w, label, get, set)
     tick:SetAllPoints(box)
     tick:SetColorTexture(C.ember[1], C.ember[2], C.ember[3], 1)
     local text = Label(b, 22, 6, 13, C.ink, label)
+    b.text, b.tick = text, tick
     b.on = true
     b:SetScript("OnEnter", function() edge(C.ink) end)
     b:SetScript("OnLeave", function() edge(C.rule) end)
@@ -173,7 +196,7 @@ local function Slider(parent, x, y, w, caption, min, max, step, fmt, get, set)
     Label(f, 0, 0, 11, C.secondary, caption)
     local value = Text(f, 12, C.ink)
     value:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
-    local s = CreateFrame("Slider", nil, f)
+    local s = wheel(CreateFrame("Slider", nil, f), parent)
     At(s, f, 0, 18, w, 13)
     s:SetOrientation("HORIZONTAL")
     local track = s:CreateTexture(nil, "BACKGROUND")
@@ -274,7 +297,7 @@ end
 
 -- items() -> { { key, label } }
 local function Dropdown(parent, x, y, w, items, get, set)
-    local b = CreateFrame("Button", nil, parent)
+    local b = wheel(CreateFrame("Button", nil, parent), parent)
     At(b, parent, x, y, w, 26)
     b.w = w
     local fill = Fill(b, C.control)
@@ -306,7 +329,7 @@ end
 -- get() -> {r, g, b}; set(r, g, b, cancelled). Opens the game's colour wheel; cancel restores.
 -- b.onOpen, when set, runs as the wheel opens.
 local function Swatch(parent, x, y, label, get, set)
-    local b = CreateFrame("Button", nil, parent)
+    local b = wheel(CreateFrame("Button", nil, parent), parent)
     At(b, parent, x, y, 80, 26)
     Label(b, 0, 6, 13, C.ink, label)
     local chip = CreateFrame("Frame", nil, b)
@@ -334,7 +357,7 @@ local function Swatch(parent, x, y, label, get, set)
 end
 
 local function Input(parent, x, y, w)
-    local e = CreateFrame("EditBox", nil, parent)
+    local e = wheel(CreateFrame("EditBox", nil, parent), parent)
     At(e, parent, x, y, w, 26)
     Fill(e, C.well)
     local edge = Border(e, C.rule)
@@ -351,7 +374,8 @@ local function Input(parent, x, y, w)
 end
 
 -- A clipped area scrolled with the mouse wheel, with a thin position mark at its right.
--- Set child.h to the height of what is inside, then call Sync().
+-- Set child.h to the height of what is inside, then call Sync(). Every frame made inside
+-- that takes the mouse goes through sf.Wheel (the widgets above do it by themselves).
 local function Scroller(parent, x, y, w, h)
     local sf = CreateFrame("ScrollFrame", nil, parent)
     At(sf, parent, x, y, w, h)
@@ -372,11 +396,17 @@ local function Scroller(parent, x, y, w, h)
             At(mark, parent, x + w + 4, y + (h - len) * sf.pos / over, 4, len)
         end
     end
-    sf:EnableMouseWheel(true)
-    sf:SetScript("OnMouseWheel", function(_, d)
+    local function onWheel(_, d)
         if popup then popup:Hide() end      -- its dropdown is about to move away under it
         sf.pos = sf.pos - d * 48; sf.Sync()
-    end)
+    end
+    function sf.Wheel(frame)
+        frame:EnableMouseWheel(true)
+        frame:SetScript("OnMouseWheel", onWheel)
+        frame.Wheel = sf.Wheel
+        return frame
+    end
+    sf.Wheel(sf); sf.Wheel(child)
     return sf, child
 end
 
@@ -388,6 +418,61 @@ local function Confirm(text, accept, fn)
     }
     StaticPopupDialogs.RAGEBORN_CONFIRM.button1 = accept
     StaticPopup_Show("RAGEBORN_CONFIRM", text, nil, fn)
+end
+
+----------------------------------------------------------------------
+-- The stage: a design at its true proportions around a dark figure
+----------------------------------------------------------------------
+-- The figure, in the alert's own units around its centre (where the character stands on
+-- screen): x, y, width, height. Head, neck, chest, arms, legs.
+local FIGURE = { { 0, 56, 26, 28 }, { 0, 39, 10, 6 }, { 0, 8, 54, 58 }, { -34, 2, 12, 62 }, { 34, 2, 12, 62 },
+                 { -14, -61, 22, 80 }, { 14, -61, 22, 80 } }
+-- How far a design reaches from its centre: side art stands SIDE_REACH away and top art
+-- TOP_REACH up, both times the spread, and is up to ART_HALF across from its own middle;
+-- icon, timer and name stay within CENTRE_W x CENTRE_H.
+local SIDE_REACH, TOP_REACH, ART_HALF, CENTRE_W, CENTRE_H = 150, 130, 64, 130, 184
+local SCREEN_H = 768        -- the screen's height in the game's units, for a full-screen design
+
+local function reach(sided, spread)
+    spread = spread or 1
+    return sided and math.max(CENTRE_W, SIDE_REACH * spread + ART_HALF) or CENTRE_W,
+           math.max(CENTRE_H, TOP_REACH * spread + ART_HALF)
+end
+
+-- st.world is what a preview is made on (Alerts:Preview) and centred in. st.Fit zooms the
+-- figure and the design together, out as far as it takes for the design to stay inside.
+local function Stage(parent, x, y, w, h)
+    local st = CreateFrame("Frame", nil, parent)
+    At(st, parent, x, y, w, h)
+    st:SetClipsChildren(true)       -- nothing is meant to reach the edge; a design that does stops there
+    local world = CreateFrame("Frame", nil, st)
+    world:SetSize(2, 2)
+    world:SetPoint("CENTER", st, "CENTER", 0, 0)
+    for _, part in ipairs(FIGURE) do            -- on the world itself: the preview, its child, draws over it
+        local t = world:CreateTexture(nil, "BACKGROUND")
+        t:SetColorTexture(C.control[1], C.control[2], C.control[3], 1)
+        t:SetSize(part[3], part[4])
+        t:SetPoint("CENTER", world, "CENTER", part[1], part[2])
+    end
+    st.world = world
+    local sideW, sideH = reach(true, 1)
+    local closest = math.min(w / 2 / sideW, h / 2 / sideH)     -- every design at its defaults is seen from here
+    -- frame: the preview. size: the alert's size on screen (1 = as drawn).
+    function st.Fit(frame, style, spread, size)
+        if style.key == "vignette" then         -- the whole screen: the stage is the screen
+            local z = h / SCREEN_H
+            world:SetScale(z)
+            frame:SetScale(1)
+            frame:SetSize(w / z, h / z)
+            return
+        end
+        size = math.max(0.1, size or 1)
+        local reachW, reachH = reach(style.sides or style.canPlace == true, spread)
+        world:SetScale(math.min(closest, w / 2 / (reachW * size), h / 2 / (reachH * size)))
+        frame:SetScale(size)
+        frame:SetSize(Styles.BASE_W, Styles.BASE_H)
+    end
+    return st
 end
 
 ----------------------------------------------------------------------
@@ -457,34 +542,38 @@ local function BuildGeneral()
 
     if ns.BETA then Label(p, 200, 90, 12, C.ember, L.BETA_NOTE, 640):SetWordWrap(false) end
     Heading(p, 200, 106, 640, L.OPT_TRACKING)
-    p.Add(Check(p, 200, 130, 300, L.OPT_ENABLE_ADDON, flag("enabled")))
-    p.Add(Slider(p, 520, 127, 300, L.OPT_GLOBAL_SCALE, 50, 200, 5, "%d%%",
+    p.Add(Check(p, 200, 128, 300, L.OPT_ENABLE_ADDON, flag("enabled")))
+    p.Add(Slider(p, 520, 125, 300, L.OPT_GLOBAL_SCALE, 50, 200, 5, "%d%%",
         function() return prof().scale * 100 end,
         function(v) prof().scale = v / 100; applyAll() end))
+    -- icon and timer on every alert; off, each alert shows its effect and says so itself
+    p.Add(Check(p, 200, 158, 310, L.OPT_ICON_ALL, flag("iconAll")))
+    p.Add(Check(p, 520, 158, 310, L.OPT_TIMER_ALL, flag("timerAll")))
+    Label(p, 200, 186, 12, C.secondary, L.OPT_PARTS_HELP, 640):SetWordWrap(false)
 
-    Heading(p, 200, 176, 640, L.OPT_SOUNDS)
-    p.Add(Check(p, 200, 200, 300, L.OPT_SOUNDS_ON, flag("sounds")))
-    Label(p, 200, 238, 13, C.ink, L.OPT_CRIT_SOUND)
-    p.Add(Dropdown(p, 344, 233, 200, soundItems, function() return prof().critSound end,
+    Heading(p, 200, 208, 640, L.OPT_SOUNDS)
+    p.Add(Check(p, 200, 230, 300, L.OPT_SOUNDS_ON, flag("sounds")))
+    Label(p, 200, 267, 13, C.ink, L.OPT_CRIT_SOUND)
+    p.Add(Dropdown(p, 344, 262, 200, soundItems, function() return prof().critSound end,
         function(v) prof().critSound = v; p.Refresh() end))
-    local play = p.Add(Button(p, 552, 233, 54, L.OPT_PLAY, function() ns.Sounds.Play(prof().critSound, true) end))
+    local play = p.Add(Button(p, 552, 262, 54, L.OPT_PLAY, function() ns.Sounds.Play(prof().critSound, true) end))
     function play.Refresh() play.Able(prof().critSound ~= "none") end
-    Label(p, 200, 266, 12, C.secondary, L.OPT_CRIT_HELP, 630)
+    Label(p, 200, 292, 12, C.secondary, L.OPT_CRIT_HELP, 630)
 
-    Heading(p, 200, 306, 640, L.OPT_MACRO_BUTTONS)
-    p.Add(Check(p, 200, 330, 500, L.OPT_GLOW_MACRO,
+    Heading(p, 200, 326, 640, L.OPT_MACRO_BUTTONS)
+    p.Add(Check(p, 200, 348, 500, L.OPT_GLOW_MACRO,
         flag("glowEveryMacroSpell", function() if ns.Bars and ns.Bars.Rescan then ns.Bars:Rescan() end end)))
-    Label(p, 200, 358, 12, C.secondary, L.OPT_GLOW_MACRO_HELP, 630)
+    Label(p, 200, 376, 12, C.secondary, L.OPT_GLOW_MACRO_HELP, 630)
 
-    Heading(p, 200, 398, 640, L.OPT_PLACEMENT)
-    local move = p.Add(Button(p, 200, 424, 128, moveLabel(), function()
+    Heading(p, 200, 410, 640, L.OPT_PLACEMENT)
+    local move = p.Add(Button(p, 200, 434, 128, moveLabel(), function()
         if inCombat() then p.Say(L.ERR_IN_COMBAT, true) return end
         ns.Mover:Toggle(not ns.Mover:IsOn()); p.Refresh()
     end))
     function move.Refresh() move.text:SetText(moveLabel()) end
-    p.Add(Button(p, 336, 424, 84, L.OPT_TEST_ALL, toggleTest))
-    Label(p, 430, 430, 12, C.secondary, L.OPT_MOVE_HELP, 260)
-    p.Add(Check(p, 700, 424, 140, L.OPT_MINIMAP, function() return not prof().minimap.hide end,
+    p.Add(Button(p, 336, 434, 84, L.OPT_TEST_ALL, toggleTest))
+    Label(p, 430, 440, 12, C.secondary, L.OPT_MOVE_HELP, 260)
+    p.Add(Check(p, 700, 434, 140, L.OPT_MINIMAP, function() return not prof().minimap.hide end,
         function(v) prof().minimap.hide = not v; if ns.Minimap then ns.Minimap:Apply() end; p.Refresh() end))
 
     p.statusY = 466
@@ -495,8 +584,8 @@ local function BuildGeneral()
     -- this window: its size and its two fonts
     local function windowSetting(x, w, labelX, label, name, items)
         Label(p, labelX, 517, 12, C.secondary, label)
-        p.Add(Dropdown(p, x, 511, w, items, function() return prof().window[name] end,
-            function(v) prof().window[name] = v; applyWindow(); p.Refresh() end)).up = true
+        p.Add(Dropdown(p, x, 511, w, items, function() return windowOpt()[name] end,
+            function(v) windowOpt()[name] = v; applyWindow(); p.Refresh() end)).up = true
     end
     local function fontItems()
         local items = {}
@@ -514,7 +603,9 @@ local function BuildGeneral()
 end
 
 ---------------------------------------------------------------- Alert
-local PREVIEW_SCALE = 0.3
+-- Two columns down to y 354: the controls on the left (x 200-520), the stage on the right
+-- (x 536-840). Under them, behaviour on the left and the button glow on the right.
+local PLACES = { "auto", "sides", "top" }
 
 local function BuildAlert()
     local p = Page("", "")
@@ -523,6 +614,7 @@ local function BuildAlert()
     local function opt() return ns.DB:Alert(key()) end
     local function def() return Data.BY_KEY[key()] end
     local function style() return Styles.Get(Styles.Resolve(opt().style)) end
+    local function everywhere(name) return ns.DB:Profile()[name] == true end      -- "on every alert", from General
     local function changed() ns.Alerts:Apply(key()); ns.Engine:Refresh(); p.Refresh() end
     local function field(name)
         return function() return opt()[name] end, function(v) opt()[name] = v; changed() end
@@ -538,81 +630,104 @@ local function BuildAlert()
     local only = {}
     local function when(control, test) only[control] = test; return p.Add(control) end
 
-    p.Add(Check(p, 200, 103, 100, L.OPT_ENABLED, field("enabled")))
+    local about = Label(p, 200, 92, 12, C.secondary, "", 320)     -- what it is and when it shows
+    if about.SetMaxLines then about:SetMaxLines(2) end      -- two lines: a third would land on the tick boxes
+    p.Add(Check(p, 200, 122, 100, L.OPT_ENABLED, field("enabled")))
     -- off: sound and button glow only. An opacity of 0 was the old way to say so.
-    p.Add(Check(p, 310, 103, 160, L.OPT_ON_SCREEN, function() return opt().onScreen end, function(v)
+    p.Add(Check(p, 310, 122, 160, L.OPT_ON_SCREEN, function() return opt().onScreen end, function(v)
         opt().onScreen = v
         if v and opt().opacity == 0 then opt().opacity = 1 end
         changed()
     end))
-    Label(p, 200, 139, 11, C.secondary, L.OPT_DESIGN:upper())
-    local about = Label(p, 200, 90, 12, C.secondary, "", 410)     -- what it is and when it shows
-    about:SetWordWrap(false)        -- one line: a second would land on the tick boxes
-    local styleName = Label(p, 200, 154, 13, C.ink, "")
-    p.Add(Button(p, 200, 177, 124, L.OPT_BROWSE, function() Options:Select("gallery", key()) end))
+    Label(p, 200, 152, 11, C.secondary, L.OPT_DESIGN:upper())
+    local styleName = Label(p, 200, 167, 13, C.ink, "", 188)
+    styleName:SetWordWrap(false)
+    p.Add(Button(p, 396, 156, 124, L.OPT_BROWSE, function() Options:Select("gallery", key()) end))
 
+    -- the stage: the alert around a figure, as on screen
     local well = CreateFrame("Frame", nil, p)
-    At(well, p, 622, 54, 218, 142)
+    At(well, p, 536, 54, 304, 300)
     Fill(well, C.well); Border(well, C.rule)
-    Label(well, 10, 7, 11, C.secondary, L.OPT_PREVIEW:upper())
-    local stage = CreateFrame("Frame", nil, well)
-    At(stage, well, 10, 25, 198, 107)
-    stage:SetClipsChildren(true)
+    Label(well, 10, 6, 11, C.secondary, L.OPT_PREVIEW:upper())
+    local stage = Stage(well, 2, 22, 300, 276)
 
-    Heading(p, 200, 212, 640, L.OPT_APPEARANCE)
+    Heading(p, 200, 188, 320, L.OPT_APPEARANCE)
     local firstLook = #p.controls + 1       -- the appearance controls: greyed out when nothing is drawn
     -- Painted art keeps its own colours until one is picked on the wheel: picking turns Tint
     -- on, cancelling the wheel puts Tint back as it was.
     local getColour, setColour = colour("color")
     local tintBefore
-    local swatch = p.Add(Swatch(p, 200, 239, L.OPT_COLOUR, getColour, function(r, g, b, cancelled)
+    local swatch = p.Add(Swatch(p, 200, 210, L.OPT_COLOUR, getColour, function(r, g, b, cancelled)
         if cancelled then opt().recolor = tintBefore
         elseif style().family == "painted" then opt().recolor = true end
         setColour(r, g, b)
     end))
     function swatch.onOpen() tintBefore = opt().recolor end
-    when(Check(p, 290, 239, 64, L.OPT_TINT, field("recolor")), function() return style().family == "painted" end)
-    when(Slider(p, 360, 236, 200, L.OPT_SIZE, 50, 200, 5, "%d%%", percent("size")),
-        function() return style().key ~= "vignette" end)
-    p.Add(Slider(p, 590, 236, 250, L.OPT_OPACITY, 0, 100, 5, "%d%%", percent("opacity")))
-    when(Slider(p, 200, 278, 150, L.OPT_SPREAD, 50, 200, 5, "%d%%", percent("spread")),
-        function() return style().sides end)
-    when(Dropdown(p, 360, 281, 96, function()
+    when(Check(p, 290, 210, 64, L.OPT_TINT, field("recolor")), function() return style().family == "painted" end)
+    local sided = function() return style().sides end
+    when(Dropdown(p, 370, 210, 150, function()
             local items = {}
             for _, s in ipairs(SIDES) do items[#items + 1] = { key = s, label = L["OPT_SIDE_" .. s] } end
             return items
-        end, field("side")), function() return style().sides end)
-    p.Add(Check(p, 476, 281, 90, L.OPT_ICON, field("showIcon")))
-    p.Add(Check(p, 572, 281, 90, L.OPT_NAME, field("showName")))
-    p.Add(Check(p, 668, 281, 100, L.OPT_TIMER, field("showTimer")))
+        end, field("side")), sided)
+    when(Slider(p, 200, 242, 150, L.OPT_SIZE, 50, 200, 5, "%d%%", percent("size")),
+        function() return style().key ~= "vignette" end)
+    p.Add(Slider(p, 370, 242, 150, L.OPT_OPACITY, 0, 100, 5, "%d%%", percent("opacity")))
+    when(Slider(p, 200, 280, 150, L.OPT_SPREAD, 50, 200, 5, "%d%%", percent("spread")), sided)
+    -- where the art goes, for a design that can be drawn at the sides or above
+    local movable = function() return style().canPlace == true end
+    only[Label(p, 370, 280, 11, C.secondary, L.OPT_PLACE:upper())] = movable
+    when(Dropdown(p, 370, 294, 150, function()
+            local items = {}
+            for _, k in ipairs(PLACES) do items[#items + 1] = { key = k, label = L["OPT_PLACE_" .. k] } end
+            return items
+        end, function() return opt().place or "auto" end, function(v) opt().place = v; changed() end), movable)
+    -- icon and timer: the alert's own choice, unless General shows them on every alert
+    local _, setIcon = field("showIcon")
+    local _, setTimer = field("showTimer")
+    local icon = p.Add(Check(p, 200, 326, 90, L.OPT_ICON,
+        function() return everywhere("iconAll") or opt().showIcon end, setIcon))
+    p.Add(Check(p, 300, 326, 90, L.OPT_NAME, field("showName")))
+    local timer = p.Add(Check(p, 400, 326, 110, L.OPT_TIMER,
+        function() return everywhere("timerAll") or opt().showTimer end, setTimer))
     local lastLook = #p.controls
 
-    Heading(p, 200, 322, 640, L.OPT_BEHAVIOUR)
-    Label(p, 200, 347, 13, C.ink, L.OPT_SOUND)
-    p.Add(Dropdown(p, 250, 342, 150, soundItems, field("sound")))
-    local play = p.Add(Button(p, 408, 342, 54, L.OPT_PLAY, function() ns.Sounds.Play(opt().sound, true) end))
+    Heading(p, 200, 360, 310, L.OPT_BEHAVIOUR)
+    Label(p, 200, 387, 13, C.ink, L.OPT_SOUND)
+    p.Add(Dropdown(p, 250, 382, 150, soundItems, field("sound")))
+    local play = p.Add(Button(p, 408, 382, 54, L.OPT_PLAY, function() ns.Sounds.Play(opt().sound, true) end))
     function play.Refresh() play.Able(opt().sound ~= "none") end
-    p.Add(Check(p, 483, 342, 145, L.OPT_COMBAT_ONLY, field("combatOnly")))
-    when(Check(p, 686, 342, 150, L.OPT_STANCE_HINT, field("stanceHint")), function() return def().stances end)
+    p.Add(Check(p, 200, 412, 150, L.OPT_COMBAT_ONLY, field("combatOnly")))
+    when(Check(p, 356, 412, 154, L.OPT_STANCE_HINT, field("stanceHint")), function() return def().stances end)
     for alert, t in pairs(THRESHOLD) do
-        when(Slider(p, 200, 370, 262, L["OPT_THRESHOLD_" .. alert], t[1], t[2], 1, t[3], field("threshold")),
+        when(Slider(p, 200, 442, 262, L["OPT_THRESHOLD_" .. alert], t[1], t[2], 1, t[3], field("threshold")),
             function() return key() == alert end)
     end
 
-    local glowHead = Heading(p, 200, 406, 640, L.OPT_GLOW_HEAD)
+    local glowHead = Heading(p, 530, 360, 310, L.OPT_GLOW_HEAD)
     local hasButton = function() return def().spells ~= nil and def().kind ~= "buff" end
     only[glowHead] = hasButton
-    when(Check(p, 200, 430, 150, L.OPT_GLOW, field("glow")), hasButton)
-    local kind = when(Dropdown(p, 360, 430, 200, function()
+    when(Check(p, 530, 382, 150, L.OPT_GLOW, field("glow")), hasButton)
+    local kind = when(Dropdown(p, 530, 416, 150, function()
             local items = {}
             for _, k in ipairs(ns.Glow and ns.Glow.STYLES or GLOW_KINDS) do
                 items[#items + 1] = { key = k, label = L["GLOW_" .. k] }
             end
             return items
         end, field("glowStyle")), hasButton)
-    local glowColour = when(Swatch(p, 590, 430, L.OPT_COLOUR, colour("glowColor")), hasButton)
+    -- an action button with the alert's spell, lit by the real glow while Glow is ticked.
+    -- A frame of our own: the glow is its child and draws over the icon.
+    local sample = CreateFrame("Frame", nil, p)
+    At(sample, p, 694, 411, 36, 36)
+    Fill(sample, C.well); Border(sample, C.rule)
+    local sampleIcon = sample:CreateTexture(nil, "ARTWORK")
+    sampleIcon:SetPoint("TOPLEFT", sample, "TOPLEFT", 1, -1); sampleIcon:SetPoint("BOTTOMRIGHT", sample, "BOTTOMRIGHT", -1, 1)
+    sampleIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    only[sample] = hasButton
+    local glowColour = when(Swatch(p, 748, 416, L.OPT_COLOUR, colour("glowColor")), hasButton)
+    p:SetScript("OnHide", function() if ns.Glow then ns.Glow:Hide(sample) end end)     -- nothing animates unseen
 
-    p.statusY = 468
+    p.statusY = 478
     Rule(p, 200, 499, 640)
     local placeable = function() return style().key ~= "vignette" end
     local move = when(Button(p, 200, 511, 122, moveLabel(), function()
@@ -634,23 +749,34 @@ local function BuildAlert()
         refreshControls()
         kind.Able(o.glow); glowColour.Able(o.glow)
         for i = firstLook, lastLook do p.controls[i].Able(o.onScreen) end
+        icon.Able(o.onScreen and not everywhere("iconAll"))
+        timer.Able(o.onScreen and not everywhere("timerAll"))
 
         local st = style()
         styleName:SetText((st.label or st.key) .. "  (" .. L["OPT_ERA_" .. st.era] .. ")")
         p.Say(st.key ~= o.style and L.OPT_DESIGN_GONE:format(st.label or st.key) or nil)
         if not previews[d.key] then
-            previews[d.key] = ns.Alerts:Preview(d.key, stage)
-            previews[d.key]:SetPoint("CENTER", stage, "CENTER", 0, 0)
+            previews[d.key] = ns.Alerts:Preview(d.key, stage.world)
+            previews[d.key]:SetPoint("CENTER", stage.world, "CENTER", 0, 0)
         end
         for k, f in pairs(previews) do f:SetShown(k == d.key) end
-        previews[d.key]:SetScale(PREVIEW_SCALE * math.max(0.5, o.size or 1))
+        stage.Fit(previews[d.key], st, o.spread, (o.size or 1) * (ns.DB:Profile().scale or 1))
+
+        -- the sample button: the glow as chosen, while Glow is ticked and the page is on screen
+        local lit = hasButton() and o.glow == true
+        sampleIcon:SetTexture(ns.Alerts:Icon(d.key))
+        sampleIcon:SetDesaturated(not lit)
+        sampleIcon:SetAlpha(lit and 1 or 0.45)
+        if ns.Glow then
+            local c = o.glowColor
+            if lit and p:IsVisible() then ns.Glow:Show(sample, o.glowStyle, c.r, c.g, c.b) else ns.Glow:Hide(sample) end
+        end
     end
     return p
 end
 
 ---------------------------------------------------------------- Gallery
-local TILE_SCALE = 0.26
-local FAMILIES = { "painted", "shape", "game" }
+local TILE, TILE_GAP_X, TILE_GAP_Y, PER_ROW = 190, 28, 12, 3       -- a tile is TILE wide, TILE + 24 tall
 local ERAS = { "modern", "legacy" }
 
 local function BuildGallery()
@@ -671,25 +797,24 @@ local function BuildGallery()
         tabs[e] = line
     end
     local sf, child = Scroller(p, 200, 148, 626, 395)
-    for _, family in ipairs(FAMILIES) do heads[family] = Heading(child, 0, 0, 626, L["OPT_FAMILY_" .. family]) end
 
     local function tile(style)
-        local t = CreateFrame("Button", nil, child)
-        t:SetSize(120, 144)
+        local t = sf.Wheel(CreateFrame("Button", nil, child))
+        t:SetSize(TILE, TILE + 24)
         local wellFrame = CreateFrame("Frame", nil, t)
-        At(wellFrame, t, 0, 0, 120, 120)
+        At(wellFrame, t, 0, 0, TILE, TILE)
         Fill(wellFrame, C.well)
-        wellFrame:SetClipsChildren(true)
         t.edge = Border(wellFrame, C.rule)
         t.ground = t:CreateTexture(nil, "BACKGROUND")
-        At(t.ground, t, 0, 120, 120, 24)
+        At(t.ground, t, 0, TILE, TILE, 24)
         local text = Text(t, 12, C.ink)
-        text:SetPoint("TOPLEFT", t, "TOPLEFT", 5, -125); text:SetPoint("RIGHT", t, "RIGHT", -5, 0)
+        text:SetPoint("TOPLEFT", t, "TOPLEFT", 5, -(TILE + 5)); text:SetPoint("RIGHT", t, "RIGHT", -5, 0)
         text:SetWordWrap(false)
         text:SetText(style.label or style.key)
-        t.preview = ns.Alerts:Preview(key(), wellFrame, style.key)
-        t.preview:SetPoint("CENTER", wellFrame, "CENTER", 0, 0)
-        t.preview:SetScale(TILE_SCALE)
+        t.style = style
+        t.stage = Stage(wellFrame, 1, 1, TILE - 2, TILE - 2)      -- inside the border, which it would cover
+        t.preview = ns.Alerts:Preview(key(), t.stage.world, style.key)
+        t.preview:SetPoint("CENTER", t.stage.world, "CENTER", 0, 0)
         t:SetScript("OnEnter", function() if not t.current then t.edge(C.secondary) end end)
         t:SetScript("OnLeave", function() p.Mark() end)
         t:SetScript("OnClick", function()
@@ -725,21 +850,30 @@ local function BuildGallery()
             for _, t in pairs(tiles) do t:Hide() end
             for _, h in pairs(heads) do h:Hide() end
             local y, n, family = 0, 0, nil
+            local pitchX, pitchY = TILE + TILE_GAP_X, TILE + 24 + TILE_GAP_Y
             for _, style in ipairs(Styles.List(key(), era)) do
                 if style.family ~= family then
-                    if family then y = y + 24 + 156 * math.ceil(n / 4) end
+                    if family then y = y + 24 + pitchY * math.ceil(n / PER_ROW) end
                     family, n = style.family, 0
+                    -- a heading for whatever family the catalog has, known here or not
+                    heads[family] = heads[family]
+                        or Heading(child, 0, 0, 626, rawget(L, "OPT_FAMILY_" .. family) or family)
                     At(heads[family], child, 0, y, 626, 18):Show()
                 end
                 local t = tiles[style.key] or tile(style)
                 tiles[style.key] = t
                 ns.Alerts:Retarget(t.preview, key())
-                At(t, child, 160 * (n % 4), y + 22 + 156 * math.floor(n / 4)):Show()
+                At(t, child, pitchX * (n % PER_ROW), y + 22 + pitchY * math.floor(n / PER_ROW)):Show()
                 n = n + 1
             end
-            child.h = y + 24 + 156 * math.ceil(n / 4)
+            child.h = y + 24 + pitchY * math.ceil(n / PER_ROW)
             sf.pos = 0
             sf.Sync()
+        end
+        -- each design as the alert would draw it now (its spread), at the size it is drawn
+        local spread = ns.DB:Alert(key()).spread
+        for _, t in pairs(tiles) do
+            if t:IsShown() then t.stage.Fit(t.preview, t.style, spread, 1) end
         end
         p.Mark()
     end
@@ -784,14 +918,14 @@ local function BuildMacros()
     p:SetScript("OnHide", function() for _, r in pairs(rows) do r.said = nil end end)
 
     local function row(m)
-        local r = CreateFrame("Frame", nil, child)
+        local r = sf.Wheel(CreateFrame("Frame", nil, child))
         Rule(r, 0, 0, 624)
         r.icon = r:CreateTexture(nil, "ARTWORK")
         r.icon:SetSize(18, 18); r.icon:SetPoint("TOPLEFT", r, "TOPLEFT", 8, -10)
         r.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
         Label(r, 32, 10, 15, C.ink, M.Name(m), nil, true)
         Label(r, 8, 34, 13, C.secondary, L["MACRO_" .. m.key], 608)
-        local box = CreateFrame("EditBox", nil, r)
+        local box = sf.Wheel(CreateFrame("EditBox", nil, r))
         Fill(box, C.well); Border(box, C.rule)
         box:SetMultiLine(true)
         box:SetAutoFocus(false)
@@ -896,7 +1030,7 @@ local function BuildConsumables()
 
     -- one material of a recipe: "2x Gromsblood", with its own tooltip and shift-click
     local function mat(r, i)
-        local m = CreateFrame("Button", nil, r)
+        local m = sf.Wheel(CreateFrame("Button", nil, r))
         m.icon = m:CreateTexture(nil, "ARTWORK")
         m.icon:SetSize(14, 14); m.icon:SetPoint("LEFT", m, "LEFT", 0, 0)
         m.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
@@ -912,7 +1046,7 @@ local function BuildConsumables()
     end
 
     local function row(i)
-        local r = CreateFrame("Button", nil, child)
+        local r = sf.Wheel(CreateFrame("Button", nil, child))
         r.mats = {}
         local top = CreateFrame("Frame", nil, r)        -- the first line; the lines under it belong to it
         top:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0); top:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, 0); top:SetHeight(22)
@@ -1137,7 +1271,7 @@ local BUILD = { general = BuildGeneral, alert = BuildAlert, gallery = BuildGalle
 -- The window and its rail
 ----------------------------------------------------------------------
 local function RailRow(parent, x, y, w, label, inset, page, key)
-    local b = CreateFrame("Button", nil, parent)
+    local b = wheel(CreateFrame("Button", nil, parent), parent)
     At(b, parent, x, y, w, 24)
     b.fill = b:CreateTexture(nil, "BACKGROUND")
     b.fill:SetAllPoints(b)
