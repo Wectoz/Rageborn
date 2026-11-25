@@ -57,6 +57,7 @@ L.CRIT_USAGE = "Type /rb crit and one of:"
 L.CRIT_SET = "Critical hit sound:"
 
 L.ALERT_queued = "Queued swing"
+L.ALERT_interrupt = "Interrupt"
 L.ALERT_goreDrinker = "Gore Drinker"
 L.ALERT_enrage = "Enrage"
 L.ALERT_racial = "Racial ability"

@@ -97,6 +97,12 @@ return {
   for _, w in ipairs(made) do if w.calls.SetFont then fonts[w.calls.SetFont[1]] = true end end
   assert(fonts["Fonts\\MORPHEUS.TTF"] and not fonts["Fonts\\ARIALN.TTF"])   -- text boxes already made were re-lettered
   win.GetCenter, UIParent.GetCenter = nil, nil; RagebornDB = nil; DB:Init("Bob-Realm") end},
+{"a group and an alert may share a key: both keep their own place in the left list", function()
+  assert(ns.Data.BY_KEY.lowHealth and ns.Data.BY_KEY.lowHealth.group == "lowHealth")
+  O:Open(); O:Select("alert", "lowHealth")      -- used to hand the group's heading to the alert's row
+  local heads = 0
+  for line in io.lines("Rageborn/Options.lua") do if line:find("railHeads[group] = ", 1, true) then heads = heads + 1 end end
+  assert(heads == 1) end},
 {"profiles: nothing changes in combat", function()
   RagebornDB = nil; DB:Init("Bob-Realm"); O:Select("profiles")
   combat = true; assert(press(ns.L.OPT_PROFILE_NEW) == 1); combat = false

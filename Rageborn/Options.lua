@@ -1172,13 +1172,13 @@ local function RailRow(parent, x, y, w, label, inset, page, key)
     return b
 end
 
-local railScroll, railChild, railItems = nil, nil, {}
+local railScroll, railChild, railItems, railHeads = nil, nil, {}, {}
 
 -- Lists the alerts the character knows, group by group. Returns the first one.
 local function layoutRail()
     local y, first = 0, nil
     for _, group in ipairs(Data.GROUPS) do
-        local head = railItems[group]
+        local head = railHeads[group]
         local any = false
         for _, def in ipairs(Data.ALERTS) do
             if def.group == group then
@@ -1250,9 +1250,10 @@ local function BuildWindow()
     local icon = bar:CreateTexture(nil, "ARTWORK")
     icon:SetTexture("Interface\\AddOns\\Rageborn\\Media\\icon")
     At(icon, win, 12, 8, 24, 24)
-    local name = Label(win, 46, 10, 18, C.ink, L.ADDON_NAME, nil, true)
+    -- on the bar itself: a child frame draws over anything the window draws
+    local name = Label(bar, 45, 9, 18, C.ink, L.ADDON_NAME, nil, true)
     if ns.BETA then         -- a test version says so beside its name
-        local tag = Text(win, 11, C.ink)
+        local tag = Text(bar, 11, C.ink)
         tag:SetPoint("LEFT", name, "RIGHT", 10, -1)
         tag:SetText(L.BETA_TAG .. "  " .. ns.VERSION)
     end
@@ -1263,9 +1264,11 @@ local function BuildWindow()
     x:SetText("x")
     close:SetScript("OnClick", function() win:Hide() end)
 
-    local rail = CreateFrame("Frame", nil, win)
+    -- the rail's ground is a texture of the window, not a frame of its own: a frame would
+    -- cover the lines and the "LIBRARY" label the window draws there
+    local rail = win:CreateTexture(nil, "BACKGROUND", nil, 1)
+    rail:SetColorTexture(C.well[1], C.well[2], C.well[3], 1)
     At(rail, win, 1, 41, 178, H - 42)
-    Fill(rail, C.well)
     local divider = win:CreateTexture(nil, "ARTWORK")
     divider:SetColorTexture(C.rule[1], C.rule[2], C.rule[3], 1)
     At(divider, win, 179, 41, 1, H - 42)
@@ -1274,7 +1277,7 @@ local function BuildWindow()
     Rule(win, 12, 79, 152)
     railScroll, railChild = Scroller(win, 8, 84, 159, 330)
     for _, group in ipairs(Data.GROUPS) do
-        railItems[group] = Label(railChild, 8, 0, 11, C.secondary, L["GROUP_" .. group]:upper())
+        railHeads[group] = Label(railChild, 8, 0, 11, C.secondary, L["GROUP_" .. group]:upper())
     end
     for _, def in ipairs(Data.ALERTS) do
         railItems[def.key] = RailRow(railChild, 0, 0, 159, ns.Alerts:Name(def.key), 17, "alert", def.key)
