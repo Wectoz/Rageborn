@@ -147,14 +147,33 @@ return {
   local n2 = Stub.load("Util.lua", {}); Stub.load("Locale.lua", n2); Stub.load("Data.lua", n2)
   n2.Styles = { DefaultFor = function(def) return def.key == "overpower" and "paint:overpower_side1" or def.defaultStyle end }
   Stub.load("Database.lua", n2); RagebornDB = nil; n2.DB:Init("Bob-Realm")
-  assert(n2.DB:Alert("overpower").style == "paint:overpower_side1"); assert(n2.DB:Alert("shieldWall").style == "ring") end},
+  assert(n2.DB:Alert("overpower").style == "paint:overpower_side1"); assert(n2.DB:Alert("shieldWall").style == "square")
+  -- painted art is the effect alone; a plain shape keeps its icon
+  assert(n2.DB:Alert("overpower").showIcon == false and n2.DB:Alert("shieldWall").showIcon == true) end},
 {"alert defaults for the look", function()
   fresh(nil); local a = DB:Alert("overpower")
   assert(a.side == "both" and a.recolor == false)
-  assert(a.size == 1 and a.opacity == 1 and a.spread == 1 and a.showIcon == true and a.showTimer == true)
+  assert(a.size == 1 and a.opacity == 1 and a.spread == 1 and a.place == "auto")
   assert(a.sound == "none" and a.glow == true and a.glowStyle == "procLoop" and a.stanceHint == true)
   assert(type(a.color.r) == "number" and type(a.glowColor.b) == "number")
   assert(type(a.x) == "number" and type(a.y) == "number") end},
+{"a new profile shows only the effect: no timer or name, the icon only where the design is a shape around it", function()
+  fresh(nil); assert(DB:Profile().iconAll == false and DB:Profile().timerAll == false)
+  local shape = { ring = true, square = true, frame = true, bar = true }
+  for _, def in ipairs(ns.Data.ALERTS) do
+    local a = DB:Alert(def.key)
+    assert(a.showTimer == false and a.showName == false and a.place == "auto", def.key)
+    assert(a.showIcon == (shape[def.defaultStyle] or false), def.key)
+  end
+  assert(DB:Alert("shieldWall").showIcon == true and DB:Alert("battleShout").showIcon == true and DB:Alert("sunder").showIcon == true)
+  assert(DB:Alert("overpower").showIcon == false and DB:Alert("interrupt").showIcon == false and DB:Alert("lowHealth").showIcon == false) end},
+{"an old save without place loads with auto and keeps its icon and timer choices", function()
+  fresh({profiles = {P = {alerts = {overpower = {showIcon = true, showTimer = true}, shieldWall = {showIcon = false, style = "ring"}}}},
+         chars = {["Bob-Realm"] = "P"}})
+  local a, w = DB:Alert("overpower"), DB:Alert("shieldWall")
+  assert(a.place == "auto" and w.place == "auto" and DB:Profile().iconAll == false and DB:Profile().timerAll == false)
+  assert(a.showIcon == true and a.showTimer == true and w.showIcon == false and w.style == "ring")
+  a.place = "top"; DB:Init("Bob-Realm"); assert(DB:Alert("overpower").place == "top") end},
 {"old save gets new keys, keeps old values", function()
   fresh({profiles = {P = {scale = 2, alerts = {overpower = {size = 3, enabled = false}}}}, chars = {["Bob-Realm"] = "P"}})
   assert(DB:Current() == "P"); assert(DB:Profile().scale == 2)

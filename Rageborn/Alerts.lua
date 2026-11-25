@@ -64,13 +64,14 @@ local function apply(a)
         f:ClearAllPoints()
         f:SetPoint("CENTER", UIParent, "CENTER", (opt.x or 0) / scale, (opt.y or 0) / scale)
     end
-    local s, c = a.style, opt.color
+    local s, c, all = a.style, opt.color, ns.DB:Profile()
     Styles.Call(s, "SetColor", c.r, c.g, c.b, opt.recolor)
+    Styles.Call(s, "SetPlace", opt.place)
     Styles.Call(s, "SetSpread", opt.spread)
     Styles.Call(s, "SetSides", opt.side)
-    Styles.Call(s, "SetPart", "icon", opt.showIcon)
+    Styles.Call(s, "SetPart", "icon", opt.showIcon or all.iconAll or false)     -- its own setting, or everywhere
     Styles.Call(s, "SetPart", "name", opt.showName)
-    Styles.Call(s, "SetPart", "timer", opt.showTimer)
+    Styles.Call(s, "SetPart", "timer", opt.showTimer or all.timerAll or false)
     a.shownInfo = nil       -- the style may be new: show the info again
 end
 

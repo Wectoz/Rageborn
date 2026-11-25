@@ -45,6 +45,19 @@ local function build(key, alertKey)
 end
 -- the art textures of a painted or game style: those whose file is not the icon
 local function shownState(tex) local c = tex.calls.SetShown; return c == nil or c[1] == true end
+local function same(a, b)
+  if #a ~= #b then return false end
+  for i = 1, #a do if a[i] ~= b[i] then return false end end
+  return true
+end
+-- SetTexCoord with eight numbers says which point of the file each corner shows (UL, LL, UR,
+-- LR). Walking the corners clockwise, the file's points go round clockwise too when the art
+-- is turned (> 0) and the other way when it is mirrored (< 0).
+local function turn(c)
+  local p, sum = { {c[1], c[2]}, {c[5], c[6]}, {c[7], c[8]}, {c[3], c[4]} }, 0
+  for i = 1, 4 do local a, b = p[i], p[i % 4 + 1]; sum = sum + a[1] * b[2] - b[1] * a[2] end
+  return sum
+end
 
 return {
 {"every style builds and runs all its methods without error", function()
@@ -79,10 +92,71 @@ return {
     assert(type(c.key) == "string" and not seen[c.key], tostring(c.key)); seen[c.key] = true
     for _, v in ipairs({c.r, c.g, c.b}) do assert(type(v) == "number" and v >= 0 and v <= 1, c.key) end
   end end},
-{"the five shape styles are registered", function()
-  for _, k in ipairs({"ring", "arcs", "frame", "bar", "vignette"}) do
+{"the six shape styles are registered", function()
+  for _, k in ipairs({"ring", "square", "arcs", "frame", "bar", "vignette"}) do
     local d = Styles.Get(k); assert(d and d.family == "shape" and type(d.build) == "function", k) end end},
 {"arcs has two sides, ring does not", function() assert(Styles.Get("arcs").sides == true); assert(not Styles.Get("ring").sides) end},
+{"the square style takes colour, icon and timer, and breathes", function()
+  local d = Styles.Get("square"); assert(d.label == "Square" and not d.sides and not d.canPlace)
+  local s, f = build("square")
+  assert(s.icon.calls.SetSize[1] == 56 and s.icon.texture == "icon")
+  s.SetIcon("other"); assert(s.icon.texture == "other")
+  s.SetTime(4.2, 10); assert(s.timer.calls.SetText[1] == "4.2"); s.SetTime(nil); assert(s.timer.calls.SetText[1] == "")
+  assert(s.timer.calls.SetPoint[5] < -28)                                   -- the timer is under the icon
+  s.SetColor(0.2, 0.4, 1)
+  local edges, glow = 0, nil
+  for _, t in ipairs(f.made) do
+    if t.calls.SetColorTexture then                                         -- the border: thin, in the alert's colour
+      edges = edges + 1; local c, size = t.calls.SetVertexColor, t.calls.SetSize
+      assert(c[1] == 0.2 and c[2] == 0.4 and c[3] == 1 and math.min(size[1], size[2]) == 2)
+    elseif t.calls.SetBlendMode then glow = t end
+  end
+  assert(edges == 4 and glow.calls.SetVertexColor[3] == 1)
+  s.Animate(0.02, 0); local a0 = glow.calls.SetAlpha[1]; s.Animate(0.02, math.pi / 8); assert(glow.calls.SetAlpha[1] > a0)
+  s.SetPart("icon", false); assert(s.icon.calls.SetShown[1] == false) end},
+{"only painted art can be placed", function()
+  for _, d in ipairs(Styles.List()) do assert((d.canPlace == true) == (d.family == "painted"), d.key) end end},
+{"a sides design placed on top is one copy, turned so the left of the file is up", function()
+  local s = build("paint:overpower_side1"); local l, r = s.left, s.right
+  local function at(t) local p = t.calls.SetPoint; return p[4], p[5] end
+  local x, y = at(l); assert(x == -150 and y == 0 and l.calls.SetSize[1] == 120 and l.calls.SetSize[2] == 180)
+  assert(same(l.calls.SetTexCoord, {0, 1, 0, 1}) and same(r.calls.SetTexCoord, {1, 0, 0, 1}))
+  s.SetPlace("top"); x, y = at(l)
+  assert(x == 0 and y == 130 and shownState(l) and not shownState(r))
+  assert(l.calls.SetSize[1] == 180 and l.calls.SetSize[2] == 120)           -- the size of a top design
+  local c = l.calls.SetTexCoord; assert(#c == 8)
+  assert(c[1] == 0 and c[5] == 0 and c[3] == 1 and c[7] == 1)               -- top edge: the file's left; bottom: its right
+  assert(turn(c) > 0)                                                       -- turned, not mirrored
+  s.SetSpread(1.5); x, y = at(l); assert(x == 0 and y == 195)
+  s.SetSides("right"); assert(shownState(l) and not shownState(r))          -- one copy whatever the side
+  s.SetPlace("sides"); x, y = at(l); assert(x == -225 and y == 0 and not shownState(l) and shownState(r))
+  s.SetPlace("top"); s.SetPlace("auto"); s.SetSides("both"); s.SetSpread(1); x, y = at(l)
+  assert(x == -150 and y == 0 and shownState(l) and shownState(r) and at(r) == 150)
+  assert(l.calls.SetSize[1] == 120 and l.calls.SetSize[2] == 180 and r.calls.SetSize[1] == 120)
+  assert(same(l.calls.SetTexCoord, {0, 1, 0, 1}) and same(r.calls.SetTexCoord, {1, 0, 0, 1}))
+  s.SetPlace("nonsense"); assert(at(l) == -150); s.SetPlace(nil); assert(at(l) == -150) end},
+{"a top design placed at the sides is a pair, its foot towards the character, the right one mirrored", function()
+  for _, key in ipairs({"paint:overpower_top1", "paint:overpower_emblem1"}) do
+    local s = build(key); local l, r = s.left, s.right
+    local w, h = l.calls.SetSize[1], l.calls.SetSize[2]
+    local function at(t) local p = t.calls.SetPoint; return p[4], p[5] end
+    local x, y = at(l); assert(x == 0 and y == 130 and shownState(l) and not shownState(r), key)
+    s.SetSides("left"); assert(shownState(l) and not shownState(r), key); s.SetSides("both")
+    s.SetPlace("sides"); x, y = at(l); local rx, ry = at(r)
+    assert(x == -150 and y == 0 and rx == 150 and ry == 0 and shownState(l) and shownState(r), key)
+    assert(l.calls.SetSize[1] == h and l.calls.SetSize[2] == w and r.calls.SetSize[1] == h and r.calls.SetSize[2] == w, key)
+    local a, b = l.calls.SetTexCoord, r.calls.SetTexCoord
+    assert(a[6] == 1 and a[8] == 1 and a[2] == 0 and a[4] == 0, key)        -- left copy: the file's bottom on its right edge
+    assert(b[2] == 1 and b[4] == 1 and b[6] == 0 and b[8] == 0, key)        -- right copy: the file's bottom on its left edge
+    assert(turn(a) > 0 and turn(b) < 0, key)                                -- left turned, right its mirror image
+    assert(same(b, {a[5], a[6], a[7], a[8], a[1], a[2], a[3], a[4]}), key)  -- exactly: left and right corners swapped
+    s.SetSides("left"); assert(shownState(l) and not shownState(r), key)
+    s.SetSides("right"); assert(not shownState(l) and shownState(r), key)
+    s.SetSpread(2); assert(at(l) == -300 and at(r) == 300, key)
+    s.SetPlace("auto"); s.SetSpread(1); x, y = at(l)
+    assert(x == 0 and y == 130 and shownState(l) and not shownState(r), key)
+    assert(l.calls.SetSize[1] == w and l.calls.SetSize[2] == h and same(l.calls.SetTexCoord, {0, 1, 0, 1}), key)
+  end end},
 {"Register rejects a duplicate key", function()
   assert(not pcall(Styles.Register, {key = "ring", family = "shape", build = function() end})) end},
 {"Register rejects a style without a builder", function()

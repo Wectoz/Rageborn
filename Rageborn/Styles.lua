@@ -22,11 +22,14 @@ local ADDON, ns = ...
 --   SetTime(remaining, duration)  remaining nil = no timer
 --   SetStacks(n)
 --   SetSpread(k)                  two-sided styles: how far apart (1 = as drawn)
+--   SetPlace(place)               painted art: "auto" (as designed) | "sides" | "top"
 --   SetHint(texture | nil)        a small icon of the stance to switch to
 --   SetPart(part, shown)          part = "icon" | "timer" | "name"
 --   SetName(text)
 --   Animate(elapsed, t)           every frame while shown; t = seconds since shown
 -- Callers go through Styles.Call, so a style only implements what it draws.
+-- A definition says what its style supports: def.sides (two-sided: side and spread apply)
+-- and def.canPlace (it honours SetPlace).
 -- Never ask a texture for "TRILINEAR" filtering: it crashes the Forever client.
 local U, L = ns.U, ns.L
 
@@ -232,6 +235,23 @@ local function BuildRing(f, ctx)
     return s
 end
 
+-- Icon in a square frame: a thin border in the alert's colour and a soft glow behind it
+local function BuildSquare(f, ctx)
+    local s = Base(f, ctx, { icon = 56, timerY = -48, nameY = -66 })
+    local glow = Tex(f, TEX .. "glow", 130, 130, "BACKGROUND"); glow:SetBlendMode("ADD")
+    local edges = {}
+    for i, e in ipairs({ { 60, 2, 0, 29 }, { 60, 2, 0, -29 }, { 2, 60, -29, 0 }, { 2, 60, 29, 0 } }) do
+        edges[i] = Tex(f, nil, e[1], e[2], "BORDER", e[3], e[4])
+        edges[i]:SetColorTexture(1, 1, 1)
+    end
+    function s.SetColor(r, g, b)
+        for _, e in ipairs(edges) do e:SetVertexColor(r, g, b) end
+        glow:SetVertexColor(r, g, b, 0.5)
+    end
+    function s.Animate(_, t) glow:SetAlpha(0.35 + 0.3 * breathe(t)) end
+    return s
+end
+
 -- Two arcs, left and right of the icon
 local function BuildArcs(f, ctx)
     local s = Base(f, ctx, { icon = 44 })
@@ -329,6 +349,7 @@ local function BuildVignette(f, ctx)
 end
 
 Styles.Register({ key = "ring", family = "shape", label = L.STYLE_RING, build = BuildRing })
+Styles.Register({ key = "square", family = "shape", label = L.STYLE_SQUARE, build = BuildSquare })
 Styles.Register({ key = "arcs", family = "shape", label = L.STYLE_ARCS, build = BuildArcs, sides = true })
 Styles.Register({ key = "frame", family = "shape", label = L.STYLE_FRAME, build = BuildFrame })
 Styles.Register({ key = "bar", family = "shape", label = L.STYLE_BAR, build = BuildBar })
@@ -392,34 +413,40 @@ end
 local ART = "Interface\\AddOns\\Rageborn\\Media\\Art\\"
 local SIDE_X, TOP_Y = 150, 130     -- distance from the character, times the spread
 
+local SIZE = { sides = { 120, 180 }, top = { 180, 120 }, emblem = { 110, 110 } }
+-- Which corner of the file each corner of the texture shows: SetTexCoord(UL, LL, UR, LR as
+-- x, y). A quarter turn is exact this way; the texture is then sized with width and height
+-- swapped. Side art bulges left in the file, top art has its foot at the bottom.
+local UPRIGHT, MIRRORED = { 0, 1, 0, 1 }, { 1, 0, 0, 1 }
+local ARCH = { 0, 1, 1, 1, 0, 0, 1, 0 }           -- a quarter turn clockwise: the left of the file is up
+local TURN_LEFT = { 1, 0, 0, 0, 1, 1, 0, 1 }      -- a quarter turn the other way: the foot points right
+local TURN_RIGHT = { 1, 1, 0, 1, 1, 0, 0, 0 }     -- TURN_LEFT mirrored: the foot points left
+
 local function BuildPainted(entry)
     local file = ART .. entry.file
+    local own = entry.layout == "sides" and "sides" or "top"
+    local w, h = SIZE[entry.layout][1], SIZE[entry.layout][2]
     return function(f, ctx)
         local s = Base(f, ctx, { icon = 36, timerY = -150, nameY = -168, hintX = 0, hintY = -120 })
         s.icon:SetPoint("CENTER", f, "CENTER", 0, -120)   -- under the character's feet, off by default
         s.noIcon = true
-        local art = {}
-        local function place(k)
-            k = k or 1
-            if entry.layout == "sides" then
-                art[1]:SetPoint("CENTER", f, "CENTER", -SIDE_X * k, 0)
-                art[2]:SetPoint("CENTER", f, "CENTER", SIDE_X * k, 0)
-            else
-                art[1]:SetPoint("CENTER", f, "CENTER", 0, TOP_Y * k)
-            end
-        end
-        if entry.layout == "sides" then
-            art[1] = Tex(f, file, 120, 180, "ARTWORK")
-            art[2] = Tex(f, file, 120, 180, "ARTWORK")
-            art[2]:SetTexCoord(1, 0, 0, 1)
-            Sides(s, art[1], art[2])
-        elseif entry.layout == "top" then
-            art[1] = Tex(f, file, 180, 120, "ARTWORK")
-        else
-            art[1] = Tex(f, file, 110, 110, "ARTWORK")
-        end
+        -- two pieces: left and right of the character, or the first one alone above it
+        local left, right = Tex(f, file, w, h, "ARTWORK"), Tex(f, file, w, h, "ARTWORK")
+        local art = { left, right }
+        s.left, s.right = left, right
         for _, t in ipairs(art) do t:SetBlendMode("ADD") end
-        place(1)
+        local place, side, spread = own, "both", 1
+        local function layout()
+            local pair, turned = place == "sides", place ~= own
+            for _, t in ipairs(art) do t:SetSize(turned and h or w, turned and w or h) end
+            left:SetTexCoord(unpack(turned and (pair and TURN_LEFT or ARCH) or UPRIGHT))
+            right:SetTexCoord(unpack(turned and TURN_RIGHT or MIRRORED))
+            left:SetPoint("CENTER", f, "CENTER", pair and -SIDE_X * spread or 0, pair and 0 or TOP_Y * spread)
+            right:SetPoint("CENTER", f, "CENTER", SIDE_X * spread, 0)
+            left:SetShown(not pair or side ~= "right")
+            right:SetShown(pair and side ~= "left")
+        end
+        layout()
         function s.SetColor(r, g, b, recolor)
             if not recolor then r, g, b = 1, 1, 1 end
             for _, t in ipairs(art) do
@@ -427,7 +454,9 @@ local function BuildPainted(entry)
                 t:SetVertexColor(r, g, b)
             end
         end
-        s.SetSpread = place
+        function s.SetPlace(p) place = (p == "sides" or p == "top") and p or own; layout() end
+        function s.SetSides(v) side = v or "both"; layout() end
+        function s.SetSpread(k) spread = k or 1; layout() end
         function s.Animate(_, t)
             local a = 0.75 + 0.25 * breathe(t, 3)
             for _, tex in ipairs(art) do tex:SetAlpha(a) end
@@ -440,5 +469,5 @@ for _, entry in ipairs(ns.PAINTED or {}) do
     Styles.Register({ key = "paint:" .. entry.file, family = "painted", label = entry.label,
         era = entry.legacy and "legacy" or nil,
         alert = entry.alert, layout = entry.layout, file = ART .. entry.file,
-        sides = entry.layout == "sides", build = BuildPainted(entry) })
+        sides = entry.layout == "sides", canPlace = true, build = BuildPainted(entry) })
 end

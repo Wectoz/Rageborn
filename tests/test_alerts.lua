@@ -85,11 +85,29 @@ return {
   A:Apply("execute"); local p = A:Frame("execute").calls.SetPoint
   A:Apply("execute"); p = A:Frame("execute").calls.SetPoint
   assert(p[4] == 50 and p[5] == -25 and A:Frame("execute").calls.SetScale[1] == 2) end},
+{"icon and timer: the alert's own setting, or the profile-wide switch", function()
+  reset(); local part, place = {}, nil
+  local call = ns.Styles.Call
+  ns.Styles.Call = function(s, method, a, b, ...)
+    if method == "SetPart" then part[a] = b elseif method == "SetPlace" then place = a end
+    return call(s, method, a, b, ...)
+  end
+  local o, p = DB:Alert("overpower"), DB:Profile()
+  A:Apply("overpower"); A:Frame("overpower")
+  assert(part.icon == false and part.timer == false and part.name == false and place == "auto")
+  p.iconAll = true; A:Apply("overpower"); assert(part.icon == true and part.timer == false)
+  p.timerAll = true; A:Apply("overpower"); assert(part.icon == true and part.timer == true and part.name == false)
+  p.iconAll, p.timerAll, o.showTimer = false, false, true; A:Apply("overpower"); assert(part.icon == false and part.timer == true)
+  o.showIcon, o.showTimer, o.place = true, false, "top"; A:Apply("overpower")
+  assert(part.icon == true and part.timer == false and place == "top")
+  ns.Styles.Call = call end},
 {"every alert draws in every style, and a preview runs", function()
   reset()
   for _, d in ipairs(ns.Data.ALERTS) do
-    for _, st in ipairs({"ring", "arcs", "frame", "bar", "vignette", "gameArt", "paint:overpower_side1", "gone"}) do
-      DB:Alert(d.key).style = st; A:Apply(d.key)
+    for _, st in ipairs({"ring", "square", "arcs", "frame", "bar", "vignette", "gameArt", "paint:overpower_side1", "gone"}) do
+      for _, place in ipairs({"top", "sides", "auto"}) do
+        DB:Alert(d.key).style, DB:Alert(d.key).place = st, place; A:Apply(d.key)
+      end
       A:OnAlert(d.key, true, { spellID = d.spells and d.spells[1], expires = 110, duration = 10, stacks = 2, hintStance = 1 })
       A:Update(100.5, 0.02)
     end
