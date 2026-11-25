@@ -1,5 +1,5 @@
 # key | what the alert means, in the order to paint them
-shieldWall|Shield Wall (the warrior raises his shield and takes far less damage for a few seconds). The owner's words: IRON, shield, DEFENSE, GREY. A wall of heavy plain iron shields, grey steel, no blue, no feathers, no gold
+shieldWall|Shield Wall (the warrior raises his shield and takes far less damage for a few seconds). The owner's words: IRON, shield, DEFENSE, GREY; one shield, not five. ONE big heavy round iron shield per piece, grey steel with a bright hard rim, in front of a plain curved wall of iron plate. No blue, no feathers, no gold, no energy
 lastStand|Last Stand (the warrior gains a surge of extra health for 20 seconds to survive). Theme: a wounded warrior refusing to die. Blood red and ember, not grey steel: it must not be mistaken for Shield Wall, which is grey iron shields
 recklessness|Recklessness (every special attack is a critical strike for 15 seconds, at the cost of taking more damage)
 deathWish|Death Wish (the warrior deals more damage and fears nothing, but takes more damage, for 30 seconds)

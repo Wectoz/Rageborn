@@ -3,10 +3,10 @@
 # the spell's own icon: a MODERN side and top (HD) and a LEGACY side and top (SD), so the two
 # gallery menus show the same idea in two renderings.
 # usage: run.sh KEY "Spell name (what it means in a fight)" [MODEL] [OUTDIR]
-#   MODEL  gpt-6.2-astra (default) or gpt-6.1-terra, both at high effort
+#   MODEL  gpt-6.1-terra (default, the owner's pick) or gpt-6.2-astra, both at high effort
 set -u
 cd "$(dirname "$0")"
-key=$1; title=$2; model=${3:-gpt-6.2-astra}; out=${4:-$key}
+key=$1; title=$2; model=${3:-gpt-6.1-terra}; out=${4:-$key}
 mkdir -p "$out"
 [ -f ".icons/$key.jpg" ] && cp ".icons/$key.jpg" "$out/icon.jpg"
 cat > "$out/prompt.txt" <<PROMPT
@@ -17,6 +17,10 @@ Context: "Rageborn" is a World of Warcraft addon for warriors. When something im
 THE MOTIF COMES FROM THE SPELL'S ICON. The file icon.jpg in this directory is the in-game icon of this ability (if the file is missing, work from the ability's name and what it does). Look at it first. A player must connect the effect with that button at a glance, so build all four pieces on the SUBJECT of the icon: if the icon shows a shield, paint shields; a skull, a skull; a blade, that blade; a fist, a fist. Decide ONE motif and use it for all four pieces. Do not copy the icon's pixels or its square frame: redraw its subject as an effect that wraps around a character. Original painting only; no logos, no text.
 
 THEME FIRST. Before painting, say in one line what this ability IS in a fight (defence, survival, reckless offence, bloodthirst, a killing blow, a war cry...) using the description above. The motif, the materials AND the colours must all serve that one theme, so that a player who has never seen the piece knows which ability it is and whether it is defensive or offensive. Two alerts with different themes must not look alike: a defensive wall is heavy, still and grey; a reckless attack is sharp, fast and red.
+
+ONE BIG MOTIF, NOT MANY SMALL ONES. Each piece shows ONE large, bold object that fills the shape (one shield, one skull, one blade), with at most a simple physical sweep behind it to carry the curve. The owner rejected a row of five small shields: "they look like bubbles". Never repeat the object as a chain of small copies.
+
+HOW IT IS DRAWN IN GAME: with additive blending. Black is invisible and an evenly lit pale surface turns into a see-through bubble. So give the object a dark, mostly black interior and carry its shape with hard, bright, high-contrast light: a strong rim highlight, bright rivets and edges, deep black between them. Bold silhouette, strong contrast, no soft even shading across a dome.
 
 THIS IS A WARRIOR, NOT A MAGE. The owner rejected a first attempt as "too magical". Everything is physical and martial: forged iron and steel, rivets, dents and scratches, leather straps, chain, wood, bone, blood, sweat and fury. Weight and force, not sorcery. FORBIDDEN: magic auras, wards, energy arcs, arcane or holy glow, runes, sparkles, lightning, mist, feathers, wings, jewels, ornate gold filigree. Take the SUBJECT from the icon but NOT its coloured background glow. Colour comes from the material and the meaning: iron and steel grey for defence, dull bronze, dark leather, blood red for bloodshed, ember orange for rage, bone white for death. One material colour plus at most one accent. The light in the picture is light falling ON the object (a hard cold highlight on a steel rim, firelight on a blade), never light the object gives off. Where a shape must link several objects into a curve, use something physical: a bar, a chain, overlapping plates, a blade's sweep, a smear of blood. (Only an alert about an ENEMY casting a spell may show magic.)
 
