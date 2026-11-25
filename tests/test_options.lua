@@ -1,6 +1,8 @@
 -- Smoke test of the settings window: every page builds, every control can be used.
 local made = {}
-CreateFrame = function(kind) local w = Stub.widget(); w.kind = kind; made[#made + 1] = w; return w end
+Stub.regions = {}       -- what frames made of themselves: textures, font strings
+CreateFrame = function(kind, _, parent) local w = Stub.widget(); w.kind, w.parent = kind, parent; made[#made + 1] = w; return w end
+InCombatLockdown = function() return false end
 UIParent, GameFontNormal, ChatFontNormal = Stub.widget(), Stub.widget(), Stub.widget()
 StaticPopupDialogs = {}
 local asked
@@ -12,13 +14,52 @@ ColorPickerFrame = { SetupColorPickerAndShow = function(_, info) wheel = info en
 
 local ns = Stub.load("Util.lua", {})
 for _, f in ipairs({"Locale.lua", "Data.lua", "Database.lua", "ArtList.lua", "PaintedList.lua", "Styles.lua",
-                    "Sounds.lua", "Engine.lua", "Alerts.lua", "Mover.lua", "Macros.lua", "Consumables.lua", "Options.lua"}) do Stub.load(f, ns) end
+                    "Sounds.lua", "Engine.lua", "Alerts.lua", "Glow.lua", "Mover.lua", "Macros.lua", "Consumables.lua", "Options.lua"}) do Stub.load(f, ns) end
 ns.Say = function() end
 local combat = false
 ns.Detect = setmetatable({ IsKnown = function(id) return id ~= 871 end, InCombat = function() return combat end },
   { __index = function() return function() end end })
 local O, DB = ns.Options, ns.DB
 RagebornDB = nil; DB:Init("Bob-Realm")
+
+-- opens dropdowns until one offers a row with this label, and picks it; returns the dropdown
+local function pick(label)
+  for _, d in ipairs(made) do
+    if d.kind == "Button" and rawget(d, "w") and d.scripts.OnClick then
+      d.scripts.OnClick(d)
+      for _, r in ipairs(made) do
+        if rawget(r, "item") and r.shown and r.item.label == label then r.scripts.OnClick(r); return d end
+      end
+    end
+  end
+end
+-- the tick box with this label
+local function box(label)
+  for _, w in ipairs(made) do
+    if rawget(w, "tick") and w.text.calls.SetText[1] == label then return w end
+  end
+end
+local function ticked(label) local t = box(label).tick.calls.SetShown; return t ~= nil and t[1] == true end
+-- the scrolled list a frame is in
+local function scrollerOf(w)
+  while w and w.kind ~= "ScrollFrame" do w = rawget(w, "parent") end
+  return w
+end
+-- the preview on the alert page's stage: the frame, and the world it stands in
+local function stagePreview(key)
+  for _, w in ipairs(made) do
+    local a = rawget(w, "alert")
+    if a and a.key == key and not a.fixedStyle and w.shown then return w, rawget(w, "parent") end
+  end
+end
+-- the glow on the alert page's sample button
+local function sampleGlow()
+  for _, w in ipairs(made) do
+    local parent = rawget(w, "parent")
+    local size = parent and parent.kind == "Frame" and parent.calls.SetSize
+    if size and size[1] == 36 and size[2] == 36 then return w end
+  end
+end
 
 -- presses every button made so far whose label is this text
 local function press(label)
@@ -117,16 +158,6 @@ return {
     end
   end
   assert(name and out and paste)
-  local function pick(label)            -- opens dropdowns until one offers this row, and picks it
-    for _, d in ipairs(made) do
-      if d.kind == "Button" and rawget(d, "w") and d.scripts.OnClick then
-        d.scripts.OnClick(d)
-        for _, r in ipairs(made) do
-          if rawget(r, "item") and r.shown and r.item.label == label then r.scripts.OnClick(r); return true end
-        end
-      end
-    end
-  end
   name.GetText = function() return "Prot" end; assert(pick(ns.L.PRESET_prot) and press(ns.L.OPT_PROFILE_NEW) == 1)
   local alerts = RagebornDB.profiles.Prot.alerts; assert(alerts.revenge.enabled == true and alerts.overpower.enabled == false)
   assert(pick(ns.L.PRESET_standard))
@@ -142,4 +173,114 @@ return {
   assert(RagebornDB.profiles.Pasted == nil)
   assert(press(ns.L.OPT_PROFILE_IMPORT) == 1 and RagebornDB.profiles.Pasted.alerts.overpower.enabled == true)
   assert(DB:Current() == "Bob-Realm"); name.GetText, paste.GetText = nil, nil end},
+{"the wheel over anything in a scrolled list moves the list", function()
+  RagebornDB = nil; DB:Init("Bob-Realm"); O:Open()
+  O:Select("gallery", "overpower"); O:Select("macros"); O:Select("consumables"); O:Select("profiles")
+  local function moves(w, what)
+    local sf = scrollerOf(w); assert(sf and w.scripts.OnMouseWheel and w.calls.EnableMouseWheel[1] == true, what)
+    local at = sf.pos; w.scripts.OnMouseWheel(w, -1); local down = sf.pos
+    w.scripts.OnMouseWheel(w, 1)
+    assert(down ~= at or sf.pos ~= down, what)       -- down, or up when it was at the foot already
+  end
+  local seen = {}
+  for _, w in ipairs(made) do
+    local what = rawget(w, "page") == "alert" and w.shown and "rail row" or rawget(w, "stage") and w.shown and "gallery tile"
+      or rawget(w, "mats") and w.shown and "consumable row" or rawget(w, "itemID") and rawget(rawget(w, "parent"), "mats") and "material"
+      or w.kind == "EditBox" and scrollerOf(w) and (w.calls.SetMultiLine and "macro text" or "profile text box")
+      or w.kind == "Button" and rawget(w, "w") and scrollerOf(w) and "profile dropdown"
+    if what and not seen[what] then seen[what] = true; moves(w, what) end
+  end
+  for _, what in ipairs({"rail row", "gallery tile", "consumable row", "material", "macro text", "profile text box", "profile dropdown"}) do
+    assert(seen[what], what)
+  end
+  -- the scrolled area itself too, where nothing is under the mouse
+  for _, w in ipairs(made) do
+    if w.kind == "ScrollFrame" then assert(w.scripts.OnMouseWheel and w.calls.SetScrollChild[1].scripts.OnMouseWheel) end
+  end end},
+{"titles are in Morpheus unless the player chose a font: an old profile's Friz Quadrata is converted once", function()
+  RagebornDB = nil; DB:Init("Bob-Realm")
+  local window = DB:Profile().window
+  assert(window.headFont == "friz" and window.fontsV == nil)        -- what Database.lua gives a profile
+  O:Open(); assert(window.headFont == "morpheus" and window.textFont == "arial" and window.fontsV == 2)
+  local titles, texts = 0, 0
+  for _, w in ipairs(Stub.regions) do           -- font strings
+    local font = w.calls.SetFont and w.calls.SetFont[1]
+    if font == "Fonts\\MORPHEUS.TTF" then titles = titles + 1 elseif font == "Fonts\\ARIALN.TTF" then texts = texts + 1 end
+  end
+  assert(titles > 3 and texts > 10 * titles, titles)          -- the window's name, page titles, macro names; no more
+  assert(pick(ns.L.FONT_friz) and window.headFont == "friz")  -- picked on purpose: kept
+  O:Toggle(); O:Open(); assert(window.headFont == "friz")
+  RagebornDB = nil; DB:Init("Bob-Realm") end},
+{"Position shows only for a design that can be placed, and writes the alert's place", function()
+  RagebornDB = nil; DB:Init("Bob-Realm"); O:Open(); O:Select("alert", "overpower")
+  local o = DB:Alert("overpower"); local design = ns.Styles.Get(ns.Styles.Resolve(o.style))
+  local had = design.canPlace; design.canPlace = nil
+  O:Refresh(); local d = pick(ns.L.OPT_PLACE_auto); assert(d and d.shown == false)   -- found, but not on show
+  design.canPlace = true; O:Refresh(); assert(d.shown == true)
+  assert(pick(ns.L.OPT_PLACE_top) == d and o.place == "top")
+  assert(pick(ns.L.OPT_PLACE_sides) == d and o.place == "sides")
+  o.place = nil; O:Refresh(); assert(pick(ns.L.OPT_PLACE_auto) == d and o.place == "auto")   -- nothing saved reads as designed
+  design.canPlace = had end},
+{"icon and timer on every alert: General writes the profile, the alert's own boxes show ticked and grey", function()
+  RagebornDB = nil; DB:Init("Bob-Realm"); O:Open(); O:Select("alert", "overpower")
+  local o, L = DB:Alert("overpower"), ns.L
+  o.showIcon, o.showTimer = false, false; O:Refresh()
+  assert(not ticked(L.OPT_ICON) and not ticked(L.OPT_TIMER) and box(L.OPT_ICON).on and box(L.OPT_TIMER).on)
+  O:Select("general"); assert(not ticked(L.OPT_ICON_ALL) and not ticked(L.OPT_TIMER_ALL))
+  assert(press(L.OPT_ICON_ALL) == 1 and DB:Profile().iconAll == true and not DB:Profile().timerAll and ticked(L.OPT_ICON_ALL))
+  O:Select("alert", "overpower")
+  assert(ticked(L.OPT_ICON) and box(L.OPT_ICON).on == false and not ticked(L.OPT_TIMER) and box(L.OPT_TIMER).on)
+  press(L.OPT_ICON); assert(o.showIcon == false)              -- greyed: a click changes nothing
+  assert(press(L.OPT_TIMER) == 1 and o.showTimer == true)
+  assert(press(L.OPT_TIMER_ALL) == 1 and DB:Profile().timerAll == true and press(L.OPT_ICON_ALL) == 1 and DB:Profile().iconAll == false)
+  O:Refresh(); assert(not ticked(L.OPT_ICON) and box(L.OPT_ICON).on and ticked(L.OPT_TIMER) and box(L.OPT_TIMER).on == false)
+  RagebornDB = nil; DB:Init("Bob-Realm") end},
+{"the sample button carries the real glow while Glow is ticked and the page is on show", function()
+  RagebornDB = nil; DB:Init("Bob-Realm"); O:Open()
+  local o = DB:Alert("overpower"); o.glow, o.glowStyle = true, "pulse"
+  O:Select("alert", "overpower")
+  local glow = sampleGlow(); assert(glow and glow.shown == true)
+  assert(glow.calls.SetSize[1] == 45 and glow.calls.SetFrameLevel)     -- Glow.lua's own frame: "pulse" is 1.25 of 36
+  o.glow = false; O:Refresh(); assert(glow.shown == false)
+  o.glow = true; O:Refresh(); assert(glow.shown == true)
+  O:Select("general"); assert(glow.shown == false)             -- the page went: nothing animates unseen
+  O:Select("alert", "overpower"); assert(glow.shown == true)
+  O:Select("alert", "enrage"); assert(glow.shown == false)   -- a buff has no button to light
+  RagebornDB = nil; DB:Init("Bob-Realm") end},
+{"the stage shows the design whole at any size and spread, and a full-screen design as the screen", function()
+  RagebornDB = nil; DB:Init("Bob-Realm"); O:Open(); O:Select("alert", "overpower")
+  local o = DB:Alert("overpower"); assert(ns.Styles.Get(o.style).sides)
+  local frame, world = stagePreview("overpower")
+  local function reach() return world.calls.SetScale[1] * frame.calls.SetScale[1] * (150 * o.spread + 64) end
+  local near = world.calls.SetScale[1]
+  assert(near > 0.6 and frame.calls.SetScale[1] == 1 and reach() <= 150.01, near)      -- was 0.3 in a 198 px box
+  o.size, o.spread = 2, 2; O:Refresh(); assert(frame.calls.SetScale[1] == 2 and reach() <= 150.01 and reach() > 149)
+  o.size, o.spread = 0.5, 0.5; O:Refresh(); assert(world.calls.SetScale[1] == near)   -- never closer than at the defaults
+  DB:Profile().scale = 2; O:Refresh(); assert(frame.calls.SetScale[1] == 1)            -- the profile's scale counts too
+  DB:Alert("lowHealth").style = "vignette"; O:Select("alert", "lowHealth")
+  frame, world = stagePreview("lowHealth")
+  local z = world.calls.SetScale[1]
+  assert(math.abs(frame.calls.SetSize[1] * z - 300) < 0.01 and math.abs(frame.calls.SetSize[2] * z - 276) < 0.01)
+  RagebornDB = nil; DB:Init("Bob-Realm") end},
+{"gallery tiles are 190 wide, three to a row, each on a stage of its own; the current design is marked", function()
+  RagebornDB = nil; DB:Init("Bob-Realm"); O:Open(); O:Select("gallery", "overpower")
+  local tiles, xs = {}, {}
+  for _, w in ipairs(made) do
+    if rawget(w, "stage") and w.shown then
+      tiles[#tiles + 1] = w; xs[w.calls.SetPoint[4]] = true
+      assert(w.calls.SetSize[1] == 190 and w.calls.SetSize[2] == 214, w.calls.SetSize[2])
+      assert(rawget(w.preview, "parent") == w.stage.world)
+      assert(w.stage.world.calls.SetScale[1] > 0.4 or w.style.key == "vignette")   -- was 0.26; the screen's edges show the whole screen
+    end
+  end
+  assert(#tiles > 3 and xs[0] and xs[218] and xs[436])
+  local n = 0; for _ in pairs(xs) do n = n + 1 end; assert(n == 3)
+  local other; for _, t in ipairs(tiles) do if not t.current then other = t end end
+  other.scripts.OnClick(other); assert(DB:Alert("overpower").style == other.style.key and other.current)
+  local marked = 0; for _, t in ipairs(tiles) do if t.current then marked = marked + 1 end end; assert(marked == 1)
+  assert(press(ns.L.OPT_ERA_legacy) == 1 and press(ns.L.OPT_ERA_modern) == 1)
+  RagebornDB = nil; DB:Init("Bob-Realm") end},
+{"the Rend macro leaves Berserker Stance only, and its text says it stays in Defensive Stance", function()
+  assert(ns.Macros.BY_KEY.rendAny.body:find("/cast [stance:3] Battle Stance; Rend", 1, true))
+  assert(ns.L.MACRO_rendAny:find("Defensive Stance", 1, true) and not ns.L.MACRO_rendAny:find("any stance", 1, true)) end},
 }

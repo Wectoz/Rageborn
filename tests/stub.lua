@@ -14,20 +14,31 @@ function Stub.load(file, ns)
 end
 
 -- A widget that accepts any call and remembers the last arguments of each; Create* calls
--- return another one. A test can set a field (w.GetCenter = function ...) to answer a call.
+-- return another one (kept in Stub.regions when a test sets that to a list). A test can set a field (w.GetCenter = function ...) to answer a call.
 function Stub.widget()
     local w = { calls = {}, scripts = {}, shown = true }
     return setmetatable(w, { __index = function(_, method)
         return function(self, ...)
             w.calls[method] = { ... }
             if method == "GetFont" then return "Fonts\\FRIZQT__.TTF", 12, "" end
-            if method == "Show" then w.shown = true elseif method == "Hide" then w.shown = false end
-            if method == "SetShown" then w.shown = ... and true or false end
+            if method == "Show" or method == "Hide" or method == "SetShown" then
+                local on = method == "Show" or method == "SetShown" and (...) and true or false
+                local was = w.shown
+                w.shown = on
+                -- as in the client, a frame hears that it appeared or went (its own change only:
+                -- a test that hides a parent fires the children's scripts itself)
+                local heard = was ~= on and w.scripts[on and "OnShow" or "OnHide"]
+                if heard then heard(w) end
+            end
             if method == "IsVisible" or method == "IsShown" then return w.shown end
             if method == "GetFrameStrata" then return "MEDIUM" end
             if method == "SetTexture" then return true end
             if method == "SetScript" then local name, fn = ...; w.scripts[name] = fn end
-            if method:match("^Create") then return Stub.widget() end
+            if method:match("^Create") then
+                local made = Stub.widget()
+                if Stub.regions then Stub.regions[#Stub.regions + 1] = made end    -- a test that wants them sets the list
+                return made
+            end
         end
     end })
 end
