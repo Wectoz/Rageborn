@@ -3,3 +3,5 @@ docs/icons/agents/
 .superpowers/
 codex.log
 dist/
+docs/art/themed/.icons/
+docs/art/themed/*/icon.jpg
