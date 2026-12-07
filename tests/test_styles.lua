@@ -230,7 +230,7 @@ return {
   assert(#Styles.List("overpower", "modern") == n.modern and #Styles.List("overpower", "legacy") == n.legacy)
   for _, d in ipairs(Styles.List("overpower", "legacy")) do assert(d.era == "legacy", d.key) end end},
 {"stacks: the piece gives way to one small arc per stack at each side; a used stack dims its arc", function()
-  local s, f = build("gameArt", "goreDrinker")
+  local s, f = build("gameArt", "enrage")
   local function pips() local n = {} for _, t in ipairs(f.made) do if t.texture == 450920 then n[#n + 1] = t end end return n end
   assert(shownState(s.left) and shownState(s.right) and #pips() == 0)      -- no stacks: the whole piece
   s.SetStacks(3); local p = pips()
@@ -243,7 +243,40 @@ return {
   s.SetStacks(1); used = 0; for _, t in ipairs(p) do if shownState(t) then used = used + 1 end end; assert(used == 2)   -- counts afresh
   s.SetStacks(nil); s.SetStacks(1, 3); used = 0; for _, t in ipairs(p) do if shownState(t) and not t.used then used = used + 1 end end
   assert(used == 2 and #pips() == 6)       -- a known maximum: first seen at 1 of 3 is still three arcs, two dimmed
+  s.SetStacks(nil, 3); used = 0; for _, t in ipairs(p) do if shownState(t) and not t.used then used = used + 1 end end
+  assert(used == 6 and not shownState(s.left))     -- count unknown but the maximum known: all three, never the whole piece
   s.SetStacks(12); assert(shownState(s.left)) end},    -- too many: the whole piece
+{"Gore Drinker: the claw piece's own three lines are the stacks, each behind its mask; the outer line goes first", function()
+  local s, f = build("gameArt", "goreDrinker")
+  local function lines() local n = {} for _, t in ipairs(f.made) do if t.calls.AddMaskTexture then n[#n + 1] = t end end return n end
+  s.SetStacks(nil, 3); local l = lines(); assert(#l == 6 and not shownState(s.left))
+  for _, t in ipairs(f.made) do assert(t.texture ~= 450920 or not shownState(t)) end       -- no arcs
+  local masks = {}; for _, t in ipairs(f.made) do if t.calls.AddMaskTexture == nil and type(t.texture) == "string" and t.texture:find("claw") then masks[#masks + 1] = t.texture:match("claw%d r?$") or t.texture:match("[^\\]+$") end end
+  assert(#masks == 6 and masks[1] == "claw1" and masks[4] == "claw1r", masks[4])
+  for _, t in ipairs(l) do assert(shownState(t) and not t.used) end
+  s.SetStacks(2, 3); assert(l[1].used and l[4].used and not l[2].used and not l[3].used)
+  s.SetColor(0.5, 0.4, 0.3, true); assert(l[2].calls.SetVertexColor[1] == 0.5 and l[2].calls.SetDesaturated[1] == true)
+  s.Animate(0, 0); assert(l[1].calls.SetAlpha[1] == 0.2 and l[2].calls.SetAlpha[1] > 0.6)
+  for _, name in ipairs({"claw1", "claw2", "claw3", "claw1r", "claw2r", "claw3r"}) do local kind, bits, w, h = tga(name); assert(kind == 2 and bits == 32 and w == 64 and h == 128, name) end end},
+{"every design shows stacks, for every alert: its own way or a row of dots, two lit of three", function()
+  for _, alert in ipairs(ns.Data and ns.Data.ALERTS or {{key = "goreDrinker"}, {key = "overpower"}, {key = "shieldWall"}, {key = "sunder"}}) do
+    for _, d in ipairs(Styles.List(alert.key)) do
+      local s, f = build(d.key, alert.key)
+      s.SetColor(1, 0.5, 0.2, false); s.SetStackColor(1, 0.5, 0.2); s.SetStacks(2, 3)
+      local lit, dim = 0, 0
+      for _, t in ipairs(s.dots) do if shownState(t) then if t.calls.SetAlpha[1] == 1 then lit = lit + 1 else dim = dim + 1 end end end
+      if d.family == "game" then
+        assert(lit == 0 and dim == 0 and not shownState(s.left), d.key)       -- arcs or lines instead of the piece
+      elseif d.key == "bar" then
+        assert(lit == 0 and dim == 0, d.key)                                  -- its own number
+      else
+        assert(lit == 2 and dim == 1, d.key .. " " .. alert.key .. " " .. lit .. " " .. dim)
+        assert(s.dots[1].calls.SetVertexColor[2] == 0.5, d.key)
+      end
+      s.SetStacks(nil); for _, t in ipairs(s.dots) do assert(not shownState(t), d.key) end
+      s.SetStacks(nil, 3); if d.family ~= "game" and d.key ~= "bar" then assert(shownState(s.dots[3]) and s.dots[1].calls.SetAlpha[1] == 1, d.key) end
+    end
+  end end},
 {"game art is drawn solid and takes the tint; greyed first when asked", function()
   local s = build("gameArt", "shieldWall")
   assert(s.left.calls.SetBlendMode == nil)

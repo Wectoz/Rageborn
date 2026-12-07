@@ -20,7 +20,9 @@ local ADDON, ns = ...
 --                                 pieces are style.left and style.right
 --   SetIcon(texture)
 --   SetTime(remaining, duration)  remaining nil = no timer
---   SetStacks(n, max)             max = the most the effect can hold, when the alert knows it
+--   SetStacks(n, max)             max = the most the effect can hold, when the alert knows it.
+--                                 Every design shows stacks: its own way, or a row of dots
+--   SetStackColor(r, g, b)        the colour of those dots
 --   SetSpread(k)                  two-sided styles: how far apart (1 = as drawn)
 --   SetPlace(place)               painted art: "auto" (as designed) | "sides" | "top"
 --   SetHint(texture | nil)        a small icon of the stance to switch to
@@ -41,6 +43,7 @@ local BASE_W, BASE_H = 240, 200
 Styles.BASE_W, Styles.BASE_H = BASE_W, BASE_H
 
 local sin, pi = math.sin, math.pi
+local MAX_STACKS = 6        -- more than this is not drawn stack by stack
 
 ----------------------------------------------------------------------
 -- Catalog
@@ -170,6 +173,31 @@ local function Base(f, ctx, o)
     s.hint = Tex(f, nil, 26, 26, "OVERLAY", o.hintX or 40, o.hintY or 40)
     s.hint:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     s.hint:Hide()
+
+    -- Stacks, for every design that has no way of its own to show them: a row of dots under the
+    -- icon (o.stackY moves it), one per stack, a used one dimmed. max = the most the effect holds.
+    local dots, dotColour = {}, { 1, 1, 1 }
+    local dotY = o.stackY or -((o.icon or 40) / 2 + 10) + (o.iconY or 0)
+    function s.SetStackColor(r, g, b)
+        dotColour = { r, g, b }
+        for _, d in ipairs(dots) do d:SetVertexColor(r, g, b) end
+    end
+    function s.SetStacks(n, max)
+        if not n and max then n = max end
+        local parts = n and n > 0 and n <= MAX_STACKS and math.max(n, max or 0) or 0
+        for i = 1, math.max(#dots, parts) do
+            local d = dots[i]
+            if not d then
+                d = Tex(f, TEX .. "mask", 10, 10, "OVERLAY")
+                d:SetVertexColor(unpack(dotColour))
+                dots[i] = d
+            end
+            d:SetShown(i <= parts)
+            d:SetAlpha(i <= parts - (n or 0) and 0.25 or 1)        -- used from the left
+            d:SetPoint("CENTER", f, "CENTER", (o.iconX or 0) + 14 * (i - (parts + 1) / 2), dotY)
+        end
+    end
+    s.dots = dots
 
     function s.SetIcon(texture) if s.icon then s.icon:SetTexture(texture) end end
     function s.SetTime(rem) s.timer:SetText(TimeText(rem)) end
@@ -364,15 +392,17 @@ Styles.Register({ key = "vignette", family = "shape", label = L.STYLE_VIGNETTE, 
 -- Game art: the client's own proc overlays
 ----------------------------------------------------------------------
 -- Art drawn once above the character; everything else is drawn on both sides, mirrored
-local TOP = { [449487] = true, [469752] = true, [449488] = true, [457658] = true, [450923] = true, [450924] = true }
+local TOP = { [449487] = true, [469752] = true, [449488] = true, [457658] = true, [450923] = true, [450924] = true,
+              [460831] = true }
 
 -- "gameArt": each alert's own default overlay
 -- (the owner's picks: one piece and one placement per proc)
-local OWN_ART = { overpower = 450913,     -- Art of War, greyed to steel
-                  revenge = 450913,       -- Art of War, amber
-                  execute = 449493,       -- Sudden Death
-                  victoryRush = 449487,   -- Blood Surge, above
-                  interrupt = 457658,     -- Impact, above
+-- No piece made for another class's signature spell (the paladin sword was rejected).
+local OWN_ART = { overpower = 603339,     -- White Tiger, greyed to steel
+                  revenge = 1030393,      -- Bandits Guile, greyed to amber: an attack, not a block
+                  execute = 962497,       -- Raging Blow, greyed to red
+                  victoryRush = 460831,   -- Fury of Stormrage, above, greyed to red
+                  interrupt = 469752,     -- Serendipity, above, greyed to grey-brown
                   goreDrinker = 774420,   -- Tooth and Claw
                   enrage = 962497,        -- Raging Blow
                   battleShout = 450923,   -- GenericTop 01, above
@@ -387,10 +417,15 @@ local function ownFile(alertKey)
 end
 
 local PIP = 450920              -- GenericArc 04: a small pale arc, one per stack
-local MAX_PIPS = 6
+local MAX_PIPS = MAX_STACKS
 local PULSE = { lowHealth = true }     -- beats once a second, to stand apart from the other red arcs
 
+-- A piece whose own lines can each be a stack: our masks (Media\\Textures, tools/gen_textures.py),
+-- one per line, outer line first. Each has a mirrored twin, name .. "r", for the right side.
+local STACK_MASKS = { [774420] = { "claw1", "claw2", "claw3" } }     -- Tooth and Claw
+
 local function BuildArt(file)
+    local masks = STACK_MASKS[file]
     return function(f, ctx)
         local s = Base(f, ctx, { icon = 40 })
         -- The game draws these pieces solid (alpha), not as light: red stays red, steel stays grey.
@@ -401,12 +436,45 @@ local function BuildArt(file)
             art[2]:SetTexCoord(1, 0, 0, 1)
         end
         s.left, s.right = art[1], art[2]
-        -- With stacks the piece gives way to one small arc per stack at each side; a stack used
-        -- dims its arc (from the top). parts = the most stacks seen this application.
+        -- With stacks the piece gives way to one small arc per stack at each side (or to its own
+        -- lines, below); a stack used dims its arc (from the top). parts = the most stacks seen this application.
         local pips = { {}, {} }
-        local colour, side, spread, parts, have = { 1, 1, 1 }, "both", 1, 0, 0
+        local colour, grey, side, spread, parts, have = { 1, 1, 1 }, false, "both", 1, 0, 0
+        -- Where the piece has a mask per line, the lines themselves are the stacks: a copy of the
+        -- piece per line. false once the client has refused a mask (then the small arcs do it).
+        local lines
+        local function makeLines()
+            if lines ~= nil then return lines end
+            local made, all = { {}, {} }, {}
+            local ok = pcall(function()
+                for p = 1, 2 do
+                    for i, name in ipairs(masks) do
+                        local t = Tex(f, file, 128, 256, "ARTWORK")
+                        all[#all + 1] = t
+                        if p == 2 then t:SetTexCoord(1, 0, 0, 1) end
+                        local m = f:CreateMaskTexture()
+                        m:SetTexture(TEX .. name .. (p == 2 and "r" or ""), "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+                        m:SetAllPoints(t)
+                        t:AddMaskTexture(m)
+                        t:SetDesaturated(grey); t:SetVertexColor(unpack(colour))
+                        made[p][i] = t
+                    end
+                end
+            end)
+            if not ok then for _, t in ipairs(all) do t:Hide() end end
+            lines = ok and made or false
+            return lines
+        end
         local function layout()
             local counting = parts > 0
+            local byLine = counting and masks and not top and parts <= #masks and makeLines() or nil
+            for p, list in ipairs(lines or {}) do
+                for i, t in ipairs(list) do
+                    t.used = i <= #list - have
+                    t:SetShown(byLine ~= nil and (side == "both" or side == (p == 2 and "right" or "left")))
+                    t:SetPoint("CENTER", f, "CENTER", (p == 2 and 150 or -150) * spread, 0)
+                end
+            end
             for p, t in ipairs(art) do
                 t:SetShown(not counting and (top or side == "both" or side == (p == 2 and "right" or "left")))
                 if not top then t:SetPoint("CENTER", f, "CENTER", (p == 2 and 150 or -150) * spread, 0) end
@@ -422,7 +490,7 @@ local function BuildArt(file)
                         list[i] = t
                     end
                     t.used = i <= parts - have
-                    t:SetShown(i <= parts and (side == "both" or side == (p == 2 and "right" or "left")))
+                    t:SetShown(not byLine and i <= parts and (side == "both" or side == (p == 2 and "right" or "left")))
                     t:SetSize(h, 2 * h)      -- the arc is the middle of its file: drawn large, the empty margins overlap
                     t:SetPoint("CENTER", f, "CENTER", (p == 2 and 150 or -150) * spread, (h + 6) * ((parts + 1) / 2 - i))
                 end
@@ -431,13 +499,15 @@ local function BuildArt(file)
         layout()
         -- recolor: grey the piece first, so a piece with strong colours of its own takes the tint
         function s.SetColor(r, g, b, recolor)
-            colour = { r, g, b }
-            for _, t in ipairs(art) do t:SetDesaturated(recolor == true); t:SetVertexColor(r, g, b) end
+            colour, grey = { r, g, b }, recolor == true
+            for _, t in ipairs(art) do t:SetDesaturated(grey); t:SetVertexColor(r, g, b) end
+            for _, list in ipairs(lines or {}) do for _, t in ipairs(list) do t:SetDesaturated(grey); t:SetVertexColor(r, g, b) end end
             for _, list in ipairs(pips) do for _, t in ipairs(list) do t:SetVertexColor(r, g, b) end end
         end
         function s.SetSides(v) side = v or "both"; layout() end
         function s.SetSpread(k) spread = k or 1; layout() end
         function s.SetStacks(n, max)
+            if not n and max then n = max end      -- an effect that always has charges: full until told otherwise
             -- shortcut: more than MAX_PIPS stacks keeps the whole piece, the arcs would be specks
             if n and n > 0 and n <= MAX_PIPS and Styles.FileExists(PIP) then
                 parts, have = math.max(parts, n, max or 0), n
@@ -450,6 +520,7 @@ local function BuildArt(file)
             local a = PULSE[ctx.key] and 0.45 + 0.55 * breathe(t, 2 * pi) or 0.7 + 0.3 * breathe(t, 3)
             for _, tex in ipairs(art) do tex:SetAlpha(a) end
             for _, list in ipairs(pips) do for _, tex in ipairs(list) do tex:SetAlpha(tex.used and 0.2 or a) end end
+            for _, list in ipairs(lines or {}) do for _, tex in ipairs(list) do tex:SetAlpha(tex.used and 0.2 or a) end end
         end
         return s
     end
@@ -493,7 +564,7 @@ local function BuildPainted(entry)
     local own = entry.layout == "sides" and "sides" or "top"
     local w, h = SIZE[entry.layout][1], SIZE[entry.layout][2]
     return function(f, ctx)
-        local s = Base(f, ctx, { icon = 36, timerY = -150, nameY = -168, hintX = 0, hintY = -120 })
+        local s = Base(f, ctx, { icon = 36, timerY = -150, nameY = -168, hintX = 0, hintY = -120, stackY = -96 })
         s.icon:SetPoint("CENTER", f, "CENTER", 0, -120)   -- under the character's feet, off by default
         s.noIcon = true
         -- two pieces: left and right of the character, or the first one alone above it

@@ -17,10 +17,12 @@ local GROUP_Y = { procs = 0, reminders = -140, defensives = -200, offensives = -
 local COLOR = { vignette = { 1, 0.1, 0.1 } }
 -- game art keeps its own colours (white tint) except where the piece is pale or the wrong hue
 local ART_COLOR = { overpower = { 0.78, 0.84, 0.95 }, shieldWall = { 0.78, 0.84, 0.95 },   -- steel
-                    revenge = { 1, 0.6, 0.25 }, execute = { 1, 0.3, 0.2 }, goreDrinker = { 1, 0.2, 0.12 },
-                    battleShout = { 1, 0.75, 0.25 }, lowHealth = { 1, 0.1, 0.08 } }
+                    revenge = { 1, 0.6, 0.25 }, execute = { 1, 0.3, 0.2 }, goreDrinker = { 0.75, 0.5, 0.5 },
+                    victoryRush = { 1, 0.35, 0.25 }, interrupt = { 0.75, 0.62, 0.5 },
+                    battleShout = { 0.6, 0.5, 1 }, lowHealth = { 1, 0.1, 0.08 } }
 -- game pieces greyed before the tint: their own colours would fight it
-local ART_GREY = { overpower = true, shieldWall = true }
+local ART_GREY = { overpower = true, shieldWall = true, revenge = true, execute = true,
+                   victoryRush = true, interrupt = true }
 -- designs that are a plain shape around the icon: an empty outline without it
 local ICON_SHAPE = { ring = true, square = true, frame = true, bar = true }
 
@@ -48,7 +50,7 @@ local function alertDefaults(def, index, count)
 end
 
 local function profileDefaults()
-    local p = { enabled = true, scale = 1, iconAll = false, timerAll = false, defaultsV = 4, sounds = false, critSound = "none", glowEveryMacroSpell = false, window = { x = 0, y = 0, scale = 1, headFont = "friz", textFont = "arial" }, minimap = { angle = 200, hide = false }, alerts = {} }
+    local p = { enabled = true, scale = 1, iconAll = false, timerAll = false, defaultsV = 7, sounds = false, critSound = "none", glowEveryMacroSpell = false, window = { x = 0, y = 0, scale = 1, headFont = "friz", textFont = "arial" }, minimap = { angle = 200, hide = false }, alerts = {} }
     local count, index = {}, {}
     for _, def in ipairs(Data.ALERTS) do count[def.group] = (count[def.group] or 0) + 1 end
     for _, def in ipairs(Data.ALERTS) do
@@ -117,8 +119,8 @@ local function repair(name)
     end
     -- The modern painted pieces gave way to the game's own overlay art. Once, an alert still on
     -- one takes its new default; a shape, game piece or legacy piece the player chose stays.
-    -- (Marker 4: an alert already on its game piece takes that piece's new colour once.)
-    if type(saved) == "table" and (db.profiles[name].defaultsV or 0) < 4 then
+    -- (Markers 4 to 7: an alert already on its game piece takes that piece's new colour once.)
+    if type(saved) == "table" and (db.profiles[name].defaultsV or 0) < 7 then
         local defaults = profileDefaults().alerts     -- with each alert's own place in its row
         for key, a in pairs(saved) do
             local def = Data.BY_KEY[key]
@@ -134,7 +136,7 @@ local function repair(name)
             end
         end
     end
-    db.profiles[name].defaultsV = 4
+    db.profiles[name].defaultsV = 7
     for key, a in pairs(type(saved) == "table" and saved or {}) do
         local def = Data.BY_KEY[key]
         if type(a) == "table" and def then

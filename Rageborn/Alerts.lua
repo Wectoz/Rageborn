@@ -68,6 +68,7 @@ local function apply(a)
     end
     local s, c, all = a.style, opt.color, ns.DB:Profile()
     Styles.Call(s, "SetColor", c.r, c.g, c.b, opt.recolor)
+    Styles.Call(s, "SetStackColor", c.r, c.g, c.b)
     Styles.Call(s, "SetPlace", opt.place)
     Styles.Call(s, "SetSpread", opt.spread)
     Styles.Call(s, "SetSides", opt.side)

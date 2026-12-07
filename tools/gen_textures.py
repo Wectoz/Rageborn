@@ -116,7 +116,22 @@ def drop(x, y):
     return cover(body)
 
 
-SHAPES = [("ring", 256, 256, ring), ("arc", 128, 256, arc), ("glow", 128, 128, glow),
+def claw(part, mirrored):
+    """Mask of one of the three claw lines of the game's "Tooth and Claw" overlay (file 774420,
+    128 x 256), so each line can be one stack. The two curves run down the dark gaps between the
+    lines, measured from the file; part 1 is the outer line. Half scale: the mask stretches."""
+    def alpha(x, y):
+        fx, fy = (x + 32) * 2, (y + 64) * 2          # the overlay's own pixels
+        if mirrored:
+            fx = 128 - fx
+        gap12 = 42.4 + (0.00496 if fy < 126 else 0.0028) * (fy - 126) ** 2
+        gap23 = 52.5 + (0.0053 if fy < 130 else 0.003) * (fy - 130) ** 2
+        lo, hi = (-1e9, gap12, gap23)[part - 1], (gap12, gap23, 1e9)[part - 1]
+        return cover(max(lo - fx, fx - hi) / 2)      # /2: in mask pixels
+    return alpha
+
+
+SHAPES = [("claw%d%s" % (n, "r" if m else ""), 64, 128, claw(n, m)) for m in (False, True) for n in (1, 2, 3)] + [("ring", 256, 256, ring), ("arc", 128, 256, arc), ("glow", 128, 128, glow),
           ("frame", 128, 128, frame), ("bar", 256, 32, bar), ("spark", 128, 128, spark),
           ("edge", 64, 256, edge), ("mask", 128, 128, mask), ("corner", 64, 64, corner),
           ("blades", 128, 128, blades), ("shield", 128, 128, shield), ("drop", 128, 128, drop)]

@@ -41,14 +41,14 @@ Pieces are drawn solid (alpha), not as glow. "grey" = desaturated before the tin
 
 | Alert | Piece | File ID | Where | Default colour |
 |---|---|---|---|---|
-| overpower | Art of War | 450913 | sides | steel, grey |
-| revenge | Art of War | 450913 | sides | amber |
-| execute | Sudden Death | 449493 | sides | red |
-| victoryRush | Blood Surge | 449487 | above | as is |
-| interrupt | Impact | 457658 | above | as is |
-| goreDrinker | Tooth and Claw | 774420 | sides | blood red |
+| overpower | White Tiger | 603339 | sides | steel, grey |
+| revenge | Bandits Guile | 1030393 | sides | amber, grey |
+| execute | Raging Blow | 962497 | sides | red, grey |
+| victoryRush | Fury of Stormrage | 460831 | above | red, grey |
+| interrupt | Serendipity | 469752 | above | grey-brown, grey |
+| goreDrinker | Tooth and Claw, one claw line per stack | 774420 | sides | darkened |
 | enrage | Raging Blow | 962497 | sides | as is |
-| battleShout | GenericTop 01 | 450923 | above | gold |
+| battleShout | GenericTop 01 | 450923 | above | blue-purple |
 | lowHealth | GenericArc 05 | 450921 | sides | red, beats once a second |
 | shieldWall | Sword and Board | 449494 | sides | steel, grey |
 
