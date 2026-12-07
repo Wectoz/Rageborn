@@ -113,7 +113,7 @@ return {
 {"every alert draws in every style, and a preview runs", function()
   reset()
   for _, d in ipairs(ns.Data.ALERTS) do
-    for _, st in ipairs({"ring", "square", "arcs", "frame", "bar", "vignette", "gameArt", "paint:overpower_side1", "gone"}) do
+    for _, st in ipairs({"ring", "square", "arcs", "frame", "bar", "vignette", "gameArt", "paint:legacy_overpower_side1", "gone"}) do
       for _, place in ipairs({"top", "sides", "auto"}) do
         DB:Alert(d.key).style, DB:Alert(d.key).place = st, place; A:Apply(d.key)
       end

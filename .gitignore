@@ -5,3 +5,6 @@ codex.log
 dist/
 docs/art/themed/.icons/
 docs/art/themed/*/icon.jpg
+# the modern painted pieces as game textures: no longer shipped, kept on this machine only
+# (their sources are in docs/art; MODERN=1 tools/make_art.sh rebuilds them)
+docs/art/modern-tga/

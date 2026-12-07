@@ -24,7 +24,9 @@ HTML
   echo "  $2"
 }
 name() { echo "$1" | sed -E 's/([a-z])([A-Z])/\1 \2/g; s/^./\U&/'; }
-for dir in docs/art/around/*/; do
+# The modern painted set is no longer shipped (the game's own overlay art replaced it):
+# MODERN=1 builds it as well, for work on it on your own machine. Do not commit the result.
+[ -n "$MODERN" ] && for dir in docs/art/around/*/; do
   key=$(basename "$dir")
   for f in "$dir$key"_side*.png; do [ -f "$f" ] || continue
     n=$(basename "$f" .png | sed 's/.*_side//'); conv "$f" "${key}_side$n" "$key" sides 256 512 "$(name "$key"): sides $n"; done
@@ -41,12 +43,12 @@ done
 # docs/art/themed: one motif per alert, taken from the spell's icon, in a modern and a legacy rendering.
 for dir in docs/art/themed/*/; do
   key=$(basename "$dir")
-  f="$dir${key}_modern_side1.png"; [ -f "$f" ] && conv "$f" "themed_${key}_side1" "$key" sides 256 512 "$(name "$key"): themed sides"
-  f="$dir${key}_modern_top1.png";  [ -f "$f" ] && conv "$f" "themed_${key}_top1" "$key" top 512 256 "$(name "$key"): themed above"
+  f="$dir${key}_modern_side1.png"; [ -n "$MODERN" ] && [ -f "$f" ] && conv "$f" "themed_${key}_side1" "$key" sides 256 512 "$(name "$key"): themed sides"
+  f="$dir${key}_modern_top1.png";  [ -n "$MODERN" ] && [ -f "$f" ] && conv "$f" "themed_${key}_top1" "$key" top 512 256 "$(name "$key"): themed above"
   f="$dir${key}_legacy_side1.png"; [ -f "$f" ] && conv "$f" "legacy_themed_${key}_side1" "$key" sides 256 512 "$(name "$key"): themed sides" ", legacy = true" $LIFT
   f="$dir${key}_legacy_top1.png";  [ -f "$f" ] && conv "$f" "legacy_themed_${key}_top1" "$key" top 512 256 "$(name "$key"): themed above" ", legacy = true" $LIFT
 done
-for f in docs/art/pilot/*_[0-9].png docs/art/batch/*/*_[0-9].png; do [ -f "$f" ] || continue
+[ -n "$MODERN" ] && for f in docs/art/pilot/*_[0-9].png docs/art/batch/*/*_[0-9].png; do [ -f "$f" ] || continue
   base=$(basename "$f" .png); key=${base%_*}; n=${base##*_}
   conv "$f" "${key}_emblem$n" "$key" emblem 256 256 "$(name "$key"): emblem $n"
 done

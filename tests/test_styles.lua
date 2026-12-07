@@ -72,14 +72,14 @@ return {
     for _, part in ipairs({"icon", "timer", "name"}) do Styles.Call(s, "SetPart", part, false) end
   end end},
 {"two-sided styles can show one side only", function()
-  for _, key in ipairs({"paint:overpower_side1", "arcs", "art" .. ns.ART[1][1]}) do
+  for _, key in ipairs({"paint:legacy_overpower_side1", "arcs", "art" .. ns.ART[1][1]}) do
     local s = build(key); assert(s.left and s.right, key .. " has no left/right")
     s.SetSides("left");  assert(shownState(s.left) and not shownState(s.right), key .. " left")
     s.SetSides("right"); assert(not shownState(s.left) and shownState(s.right), key .. " right")
     s.SetSides("both");  assert(shownState(s.left) and shownState(s.right), key .. " both")
   end end},
 {"painted art keeps its own colours until recoloured", function()
-  local s = build("paint:overpower_side1")
+  local s = build("paint:legacy_overpower_side1")
   s.SetColor(0.2, 0.4, 1, false)
   assert(s.left.calls.SetDesaturated[1] == false); local c = s.left.calls.SetVertexColor
   assert(c[1] == 1 and c[2] == 1 and c[3] == 1)
@@ -117,7 +117,7 @@ return {
 {"only painted art can be placed", function()
   for _, d in ipairs(Styles.List()) do assert((d.canPlace == true) == (d.family == "painted"), d.key) end end},
 {"a sides design placed on top is one copy, turned so the left of the file is up", function()
-  local s = build("paint:overpower_side1"); local l, r = s.left, s.right
+  local s = build("paint:legacy_overpower_side1"); local l, r = s.left, s.right
   local function at(t) local p = t.calls.SetPoint; return p[4], p[5] end
   local x, y = at(l); assert(x == -150 and y == 0 and l.calls.SetSize[1] == 120 and l.calls.SetSize[2] == 180)
   assert(same(l.calls.SetTexCoord, {0, 1, 0, 1}) and same(r.calls.SetTexCoord, {1, 0, 0, 1}))
@@ -136,7 +136,7 @@ return {
   assert(same(l.calls.SetTexCoord, {0, 1, 0, 1}) and same(r.calls.SetTexCoord, {1, 0, 0, 1}))
   s.SetPlace("nonsense"); assert(at(l) == -150); s.SetPlace(nil); assert(at(l) == -150) end},
 {"a top design placed at the sides is a pair, its foot towards the character, the right one mirrored", function()
-  for _, key in ipairs({"paint:overpower_top1", "paint:overpower_emblem1"}) do
+  for _, key in ipairs({"paint:legacy_overpower_top1"}) do
     local s = build(key); local l, r = s.left, s.right
     local w, h = l.calls.SetSize[1], l.calls.SetSize[2]
     local function at(t) local p = t.calls.SetPoint; return p[4], p[5] end
@@ -217,8 +217,8 @@ return {
   local seen = {}
   for _, d in ipairs(Styles.List()) do assert(not seen[d.key], d.key); seen[d.key] = true end
   assert(seen["paint:legacy_overpower_side1"] and seen.ring and seen.gameArt)
-  -- retired from the menu, still drawable
-  assert(not seen["paint:overpower_side1"] and Styles.Get("paint:overpower_side1")) end},
+  -- the modern set is not shipped
+  assert(not seen["paint:overpower_side1"] and not Styles.Get("paint:overpower_side1")) end},
 {"every design is in one menu: shapes and each alert's own game piece modern, the other game art legacy", function()
   local n = {modern = 0, legacy = 0}
   for _, d in ipairs(Styles.List()) do

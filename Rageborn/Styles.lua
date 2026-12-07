@@ -85,15 +85,13 @@ function Styles.Get(key)
 end
 
 -- For the gallery: the alert's own game piece, the alert's own painted art, the other painted
--- art, the shape styles, then the rest of the game art this client has. Without an alert the painted art is simply first.
+-- art (only the legacy set is shipped), the shape styles, then the rest of the game art. Without an alert the painted art is simply first.
 -- era ("modern" | "legacy") keeps only that gallery menu's designs.
 function Styles.List(alertKey, era)
     local list = {}
     local function take(test)
         for _, def in ipairs(catalog) do
-            -- the modern painted pieces are no longer offered: the game's own art replaced them
-            local retired = def.family == "painted" and def.era == "modern"
-            if usable(def) and not retired and (era == nil or def.era == era) and test(def) then list[#list + 1] = def end
+            if usable(def) and (era == nil or def.era == era) and test(def) then list[#list + 1] = def end
         end
     end
     take(function(d) return d.key == "gameArt" end)       -- the alert's own game piece: its default
