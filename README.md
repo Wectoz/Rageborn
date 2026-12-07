@@ -12,7 +12,7 @@ This is a beta and it hasn't seen much play yet. Things will be off, and the add
 
 Get it from CurseForge: https://www.curseforge.com/wow/addons/rageborn
 
-With the CurseForge app, search for Rageborn, pick your game version and click Install. It's marked as a beta, so if it doesn't show up, allow beta releases in the app's settings for that game.
+With the CurseForge app, search for Rageborn under WoW Forever and click Install. It's marked as a beta, so if it doesn't show up, allow beta releases in the app's settings for that game.
 
 Type `/rb` in game to open the settings. There's also a minimap button.
 
@@ -32,7 +32,9 @@ Type `/rb` in game to open the settings. There's also a minimap button.
 
 You only see alerts for abilities your character actually has.
 
-**Looks.** Every alert can have its own design, colour, size and place on screen. There are two sets of painted art to pick from: Modern, which is clean and bright, and Legacy, which is meant to look like it shipped with the old game. If you'd rather keep it plain there are rings, bars and frames, and the game's own proc art is in there too.
+**Looks.** Procs use the game's own proc art, at the sides of your character or above it, each in a colour that fits the ability. Every alert can have its own design, colour, opacity, size and place on screen. If you'd rather keep it plain there are rings, bars and frames, and there's a set of painted art meant to look like it shipped with the old game.
+
+**Stacks and timers you can read.** Gore Drinker shows three claw marks and loses one with each attack; any other design shows stacks as small marks. Shield Wall, Last Stand and other lasting effects dim as their time runs out.
 
 **Button glow.** The matching button on your bars glows while an alert is up. It works on macros as well, as long as the macro casts the spell. Four glow styles, any colour.
 
@@ -59,7 +61,7 @@ You only see alerts for abilities your character actually has.
 | Game | Works? |
 |---|---|
 | WoW Forever | Yes |
-| Classic Era, Hardcore, Season of Discovery | No (it was until 0.1.0-beta2) |
+| Classic Era, Hardcore, Season of Discovery | No (0.1.0-beta3 was the last version that loads there) |
 | Anniversary (TBC), Mists Classic, Retail | No |
 
 ## Action bar addons
@@ -74,7 +76,7 @@ The glow finds buttons on the default bars, EllesmereUI, Dominos, Bartender4 and
 - Demoralizing Shout on a pull counts enemies by their nameplates, so enemy nameplates need to be on.
 - The game hides some information from addons during combat. An alert that can't be read right then stays as it was until it can.
 - You can't create macros or switch profiles in combat. That's the game's rule, not mine.
-- On Forever, nobody seems to have tested yet whether two elixirs that give the same stat both count. The Consumables page says so where it matters.
+- Nobody seems to have tested yet whether two elixirs that give the same stat both count. The Consumables page says so where it matters.
 
 ## For anyone poking at the code
 
