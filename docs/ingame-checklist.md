@@ -83,7 +83,7 @@ fighting; do them first, because an error at load makes the rest pointless.
 - [ ] Every material has its own small icon; the Damage tab shows the Berserker Stance icon and Tank the Defensive Stance icon; "Small extras" lists scrolls, armor kits, the shield spike and so on.
 - [ ] Forever, if you have them: drink Elixir of the Grizzly and Elixir of the Mongoose together. Do both buffs stay, and does crit go up by 4%? Same question for Grizzly with Elixir of Greater Strength. Nobody has published this; your answer fixes the order.
 - [ ] Items marked "unconfirmed on Forever" (R.O.I.D.S., Ground Scorpok Assay, Gordok Green Grog, Rumsey Rum): tell me if you know they can or can't be had.
-- [ ] On Forever the lists hold Forever's items (Elixir of the Grizzly, Frenzy Potions ...); on Era the Classic ones (Elixir of Giants, Juju Power ...).
+- [ ] The lists hold Forever's items (Elixir of the Grizzly, Frenzy Potions ...).
 
 ### Profiles
 
@@ -155,15 +155,3 @@ Use a mob your level. This is also the probe's fight: do steps 3–6 of `docs/pr
 
 - [ ] `/reload` (writes the probe log), then tell Claude: it fills in `docs/probe-results.md`, fixes what failed, and removes `RagebornProbe`.
 - [ ] Wrong spell IDs or durations go into `docs/probe-results.md` under corrections.
-
-## Classic Era / Hardcore (a second, shorter session)
-
-The Era client has never run this addon either. On an Era or Hardcore warrior:
-
-- [ ] `/console scriptErrors 1`, log in: no Lua error; `/rb` opens the window; the minimap button's ring sits centred on the icon.
-- [ ] The left list shows no Forever alerts (Gore Drinker, Reckless Swings, Victory Rush unless SoD) and no question-mark icons.
-- [ ] Parts 1 and 2 of the Forever route work the same: fonts, Gallery, colour wheel (if nothing opens when you click Colour, tell me), sounds, macros, profiles.
-- [ ] Spec profiles switch by talent tab points.
-- [ ] One fight: Overpower after a dodge, Revenge after a block, Execute under 20 %, Battle Shout reminder with a 2-minute timer, Shield Wall 10 s, Shield Block 5 s.
-- [ ] Button glow works; if the Proc loop and Marching ants kinds look like the Pulsing border, the Era client lacks that art (expected fallback).
-- [ ] Enrage (if talented) shows for 12 s.

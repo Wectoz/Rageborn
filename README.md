@@ -1,6 +1,6 @@
 # Rageborn
 
-A warrior addon for WoW Forever and Classic Era. It tells you when to press things.
+A warrior addon for WoW Forever. It tells you when to press things.
 
 When Overpower lights up, or Revenge, or your target drops into Execute range, art appears around your character and the button on your bar starts glowing. Same for Battle Shout running out, a cooldown ticking down, or your health getting low enough that you should probably hit Shield Wall.
 
@@ -21,18 +21,16 @@ Type `/rb` in game to open the settings. There's also a minimap button.
 
 1. Download the latest file from the CurseForge page, or click the green **Code** button here and pick **Download ZIP**.
 2. Unzip it and find the folder called `Rageborn`. That folder is the addon.
-3. Copy it into your AddOns folder:
-   - Forever: `World of Warcraft\_forever_\Interface\AddOns`
-   - Classic Era, Hardcore, Season of Discovery: `World of Warcraft\_classic_era_\Interface\AddOns`
+3. Copy it into your AddOns folder: `World of Warcraft\_forever_\Interface\AddOns`
 4. Start the game, or type `/reload` if it's already running.
 
 </details>
 
 ## What you get
 
-**Alerts.** Overpower, Revenge, Execute, Victory Rush, an interrupt reminder when your target is casting, Battle Shout, Enrage, your big cooldowns while they're running, low health, and a few for tanks: Sunder Armor stacks, a nudge when Rend or Thunder Clap has fallen off, Demoralizing Shout when you pull a pack, and Taunt when a mob runs off to someone else. On Forever it also knows Gore Drinker, Bloodthrill and Reckless Swings.
+**Alerts.** Overpower, Revenge, Execute, Victory Rush, an interrupt reminder when your target is casting, Battle Shout, Enrage, your big cooldowns while they're running, low health, and a few for tanks: Sunder Armor stacks, a nudge when Rend or Thunder Clap has fallen off, Demoralizing Shout when you pull a pack, and Taunt when a mob runs off to someone else. It also knows Forever's own Gore Drinker, Bloodthrill and Reckless Swings.
 
-You only see alerts for abilities your character actually has. No Victory Rush on Era, no Forever talents either.
+You only see alerts for abilities your character actually has.
 
 **Looks.** Every alert can have its own design, colour, size and place on screen. There are two sets of painted art to pick from: Modern, which is clean and bright, and Legacy, which is meant to look like it shipped with the old game. If you'd rather keep it plain there are rings, bars and frames, and the game's own proc art is in there too.
 
@@ -42,7 +40,7 @@ You only see alerts for abilities your character actually has. No Victory Rush o
 
 **Macros.** A page of ready-made warrior macros: stance swaps for Overpower, Pummel, Execute and the rest, shield swaps for Shield Bash and Shield Wall, mouseover Taunt and Charge. Click Create and it's added to your character's macros. It never overwrites one you already have.
 
-**Consumables.** Flasks, elixirs, food, sharpening stones, potions and enchants for damage and for tanking, best first. Each one shows who makes it, at what skill, and what it takes to craft. Shift-click a material with the auction house open and it's typed into the search box for you. Forever and Era get different lists, because Forever changed a lot of these items.
+**Consumables.** Flasks, elixirs, food, sharpening stones, potions and enchants for damage and for tanking, best first. Each one shows who makes it, at what skill, and what it takes to craft. Shift-click a material with the auction house open and it's typed into the search box for you. The lists are Forever's own, because Forever changed a lot of these items.
 
 **Profiles.** Start from Arms, Fury or Protection and change what you like, or start empty and turn on only what you want. You can have the addon switch profile when you respec, and you can copy a profile out as text to share with someone.
 
@@ -61,7 +59,7 @@ You only see alerts for abilities your character actually has. No Victory Rush o
 | Game | Works? |
 |---|---|
 | WoW Forever | Yes |
-| Classic Era, Hardcore, Season of Discovery | Yes |
+| Classic Era, Hardcore, Season of Discovery | No (it was until 0.1.0-beta2) |
 | Anniversary (TBC), Mists Classic, Retail | No |
 
 ## Action bar addons

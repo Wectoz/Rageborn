@@ -50,7 +50,7 @@ return {
     return table.concat(list, " ")
   end
   local base = files("Rageborn.toc")
-  assert(#base > 100 and files("Rageborn_Camelot.toc") == base and files("Rageborn_Vanilla.toc") == base)
+  assert(#base > 100 and files("Rageborn_Camelot.toc") == base)
   assert(Data.BY_KEY.battleShout.duration == 180 and Data.BY_KEY.shieldWall.duration == 12)
   WOW_PROJECT_CLASSIC, WOW_PROJECT_ID = 2, 2
   local era = Stub.load("Util.lua", {}); Stub.load("Locale.lua", era); Stub.load("Data.lua", era)
