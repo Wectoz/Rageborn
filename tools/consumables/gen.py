@@ -125,8 +125,9 @@ def block(data,tag,src):
         out+='            { "enchant", {\n'+''.join(rows)+'            } },\n'
         out+="        },\n"
     return out
-era_first=block(E,"E","wowera")      # Era first: Forever borrows its unchanged trainer recipes' levels
-lua=open('tools/consumables/head.lua').read().replace('@FOREVER@',block(F,"F","wowf")).replace('@ERA@',era_first)
+# Only Forever's list is written. The Era tables are still read: Forever borrows the skill
+# levels of the trainer recipes it left unchanged.
+lua=open('tools/consumables/head.lua').read().replace('@FOREVER@',block(F,"F","wowf"))
 open('Rageborn/Consumables.lua','w').write(lua)
 loc=open('tools/consumables/loc.txt').read()+''.join('L.CONS_FROM_%s = "%s"\n'%kv for kv in FROM_TEXT.items())+''.join('L.%s = "%s"\n'%kv for kv in sorted(notes.items()))
 p='Rageborn/Locale.lua'; s=open(p).read(); mark='\n-- Consumables page\n'

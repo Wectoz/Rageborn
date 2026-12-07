@@ -32,10 +32,6 @@ function U.Call(fn, ...)
     return cleanAll(pcall(fn, ...))
 end
 
--- Classic Era (and Hardcore, which is the same client) rather than Forever: the game's own
--- project constant says so. Era lacks Forever's talents and has the Classic durations.
-ns.ERA = WOW_PROJECT_CLASSIC ~= nil and WOW_PROJECT_ID == WOW_PROJECT_CLASSIC
-
 -- The version from the TOC. A version with "beta" in it is a test version: the addon then says
 -- so in its window and once at login, and stops by itself when the version no longer does.
 ns.VERSION = U.Call(C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata, ADDON, "Version") or ""

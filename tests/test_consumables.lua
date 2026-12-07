@@ -1,8 +1,6 @@
--- The consumables lists: one per client, well formed, and never mixed up.
-local function load(era)
-  WOW_PROJECT_CLASSIC, WOW_PROJECT_ID = 2, era and 2 or 18
+-- The consumables lists: well formed, and Forever's own.
+local function load()
   local ns = Stub.load("Util.lua", {}); Stub.load("Locale.lua", ns); Stub.load("Consumables.lua", ns)
-  WOW_PROJECT_CLASSIC, WOW_PROJECT_ID = nil, nil
   return ns
 end
 local function each(ns, fn)
@@ -27,25 +25,20 @@ local function each(ns, fn)
   end
 end
 return {
-{"Era lists hold only items the Era client has: no Forever items, Classic names", function()
-  local ns, names = load(true), {}
-  each(ns, function(row) if row[1] then assert(row[1] < 200000, row[1]); names[row[2]] = true end end)
-  assert(names["Elixir of Giants"] and names["Juju Power"] and not names["Elixir of the Grizzly"]) end},
 {"Forever lists use Forever's items and names", function()
-  local ns, names = load(false), {}
+  local ns, names = load(), {}
   each(ns, function(row) if row[1] then names[row[2]] = true end end)
   assert(names["Elixir of the Grizzly"] and names["Elixir of Greater Strength"] and names["Major Frenzy Potion"])
   assert(not names["Elixir of Giants"] and not names["Juju Power"]) end},
 {"crafted items say who makes them, at what skill, from what", function()
-  local F, E = load(false).Consumables.LISTS.forever.dps, load(true).Consumables.LISTS.era.dps
+  local F = load().Consumables.LISTS.forever.dps
   local function find(list, id) for _, s in ipairs(list) do for _, r in ipairs(s[2]) do if r[1] == id then return r end end end end
-  local grizzly, titans, roids = find(F, 250351), find(E, 13510), find(E, 8410)
+  local grizzly = find(F, 250351)
   assert(grizzly.prof == "alchemy" and grizzly.skill == 300 and #grizzly.mats == 3)
-  assert(titans.skill == 300 and titans.extra and titans.mats[1][2] == 30)         -- 30 Gromsblood
-  assert(roids.prof == nil and roids.from and find(F, 8410).from:find("unconfirmed"))    -- Forever: Classic source, not confirmed
+  assert(find(F, 8410).from:find("unconfirmed"))    -- a Classic source nobody has confirmed on Forever
   assert(grizzly.from:find("240") and find(F, 13510).extra == nil) end},
 {"every role and every text of the page exists", function()
-  local ns = load(false)
+  local ns = load()
   for _, role in ipairs(ns.Consumables.ROLES) do assert(rawget(ns.L, "CONS_ROLE_" .. role), role) end
-  for _, k in ipairs({"OPT_CONSUMABLES", "CONS_SUBTITLE", "CONS_DISCLAIMER", "CONS_STACK_forever", "CONS_STACK_era"}) do assert(rawget(ns.L, k), k) end end},
+  for _, k in ipairs({"OPT_CONSUMABLES", "CONS_SUBTITLE", "CONS_DISCLAIMER", "CONS_STACK_forever"}) do assert(rawget(ns.L, k), k) end end},
 }

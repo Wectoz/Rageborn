@@ -1,12 +1,8 @@
 local ADDON, ns = ...
 
--- Rageborn: warrior consumables and enchants, best first, as data. Generated from the two
--- clients' own data tables; one list per client, because the items differ: Forever reworked
--- alchemy and cooking and renamed several items.
---   Forever  names, effects, professions, skill levels and materials read from the client's
---            data (build 1.60.1.71091); ranked by the effect numbers.
---   Era      the usual Classic order (also Hardcore); numbers, professions and materials
---            checked against the Era client's data (build 1.15.9.70576).
+-- Rageborn: warrior consumables and enchants, best first, as data. Generated from the Forever
+-- client's own data tables (build 1.60.1.71091): names, effects, professions, skill levels and
+-- materials; ranked by the effect numbers.
 -- A row: { item, name (shown until the game has sent the item), note,
 --          prof = profession, skill = level its recipe needs (nil = not in the data),
 --          mats = { { item, count, name } }, extra / from = where else it comes from }
@@ -154,128 +150,10 @@ local LISTS = {
             } },
         },
     },
-    era = {
-        dps = {
-            { "flask", {
-                { 13510, "Flask of the Titans", L.CONS_E_13510, prof = "alchemy", skill = 300, mats = { { 8846, 30, "Gromsblood" }, { 13423, 10, "Stonescale Oil" }, { 13468, 1, "Black Lotus" }, { 8925, 1, "Crystal Vial" } }, extra = L.CONS_X_lab },
-            } },
-            { "elixir", {
-                { 13452, "Elixir of the Mongoose", L.CONS_E_13452, prof = "alchemy", skill = 280, mats = { { 13465, 2, "Mountain Silversage" }, { 13466, 2, "Plaguebloom" }, { 8925, 1, "Crystal Vial" } } },
-                { 12451, "Juju Power", L.CONS_E_12451, from = L.CONS_FROM_eko },
-                { 9206, "Elixir of Giants", L.CONS_E_9206, prof = "alchemy", skill = 245, mats = { { 8838, 1, "Sungrass" }, { 8846, 1, "Gromsblood" }, { 8925, 1, "Crystal Vial" } } },
-                { 12460, "Juju Might", L.CONS_E_12460, from = L.CONS_FROM_eko },
-                { 12820, "Winterfall Firewater", L.CONS_E_12820, from = L.CONS_FROM_furbolg },
-                { 8410, "R.O.I.D.S.", L.CONS_E_8410, from = L.CONS_FROM_blasted },
-                { 8412, "Ground Scorpok Assay", L.CONS_E_8412, from = L.CONS_FROM_blasted },
-                { 9187, "Elixir of Greater Agility", L.CONS_E_9187, prof = "alchemy", skill = 240, mats = { { 8838, 1, "Sungrass" }, { 3821, 1, "Goldthorn" }, { 8925, 1, "Crystal Vial" } } },
-            } },
-            { "food", {
-                { 20452, "Smoked Desert Dumplings", L.CONS_E_20452, prof = "cooking", skill = 285, mats = { { 20424, 1, "Sandworm Meat" }, { 3713, 1, "Soothing Spices" } } },
-                { 13810, "Blessed Sunfruit", L.CONS_E_13810, from = L.CONS_FROM_argent },
-                { 13928, "Grilled Squid", L.CONS_E_13928, prof = "cooking", skill = 240, mats = { { 13755, 1, "Winter Squid" }, { 3713, 1, "Soothing Spices" } } },
-                { 18045, "Tender Wolf Steak", L.CONS_E_18045, prof = "cooking", skill = 225, mats = { { 12208, 1, "Tender Wolf Meat" }, { 3713, 1, "Soothing Spices" } } },
-            } },
-            { "weapon", {
-                { 18262, "Elemental Sharpening Stone", L.CONS_E_18262, prof = "blacksmithing", skill = 300, mats = { { 7067, 2, "Elemental Earth" }, { 12365, 3, "Dense Stone" } } },
-                { 12404, "Dense Sharpening Stone", L.CONS_E_12404, prof = "blacksmithing", skill = 250, mats = { { 12365, 1, "Dense Stone" } } },
-                { 12643, "Dense Weightstone", L.CONS_E_12643, prof = "blacksmithing", skill = 250, mats = { { 12365, 1, "Dense Stone" }, { 14047, 1, "Runecloth" } } },
-                { 23122, "Consecrated Sharpening Stone", L.CONS_E_23122, from = L.CONS_FROM_argent },
-            } },
-            { "combat", {
-                { 13442, "Mighty Rage Potion", L.CONS_E_13442, prof = "alchemy", skill = 255, mats = { { 8846, 3, "Gromsblood" }, { 8925, 1, "Crystal Vial" } } },
-                { 5633, "Great Rage Potion", L.CONS_E_5633, prof = "alchemy", skill = 175, mats = { { 5637, 1, "Large Fang" }, { 3356, 1, "Kingsblood" }, { 3372, 1, "Leaded Vial" } } },
-                { 5634, "Free Action Potion", L.CONS_E_5634, prof = "alchemy", skill = 150, mats = { { 6370, 2, "Blackmouth Oil" }, { 3820, 1, "Stranglekelp" }, { 3372, 1, "Leaded Vial" } } },
-                { 3387, "Limited Invulnerability Potion", L.CONS_E_3387, prof = "alchemy", skill = 250, mats = { { 8839, 2, "Blindweed" }, { 8845, 1, "Ghost Mushroom" }, { 8925, 1, "Crystal Vial" } } },
-                { 13446, "Major Healing Potion", L.CONS_E_13446, prof = "alchemy", skill = 275, mats = { { 13464, 2, "Golden Sansam" }, { 13465, 1, "Mountain Silversage" }, { 8925, 1, "Crystal Vial" } } },
-                { 11951, "Whipper Root Tuber", L.CONS_E_11951, from = L.CONS_FROM_felwood },
-                { 10646, "Goblin Sapper Charge", L.CONS_E_10646, prof = "engineering", skill = 205, mats = { { 4338, 1, "Mageweave Cloth" }, { 10505, 3, "Solid Blasting Powder" }, { 10560, 1, "Unstable Trigger" } } },
-                { 9030, "Restorative Potion", L.CONS_E_9030, prof = "alchemy", skill = 210, mats = { { 7067, 1, "Elemental Earth" }, { 3821, 1, "Goldthorn" }, { 8925, 1, "Crystal Vial" } } },
-                { 14530, "Heavy Runecloth Bandage", L.CONS_E_14530, prof = "firstaid", skill = 260, mats = { { 14047, 2, "Runecloth" } } },
-            } },
-            { "extra", {
-                { 10310, "Scroll of Strength IV", L.CONS_E_10310 },
-                { 10309, "Scroll of Agility IV", L.CONS_E_10309 },
-                { 12450, "Juju Flurry", L.CONS_E_12450, from = L.CONS_FROM_eko },
-                { 6043, "Iron Counterweight", L.CONS_E_6043, prof = "blacksmithing", skill = 165, mats = { { 3575, 4, "Iron Bar" }, { 3478, 2, "Coarse Grinding Stone" }, { 1705, 1, "Lesser Moonstone" } } },
-                { 18641, "Dense Dynamite", L.CONS_E_18641, prof = "engineering", mats = { { 15992, 2, "Dense Blasting Powder" }, { 14047, 3, "Runecloth" } } },
-                { 15993, "Thorium Grenade", L.CONS_E_15993, prof = "engineering", skill = 260, mats = { { 15994, 1, "Thorium Widget" }, { 12359, 3, "Thorium Bar" }, { 15992, 3, "Dense Blasting Powder" }, { 14047, 3, "Runecloth" } } },
-                { 8956, "Oil of Immolation", L.CONS_E_8956, prof = "alchemy", mats = { { 4625, 1, "Firebloom" }, { 3821, 1, "Goldthorn" }, { 8925, 1, "Crystal Vial" } } },
-            } },
-            { "enchant", {
-                { spell = 20034, prof = "enchanting", skill = 300, mats = { { 14344, 4, "Large Brilliant Shard" }, { 12811, 2, "Righteous Orb" } } },
-                { spell = 23799, prof = "enchanting", skill = 290, mats = { { 14344, 6, "Large Brilliant Shard" }, { 16203, 6, "Greater Eternal Essence" }, { 16204, 4, "Illusion Dust" }, { 7076, 2, "Essence of Earth" } } },
-                { spell = 20030, prof = "enchanting", skill = 295, mats = { { 14344, 4, "Large Brilliant Shard" }, { 16204, 10, "Illusion Dust" } } },
-                { spell = 20025, prof = "enchanting", skill = 300, mats = { { 14344, 4, "Large Brilliant Shard" }, { 16204, 15, "Illusion Dust" }, { 16203, 10, "Greater Eternal Essence" } } },
-                { spell = 20010, prof = "enchanting", skill = 295, mats = { { 16204, 6, "Illusion Dust" }, { 16203, 6, "Greater Eternal Essence" } } },
-                { spell = 20013, prof = "enchanting", skill = 295, mats = { { 16203, 4, "Greater Eternal Essence" }, { 16204, 4, "Illusion Dust" } } },
-                { spell = 25080, prof = "enchanting", skill = 300, mats = { { 20725, 3, "Nexus Crystal" }, { 14344, 8, "Large Brilliant Shard" }, { 7082, 4, "Essence of Air" } } },
-                { spell = 13890, prof = "enchanting", skill = 225, mats = { { 11177, 1, "Small Radiant Shard" }, { 7909, 1, "Aquamarine" }, { 11174, 1, "Lesser Nether Essence" } } },
-                { spell = 20023, prof = "enchanting", skill = 295, mats = { { 16203, 8, "Greater Eternal Essence" } } },
-                { spell = 13882, prof = "enchanting", skill = 225, mats = { { 11174, 2, "Lesser Nether Essence" } } },
-            } },
-        },
-        tank = {
-            { "flask", {
-                { 13510, "Flask of the Titans", L.CONS_E_13510, prof = "alchemy", skill = 300, mats = { { 8846, 30, "Gromsblood" }, { 13423, 10, "Stonescale Oil" }, { 13468, 1, "Black Lotus" }, { 8925, 1, "Crystal Vial" } }, extra = L.CONS_X_lab },
-            } },
-            { "elixir", {
-                { 20079, "Spirit of Zanza", L.CONS_E_20079, from = L.CONS_FROM_zandalar },
-                { 13445, "Elixir of Superior Defense", L.CONS_E_13445, prof = "alchemy", skill = 265, mats = { { 13423, 2, "Stonescale Oil" }, { 8838, 1, "Sungrass" }, { 8925, 1, "Crystal Vial" } } },
-                { 3825, "Elixir of Fortitude", L.CONS_E_3825, prof = "alchemy", skill = 175, mats = { { 3355, 1, "Wild Steelbloom" }, { 3821, 1, "Goldthorn" }, { 3372, 1, "Leaded Vial" } } },
-                { 21151, "Rumsey Rum Black Label", L.CONS_E_21151, from = L.CONS_FROM_wreckage },
-                { 18269, "Gordok Green Grog", L.CONS_E_18269, from = L.CONS_FROM_diremaul },
-                { 9088, "Gift of Arthas", L.CONS_E_9088, prof = "alchemy", skill = 240, mats = { { 8836, 1, "Arthas' Tears" }, { 8839, 1, "Blindweed" }, { 8925, 1, "Crystal Vial" } } },
-                { 20004, "Major Troll's Blood Potion", L.CONS_E_20004, prof = "alchemy", skill = 290, mats = { { 8846, 1, "Gromsblood" }, { 13466, 2, "Plaguebloom" }, { 8925, 1, "Crystal Vial" } } },
-                { 13452, "Elixir of the Mongoose", L.CONS_E_13452, prof = "alchemy", skill = 280, mats = { { 13465, 2, "Mountain Silversage" }, { 13466, 2, "Plaguebloom" }, { 8925, 1, "Crystal Vial" } } },
-            } },
-            { "food", {
-                { 21023, "Dirge's Kickin' Chimaerok Chops", L.CONS_E_21023, prof = "cooking", skill = 300, mats = { { 2692, 1, "Hot Spices" }, { 9061, 1, "Goblin Rocket Fuel" }, { 8150, 1, "Deeprock Salt" }, { 21024, 1, "Chimaerok Tenderloin" } } },
-                { 18045, "Tender Wolf Steak", L.CONS_E_18045, prof = "cooking", skill = 225, mats = { { 12208, 1, "Tender Wolf Meat" }, { 3713, 1, "Soothing Spices" } } },
-                { 20452, "Smoked Desert Dumplings", L.CONS_E_20452, prof = "cooking", skill = 285, mats = { { 20424, 1, "Sandworm Meat" }, { 3713, 1, "Soothing Spices" } } },
-            } },
-            { "weapon", {
-                { 18262, "Elemental Sharpening Stone", L.CONS_E_18262, prof = "blacksmithing", skill = 300, mats = { { 7067, 2, "Elemental Earth" }, { 12365, 3, "Dense Stone" } } },
-                { 12404, "Dense Sharpening Stone", L.CONS_E_12404, prof = "blacksmithing", skill = 250, mats = { { 12365, 1, "Dense Stone" } } },
-                { 12643, "Dense Weightstone", L.CONS_E_12643, prof = "blacksmithing", skill = 250, mats = { { 12365, 1, "Dense Stone" }, { 14047, 1, "Runecloth" } } },
-            } },
-            { "combat", {
-                { 13455, "Greater Stoneshield Potion", L.CONS_E_13455, prof = "alchemy", skill = 280, mats = { { 13423, 3, "Stonescale Oil" }, { 10620, 1, "Thorium Ore" }, { 8925, 1, "Crystal Vial" } } },
-                { 3387, "Limited Invulnerability Potion", L.CONS_E_3387, prof = "alchemy", skill = 250, mats = { { 8839, 2, "Blindweed" }, { 8845, 1, "Ghost Mushroom" }, { 8925, 1, "Crystal Vial" } } },
-                { 13446, "Major Healing Potion", L.CONS_E_13446, prof = "alchemy", skill = 275, mats = { { 13464, 2, "Golden Sansam" }, { 13465, 1, "Mountain Silversage" }, { 8925, 1, "Crystal Vial" } } },
-                { 11951, "Whipper Root Tuber", L.CONS_E_11951, from = L.CONS_FROM_felwood },
-                { 5634, "Free Action Potion", L.CONS_E_5634, prof = "alchemy", skill = 150, mats = { { 6370, 2, "Blackmouth Oil" }, { 3820, 1, "Stranglekelp" }, { 3372, 1, "Leaded Vial" } } },
-                { 13442, "Mighty Rage Potion", L.CONS_E_13442, prof = "alchemy", skill = 255, mats = { { 8846, 3, "Gromsblood" }, { 8925, 1, "Crystal Vial" } } },
-                { 9030, "Restorative Potion", L.CONS_E_9030, prof = "alchemy", skill = 210, mats = { { 7067, 1, "Elemental Earth" }, { 3821, 1, "Goldthorn" }, { 8925, 1, "Crystal Vial" } } },
-                { 14530, "Heavy Runecloth Bandage", L.CONS_E_14530, prof = "firstaid", skill = 260, mats = { { 14047, 2, "Runecloth" } } },
-            } },
-            { "extra", {
-                { 10305, "Scroll of Protection IV", L.CONS_E_10305 },
-                { 10307, "Scroll of Stamina IV", L.CONS_E_10307 },
-                { 12645, "Thorium Shield Spike", L.CONS_E_12645, prof = "blacksmithing", skill = 275, mats = { { 12359, 4, "Thorium Bar" }, { 12644, 4, "Dense Grinding Stone" }, { 7076, 2, "Essence of Earth" } } },
-                { 15564, "Rugged Armor Kit", L.CONS_E_15564 },
-                { 18251, "Core Armor Kit", L.CONS_E_18251, from = L.CONS_FROM_mc_e },
-                { 8956, "Oil of Immolation", L.CONS_E_8956, prof = "alchemy", mats = { { 4625, 1, "Firebloom" }, { 3821, 1, "Goldthorn" }, { 8925, 1, "Crystal Vial" } } },
-                { 15993, "Thorium Grenade", L.CONS_E_15993, prof = "engineering", skill = 260, mats = { { 15994, 1, "Thorium Widget" }, { 12359, 3, "Thorium Bar" }, { 15992, 3, "Dense Blasting Powder" }, { 14047, 3, "Runecloth" } } },
-            } },
-            { "enchant", {
-                { spell = 20034, prof = "enchanting", skill = 300, mats = { { 14344, 4, "Large Brilliant Shard" }, { 12811, 2, "Righteous Orb" } } },
-                { spell = 23800, prof = "enchanting", skill = 290, mats = { { 14344, 6, "Large Brilliant Shard" }, { 16203, 6, "Greater Eternal Essence" }, { 16204, 4, "Illusion Dust" }, { 7082, 2, "Essence of Air" } } },
-                { spell = 20026, prof = "enchanting", skill = 275, mats = { { 16204, 6, "Illusion Dust" }, { 14343, 1, "Small Brilliant Shard" } } },
-                { spell = 20025, prof = "enchanting", skill = 300, mats = { { 14344, 4, "Large Brilliant Shard" }, { 16204, 15, "Illusion Dust" }, { 16203, 10, "Greater Eternal Essence" } } },
-                { spell = 20011, prof = "enchanting", skill = 300, mats = { { 16204, 15, "Illusion Dust" } } },
-                { spell = 25072, prof = "enchanting", skill = 300, mats = { { 20725, 4, "Nexus Crystal" }, { 14344, 6, "Large Brilliant Shard" }, { 18512, 8, "Larval Acid" } } },
-                { spell = 20020, prof = "enchanting", skill = 260, mats = { { 11176, 10, "Dream Dust" } } },
-                { spell = 13890, prof = "enchanting", skill = 225, mats = { { 11177, 1, "Small Radiant Shard" }, { 7909, 1, "Aquamarine" }, { 11174, 1, "Lesser Nether Essence" } } },
-                { spell = 20015, prof = "enchanting", skill = 285, mats = { { 16204, 8, "Illusion Dust" } } },
-                { spell = 25086, prof = "enchanting", skill = 300, mats = { { 20725, 3, "Nexus Crystal" }, { 14344, 8, "Large Brilliant Shard" }, { 12809, 8, "Guardian Stone" } } },
-                { spell = 20017, prof = "enchanting", skill = 265, mats = { { 11176, 10, "Dream Dust" } } },
-            } },
-        },
-    },
 }
 Consumables.LISTS = LISTS
 
--- The sections for a role on this client: { { section key, rows }, ... }.
+-- The sections for a role: { { section key, rows }, ... }.
 function Consumables.List(role)
-    return LISTS[ns.ERA and "era" or "forever"][role] or {}
+    return LISTS.forever[role] or {}
 end

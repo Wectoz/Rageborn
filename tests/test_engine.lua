@@ -95,7 +95,7 @@ T("a hidden buff or debuff keeps what was showing, until its time is up or the t
   local s, i = E:Evaluate("enrage", 12); assert(s == true and i.expires == 16)
   assert(E:Evaluate("enrage", 17) == false)
   assert(E:Evaluate("goreDrinker", 12) == false) end),                     -- never seen: stays hidden
-T("test mode shows only alerts this character has (no Victory Rush or Forever talents on Era)", function()
+T("test mode shows only alerts this character has (no talent it lacks)", function()
   fake.known = {[7384] = true, [6673] = true}; E:Test(true)
   assert(E:Evaluate("overpower", 1) == true and E:Evaluate("lowHealth", 1) == true)
   for _, key in ipairs({"victoryRush", "goreDrinker", "recklessSwings", "racial"}) do assert(E:Evaluate(key, 1) == false, key) end end),

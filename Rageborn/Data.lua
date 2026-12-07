@@ -71,8 +71,7 @@ Data.ALERTS = {
       spells = { 1323967 }, buffs = { 1323969 }, buffNames = { "gore drinker", "goredrinker" },
       maxStacks = 3 },      -- three charges, one used by each attack   -- Forever talent
     { key = "enrage", kind = "buff", group = "procs", defaultOn = true,
-      -- one talent with ranks on Forever (buff 12880); five ranks, each with its own buff, on Era
-      spells = { 12317, 13045, 13046, 13047, 13048 }, buffs = { 12880, 14201, 14202, 14203, 14204 } },
+      spells = { 12317, 13045, 13046, 13047, 13048 }, buffs = { 12880 } },      -- one buff for every rank
 
     -- Reminders
     { key = "shieldBlock", kind = "usable", group = "reminders", defaultOn = false,
@@ -131,12 +130,7 @@ Data.ALERTS = {
 }
 
 Data.BY_KEY = {}
--- Classic Era and Hardcore: the Classic durations (checked against the Era client's tables,
--- build 1.15.9). Forever-only spells need nothing: an alert whose spell isn't known doesn't exist.
-local ERA = { battleShout = { duration = 120 }, shieldWall = { duration = 10 }, shieldBlockUp = { duration = 5 },
-              demoPull = { recast = 30 } }
 for _, def in ipairs(Data.ALERTS) do
-    for field, value in pairs(ns.ERA and ERA[def.key] or {}) do def[field] = value end
     def.defaultStyle = def.defaultStyle or DEFAULT_STYLE[def.group]
     Data.BY_KEY[def.key] = def
 end

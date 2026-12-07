@@ -1012,7 +1012,7 @@ local function BuildConsumables()
     local D = ns.Detect
     Label(p, 200, 100, 12, C.ink, L.CONS_SUBTITLE, 450)
     Label(p, 200, 132, 12, C.secondary, L.CONS_DISCLAIMER, 636)
-    Label(p, 200, 164, 12, C.secondary, L["CONS_STACK_" .. (ns.ERA and "era" or "forever")], 636)
+    Label(p, 200, 164, 12, C.secondary, L.CONS_STACK_forever, 636)
     -- tabs: damage or tank; opens on tank for a Protection warrior
     local role, tabs = D.Spec() == "prot" and "tank" or "dps", {}
     for i, key in ipairs(ns.Consumables.ROLES) do

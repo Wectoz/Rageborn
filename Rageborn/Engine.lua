@@ -225,8 +225,7 @@ function Engine:Evaluate(key, now)
     local def = Data.BY_KEY[key]
     local opt = def and ns.DB:Alert(key)
     if not opt or not opt.enabled or not ns.DB:Profile().enabled then last[key] = false; return false end
-    -- An alert whose spell this character doesn't have doesn't exist, in test mode too: on
-    -- Classic Era that hides Victory Rush and the Forever talents.
+    -- An alert whose spell this character doesn't have doesn't exist, in test mode too.
     local spells = knownSpells(def)
     if def.kind ~= "lowHealth" and #spells == 0 then last[key] = false; return false end
     if testing then
