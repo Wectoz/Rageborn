@@ -6,13 +6,13 @@ When Overpower lights up, or Revenge, or your target drops into Execute range, a
 
 It only loads on warriors. On any other class it does nothing at all.
 
-This is a beta and it hasn't seen much play yet. Things will be off, and the addon says so itself when you log in. If something breaks or looks wrong, open an issue here and tell me what you were doing.
+It's new and hasn't seen much play yet. If something breaks or looks wrong, open an issue here and tell me what you were doing.
 
 ## Installing
 
 Get it from CurseForge: https://www.curseforge.com/wow/addons/rageborn
 
-With the CurseForge app, search for Rageborn under WoW Forever and click Install. It's marked as a beta, so if it doesn't show up, allow beta releases in the app's settings for that game.
+With the CurseForge app, search for Rageborn under WoW Forever and click Install.
 
 Type `/rb` in game to open the settings. There's also a minimap button.
 
