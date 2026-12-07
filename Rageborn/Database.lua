@@ -14,28 +14,33 @@ local charKey      -- "Name-Realm"
 local watcher, waiting   -- the frame that hears talent changes; a switch waiting for combat to end
 
 local GROUP_Y = { procs = 0, reminders = -140, defensives = -200, offensives = -260, lowHealth = 0, target = -320 }
-local COLOR = { gameArt = { 1, 1, 1 }, vignette = { 1, 0.1, 0.1 } }
+local COLOR = { vignette = { 1, 0.1, 0.1 } }
+-- game art keeps its own colours (white tint) except where the piece is pale or the wrong hue
+local ART_COLOR = { overpower = { 0.78, 0.84, 0.95 }, shieldWall = { 0.78, 0.84, 0.95 },   -- steel
+                    revenge = { 1, 0.6, 0.25 }, execute = { 1, 0.3, 0.2 }, goreDrinker = { 1, 0.2, 0.12 },
+                    battleShout = { 1, 0.75, 0.25 }, lowHealth = { 1, 0.1, 0.08 } }
+-- game pieces greyed before the tint: their own colours would fight it
+local ART_GREY = { overpower = true, shieldWall = true }
 -- designs that are a plain shape around the icon: an empty outline without it
 local ICON_SHAPE = { ring = true, square = true, frame = true, bar = true }
 
 local function alertDefaults(def, index, count)
     local style = ns.Styles and ns.Styles.DefaultFor(def) or def.defaultStyle
-    local painted = style ~= def.defaultStyle
-    -- painted art keeps its own colours (white tint); art sits around the character
-    local c = painted and { 1, 1, 1 } or COLOR[def.defaultStyle] or { 1, 0.82, 0.2 }
+    local art = style == "gameArt"
+    local c = art and (ART_COLOR[def.key] or { 1, 1, 1 }) or COLOR[style] or { 1, 0.82, 0.2 }
     -- art overlays sit around the screen centre; the others line up in a row per group
-    local centred = painted or def.defaultStyle == "gameArt" or def.defaultStyle == "vignette"
+    local centred = art or style == "vignette"
     local x = centred and 0 or (index - (count + 1) / 2) * 70
     return {
         enabled = def.defaultOn, style = style,
         color = { r = c[1], g = c[2], b = c[3] }, size = 1, opacity = 1,
         onScreen = def.defaultOpacity ~= 0,   -- false: sound and button glow only
         x = x, y = centred and 0 or GROUP_Y[def.group] or 0, spread = 1,
-        side = "both", recolor = false,   -- two-sided art: which side; painted art: tint it
+        side = "both", recolor = art and ART_GREY[def.key] or false,   -- two-sided art: which side; painted art: tint it
         place = "auto",                   -- painted art: "auto" (as designed) | "sides" | "top"
-        themed = style:find("^paint:themed_") and true or nil,   -- see repair()
         -- only the effect; profile.iconAll / timerAll switch the icon / timer on everywhere
         showIcon = ICON_SHAPE[style] or false, showName = false, showTimer = false,
+        fadeOut = (def.kind == "active" or def.kind == "buff") and def.proc ~= "queued",   -- a lasting effect dims as its time runs out
         sound = "none", combatOnly = def.combatOnly or false,
         glow = true, glowStyle = "procLoop", glowColor = { r = 1, g = 0.85, b = 0.3 },
         stanceHint = true, threshold = def.defaultThreshold or 0,
@@ -43,7 +48,7 @@ local function alertDefaults(def, index, count)
 end
 
 local function profileDefaults()
-    local p = { enabled = true, scale = 1, iconAll = false, timerAll = false, defaultsV = 2, sounds = false, critSound = "none", glowEveryMacroSpell = false, window = { x = 0, y = 0, scale = 1, headFont = "friz", textFont = "arial" }, minimap = { angle = 200, hide = false }, alerts = {} }
+    local p = { enabled = true, scale = 1, iconAll = false, timerAll = false, defaultsV = 4, sounds = false, critSound = "none", glowEveryMacroSpell = false, window = { x = 0, y = 0, scale = 1, headFont = "friz", textFont = "arial" }, minimap = { angle = 200, hide = false }, alerts = {} }
     local count, index = {}, {}
     for _, def in ipairs(Data.ALERTS) do count[def.group] = (count[def.group] or 0) + 1 end
     for _, def in ipairs(Data.ALERTS) do
@@ -110,7 +115,26 @@ local function repair(name)
             end
         end
     end
-    db.profiles[name].defaultsV = 2
+    -- The modern painted pieces gave way to the game's own overlay art. Once, an alert still on
+    -- one takes its new default; a shape, game piece or legacy piece the player chose stays.
+    -- (Marker 4: an alert already on its game piece takes that piece's new colour once.)
+    if type(saved) == "table" and (db.profiles[name].defaultsV or 0) < 4 then
+        local defaults = profileDefaults().alerts     -- with each alert's own place in its row
+        for key, a in pairs(saved) do
+            local def = Data.BY_KEY[key]
+            if type(a) == "table" and def and type(a.style) == "string"
+                and a.style:find("^paint:") and not a.style:find("^paint:legacy_") then
+                local fresh = defaults[key]
+                -- the game piece sits where the painted one did: the player's place and icon stay.
+                -- Only a shape (this client lacks the file) needs its own place in the row.
+                if fresh.style ~= "gameArt" then a.x, a.y, a.showIcon = fresh.x, fresh.y, fresh.showIcon end
+                a.style, a.color, a.recolor = fresh.style, fresh.color, fresh.recolor
+            elseif type(a) == "table" and def and a.style == "gameArt" and defaults[key].style == "gameArt" then
+                a.color, a.recolor = defaults[key].color, defaults[key].recolor
+            end
+        end
+    end
+    db.profiles[name].defaultsV = 4
     for key, a in pairs(type(saved) == "table" and saved or {}) do
         local def = Data.BY_KEY[key]
         if type(a) == "table" and def then
@@ -118,15 +142,6 @@ local function repair(name)
             if a.onScreen == nil and type(a.opacity) == "number" then a.onScreen = a.opacity ~= 0 end
             -- an alert that gained a threshold was saved with 0: take the new default
             if def.defaultThreshold and a.threshold == 0 then a.threshold = nil end
-            -- Art themed on the spell's icon arrives alert by alert. The first time an alert has
-            -- it, an alert still on its old default design takes it; a design the player chose stays.
-            local fresh = alertDefaults(def, 1, 1)
-            if fresh.themed and not a.themed then
-                a.themed = true
-                if a.style == def.defaultStyle or a.style == "paint:" .. key .. "_side1" then
-                    a.style, a.color, a.x, a.y, a.showIcon = fresh.style, fresh.color, fresh.x, fresh.y, fresh.showIcon
-                end
-            end
         end
     end
     U.DeepMerge(db.profiles[name], profileDefaults())

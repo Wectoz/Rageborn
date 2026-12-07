@@ -61,6 +61,15 @@ return {
   A:Update(101.1, 0.1); assert(f.shown == true and alpha("overpower") < 0.6)
   A:Update(101.3, 0.2); assert(f.shown == false)
   Stub.now = 102; A:OnAlert("overpower", true, { spellID = 7384 }); assert(f.shown == true and #played == 2) end},
+{"a lasting effect dims as its time runs out, down to 60%; not when switched off, not a proc", function()
+  reset(); A:OnAlert("shieldWall", true, { spellID = 871, expires = 112, duration = 12 })
+  A:Update(100, 0); assert(math.abs(alpha("shieldWall") - 0.9) < 0.01)            -- full (0.9 is the resting breath)
+  A:Update(106, 0); local half = alpha("shieldWall"); assert(half > 0.6 and half < 0.82, half)       -- 80% of the breath (0.8 to 1)
+  A:Update(112, 0); local last = alpha("shieldWall"); assert(last > 0.47 and last < 0.61, last)
+  DB:Alert("shieldWall").fadeOut = false; A:Apply("shieldWall"); A:Update(106.4, 0); assert(alpha("shieldWall") > 0.8)
+  assert(DB:Alert("overpower").fadeOut == false and DB:Alert("enrage").fadeOut == true and DB:Alert("queued").fadeOut == false)
+  local tile = A:Preview("shieldWall", widget(), "gameArt"); A:Update(109.5, 0.02)       -- a gallery tile never fades
+  assert(tile.calls.SetAlpha[1] > 0.8, tile.calls.SetAlpha[1]) end},
 {"dim halves the opacity", function()
   reset(); A:OnAlert("battleShout", true, { spellID = 6673, dim = true })
   A:Update(100, 0); assert(math.abs(alpha("battleShout") - 0.45) < 0.01) end},

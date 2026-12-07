@@ -15,7 +15,7 @@ local function reset()
     Usable = function() return fake.usable, fake.lacksRage end,
     CooldownLeft = function(id) if type(fake.cd) == "table" then return fake.cd[id] end return fake.cd end,
     HealthPct = function(unit) return fake.hp[unit] end,
-    PlayerBuff = function() if fake.buff then return fake.buff.expires, fake.buff.duration end end,
+    PlayerBuff = function() if fake.buff then return fake.buff.expires, fake.buff.duration, fake.buff.stacks end end,
     -- fake.debuff: nil = can't be read, false = read and not there
     TargetDebuff = function() if fake.debuff then return fake.debuff.stacks, fake.debuff.expires end return fake.debuff end,
     TargetEnemy = function() return fake.enemy end, TargetLost = function() return fake.lost end,
@@ -77,7 +77,11 @@ T("the racial shows when it would help and is ready, and is glow-only by default
 T("an effect on you (Gore Drinker, Enrage) shows while it lasts, with its own time left", function()
   assert(E:Evaluate("goreDrinker", 10) == false)
   fake.buff = { expires = 16, duration = 8 }
-  local s, i = E:Evaluate("goreDrinker", 10); assert(s == true and i.remaining == 6 and i.duration == 8)
+  local s, i = E:Evaluate("goreDrinker", 10); assert(s == true and i.remaining == 6 and i.duration == 8 and i.stacks == nil)
+  fake.buff.stacks = 3; s, i = E:Evaluate("goreDrinker", 10); assert(i.stacks == 3); fake.buff.stacks = nil
+  s, i = E:Evaluate("goreDrinker", 11); assert(i.stacks == 3)                  -- count hidden: the last one read stays
+  fake.buff = { expires = 30, duration = 8 }; s, i = E:Evaluate("goreDrinker", 23); assert(i.stacks == nil)   -- a new application
+  fake.buff = { expires = 16, duration = 8 }
   assert(E:Evaluate("enrage", 10) == true)
   fake.known = false; assert(E:Evaluate("goreDrinker", 10) == false) end),      -- talent not taken
 T("overpower: the Bloodthrill buff opens it like a dodge does, for as long as the buff lasts", function()

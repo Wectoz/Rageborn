@@ -112,15 +112,15 @@ return {
   assert(DB:Alert("overpower").size == 1.5 and DB:Alert("overpower").opacity == 1.5, DB:Alert("overpower").size)
   assert(DB:Profile().scale == 1.5) end},
 {"picking a colour on the wheel tints painted art; cancelling puts it back", function()
-  RagebornDB = nil; DB:Init("Bob-Realm"); O:Select("alert", "overpower")
-  local o = DB:Alert("overpower")
+  RagebornDB = nil; DB:Init("Bob-Realm")
+  local o = DB:Alert("overpower"); o.style, o.recolor = "paint:legacy_overpower_side1", false; O:Select("alert", "overpower")
   assert(ns.Styles.Get(o.style).family == "painted" and o.recolor == false)
   for _, w in ipairs(made) do                   -- the first colour swatch made is the alert's colour
     local size = w.calls.SetSize
     if w.kind == "Button" and size and size[1] == 80 and size[2] == 26 then w.scripts.OnClick(w); break end
   end
   wheel.swatchFunc(); assert(o.recolor == true and o.color.r == 0.2 and o.color.b == 0.6)
-  wheel.cancelFunc(); assert(o.recolor == false and o.color.r == 1) end},
+  wheel.cancelFunc(); assert(o.recolor == false and o.color.r == 0.78) end},
 {"the window keeps its place on screen at any size, and takes its fonts from the profile", function()
   RagebornDB = nil; DB:Init("Bob-Realm"); O:Open()
   local win, bar

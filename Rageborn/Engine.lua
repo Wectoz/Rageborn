@@ -202,14 +202,17 @@ end
 
 -- An effect that triggered on you: up while the game shows it, with its own time left.
 local function evalBuff(def, opt, spells, now)
-    local expires, duration = ns.Detect.PlayerBuff(def.buffs, def.buffNames)
+    local expires, duration, stacks = ns.Detect.PlayerBuff(def.buffs, def.buffNames)
     if expires == false then    -- hidden right now: keep what was showing until its time is up
         local was = last[def.key] and held[def.key]
         if was and (not was.expires or was.expires > now) then return true, was end
         return false
     end
     if not expires then return false end
-    local info = { spellID = spells[1] }
+    -- the count alone hidden: keep the one last read for this application
+    local was = held[def.key]
+    if stacks == nil and was and was.expires == expires then stacks = was.stacks end
+    local info = { spellID = spells[1], stacks = stacks }
     held[def.key] = info
     if expires > now then info.remaining, info.expires, info.duration = expires - now, expires, duration end
     return true, info

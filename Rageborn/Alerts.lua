@@ -11,6 +11,7 @@ local Alerts = {}
 ns.Alerts = Alerts
 
 local POP, FADE, BREATH, URGENT = 0.15, 0.2, 1.6, 0.5
+local FADE_FLOOR = 0.6      -- how strong a lasting effect still is in its last moment
 local STANCE_SPELL = { 2457, 71, 2458 }     -- battle, defensive, berserker
 local NO_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 
@@ -55,6 +56,7 @@ local function apply(a)
     end
     for _, other in pairs(a.bodies) do other.body:SetShown(other == b) end
     a.body, a.style, a.opacity = b.body, b.style, a.fixedStyle and 1 or opt.opacity or 1
+    a.fadeOut = opt.fadeOut == true and not a.fixedStyle    -- gallery tiles stay at full strength
 
     if not a.preview then
         a.off = opt.onScreen == false           -- sound and button glow only: nothing is drawn
@@ -82,7 +84,7 @@ local function showInfo(a, info)
     local s = a.style
     Styles.Call(s, "SetIcon", spellIcon(info.spellID))
     Styles.Call(s, "SetName", U.SpellName(info.spellID) or "")
-    Styles.Call(s, "SetStacks", info.stacks)
+    Styles.Call(s, "SetStacks", info.stacks, Data.BY_KEY[a.key].maxStacks)
     Styles.Call(s, "SetHint", info.hintStance and spellIcon(STANCE_SPELL[info.hintStance]) or nil)
 end
 
@@ -96,6 +98,11 @@ local function draw(a, info, now, elapsed, fade)
     local breath = info.urgent and 0.65 + 0.35 * math.sin(t * 2 * math.pi / URGENT)    -- about to run out
         or 0.9 + 0.1 * math.sin(t * 2 * math.pi / BREATH)
     local alpha = a.opacity * (info.dim and 0.5 or 1) * breath
+    -- a lasting effect dims with its time left, down to FADE_FLOOR at the end
+    if a.fadeOut and info.expires and (info.duration or 0) > 0 then
+        local left = math.min(1, math.max(0, (info.expires - now) / info.duration))
+        alpha = alpha * (FADE_FLOOR + (1 - FADE_FLOOR) * left)
+    end
     a.frame:SetAlpha(alpha * fade)
 end
 
@@ -137,6 +144,8 @@ function Alerts:OnAlert(key, shown, info)
     end
     if not a.info or a.hiddenAt then          -- it appears: pop, and the sound once
         a.since, a.hiddenAt = GetTime(), nil
+        Styles.Call(a.style, "SetStacks", nil)    -- a new application counts its parts afresh
+        a.shownInfo = nil
         a.frame:SetShown(not a.off)
         ns.Sounds.Play(ns.DB:Alert(key).sound)
     end
@@ -192,7 +201,7 @@ end
 function Alerts:Retarget(frame, key)
     local a = frame.alert
     if a.key == key then return end
-    a.key = key
+    a.key, a.since = key, nil       -- its 10 s loop starts over: no half-faded first look
     a.info = { spellID = highestSpell(key), duration = 10 }
     apply(a)
 end

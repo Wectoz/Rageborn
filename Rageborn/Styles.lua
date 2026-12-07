@@ -20,7 +20,7 @@ local ADDON, ns = ...
 --                                 pieces are style.left and style.right
 --   SetIcon(texture)
 --   SetTime(remaining, duration)  remaining nil = no timer
---   SetStacks(n)
+--   SetStacks(n, max)             max = the most the effect can hold, when the alert knows it
 --   SetSpread(k)                  two-sided styles: how far apart (1 = as drawn)
 --   SetPlace(place)               painted art: "auto" (as designed) | "sides" | "top"
 --   SetHint(texture | nil)        a small icon of the stance to switch to
@@ -81,29 +81,32 @@ function Styles.Get(key)
     return nil
 end
 
--- For the gallery: the alert's own painted art, the other painted art, the shape styles,
--- then the game art this client has. Without an alert the painted art is simply first.
+-- For the gallery: the alert's own game piece, the alert's own painted art, the other painted
+-- art, the shape styles, then the rest of the game art this client has. Without an alert the painted art is simply first.
 -- era ("modern" | "legacy") keeps only that gallery menu's designs.
 function Styles.List(alertKey, era)
     local list = {}
     local function take(test)
         for _, def in ipairs(catalog) do
-            if usable(def) and (era == nil or def.era == era) and test(def) then list[#list + 1] = def end
+            -- the modern painted pieces are no longer offered: the game's own art replaced them
+            local retired = def.family == "painted" and def.era == "modern"
+            if usable(def) and not retired and (era == nil or def.era == era) and test(def) then list[#list + 1] = def end
         end
     end
+    take(function(d) return d.key == "gameArt" end)       -- the alert's own game piece: its default
     take(function(d) return d.family == "painted" and alertKey ~= nil and d.alert == alertKey end)
     take(function(d) return d.family == "painted" and (alertKey == nil or d.alert ~= alertKey) end)
     take(function(d) return d.family == "shape" end)
-    take(function(d) return d.family == "game" end)
+    take(function(d) return d.family == "game" and d.key ~= "gameArt" end)
     return list
 end
 
--- The style a new profile gives an alert: its first painted side design when it has one.
+-- The style a new profile gives an alert: the game's own overlay piece picked for it when
+-- this client has the file, else the definition's shape (never an empty overlay).
 function Styles.DefaultFor(def)
-    -- Art themed on the spell's own icon wins over the older generic piece.
-    for _, key in ipairs({ "paint:themed_" .. def.key .. "_side1", "paint:" .. def.key .. "_side1" }) do
-        if Styles.Get(key) then return key end
-    end
+    local file = Styles.OWN_ART[def.key]
+    if file and Styles.FileExists(file) then return "gameArt" end
+    if def.defaultStyle == "gameArt" then return "arcs" end
     return def.defaultStyle
 end
 
@@ -361,47 +364,108 @@ Styles.Register({ key = "vignette", family = "shape", label = L.STYLE_VIGNETTE, 
 -- Game art: the client's own proc overlays
 ----------------------------------------------------------------------
 -- Art drawn once above the character; everything else is drawn on both sides, mirrored
-local TOP = { [1030393] = true, [469752] = true, [449488] = true, [457658] = true }
+local TOP = { [449487] = true, [469752] = true, [449488] = true, [457658] = true, [450923] = true, [450924] = true }
 
 -- "gameArt": each alert's own default overlay
-local OWN_ART = { overpower = 1030393, revenge = 449494, execute = 449493, victoryRush = 469752,
-                  goreDrinker = 449487, enrage = 510822 }   -- Blood Surge, Berserk
+-- (the owner's picks: one piece and one placement per proc)
+local OWN_ART = { overpower = 450913,     -- Art of War, greyed to steel
+                  revenge = 450913,       -- Art of War, amber
+                  execute = 449493,       -- Sudden Death
+                  victoryRush = 449487,   -- Blood Surge, above
+                  interrupt = 457658,     -- Impact, above
+                  goreDrinker = 774420,   -- Tooth and Claw
+                  enrage = 962497,        -- Raging Blow
+                  battleShout = 450923,   -- GenericTop 01, above
+                  lowHealth = 450921,     -- GenericArc 05
+                  shieldWall = 449494 }   -- Sword and Board
+Styles.OWN_ART = OWN_ART
 local FALLBACK_ART = 449494
+-- The file "gameArt" draws for an alert: its pick, or the fallback where the client lacks it.
+local function ownFile(alertKey)
+    local file = OWN_ART[alertKey]
+    return file and Styles.FileExists(file) and file or FALLBACK_ART
+end
+
+local PIP = 450920              -- GenericArc 04: a small pale arc, one per stack
+local MAX_PIPS = 6
+local PULSE = { lowHealth = true }     -- beats once a second, to stand apart from the other red arcs
 
 local function BuildArt(file)
     return function(f, ctx)
         local s = Base(f, ctx, { icon = 40 })
-        local art = {}
-        if TOP[file] then
-            art[1] = Tex(f, file, 256, 128, "ARTWORK", 0, 110)
-        else
-            art[1] = Tex(f, file, 128, 256, "ARTWORK", -150, 0)
-            art[2] = Tex(f, file, 128, 256, "ARTWORK", 150, 0)
+        -- The game draws these pieces solid (alpha), not as light: red stays red, steel stays grey.
+        local top = TOP[file]
+        local art = { Tex(f, file, top and 256 or 128, top and 128 or 256, "ARTWORK", 0, 110) }
+        if not top then
+            art[2] = Tex(f, file, 128, 256, "ARTWORK")
             art[2]:SetTexCoord(1, 0, 0, 1)
-            Sides(s, art[1], art[2])
         end
-        for _, t in ipairs(art) do t:SetBlendMode("ADD") end
-        function s.SetColor(r, g, b) for _, t in ipairs(art) do t:SetVertexColor(r, g, b) end end
-        function s.SetSpread(k)
-            if art[2] then
-                art[1]:SetPoint("CENTER", f, "CENTER", -150 * (k or 1), 0)
-                art[2]:SetPoint("CENTER", f, "CENTER", 150 * (k or 1), 0)
+        s.left, s.right = art[1], art[2]
+        -- With stacks the piece gives way to one small arc per stack at each side; a stack used
+        -- dims its arc (from the top). parts = the most stacks seen this application.
+        local pips = { {}, {} }
+        local colour, side, spread, parts, have = { 1, 1, 1 }, "both", 1, 0, 0
+        local function layout()
+            local counting = parts > 0
+            for p, t in ipairs(art) do
+                t:SetShown(not counting and (top or side == "both" or side == (p == 2 and "right" or "left")))
+                if not top then t:SetPoint("CENTER", f, "CENTER", (p == 2 and 150 or -150) * spread, 0) end
+            end
+            local h = math.min(96, 256 / math.max(parts, 1) - 6)
+            for p, list in ipairs(pips) do
+                for i = 1, math.max(#list, parts) do
+                    local t = list[i]
+                    if not t then
+                        t = Tex(f, PIP, 1, 1, "ARTWORK")
+                        if p == 2 then t:SetTexCoord(1, 0, 0, 1) end
+                        t:SetVertexColor(unpack(colour))
+                        list[i] = t
+                    end
+                    t.used = i <= parts - have
+                    t:SetShown(i <= parts and (side == "both" or side == (p == 2 and "right" or "left")))
+                    t:SetSize(h, 2 * h)      -- the arc is the middle of its file: drawn large, the empty margins overlap
+                    t:SetPoint("CENTER", f, "CENTER", (p == 2 and 150 or -150) * spread, (h + 6) * ((parts + 1) / 2 - i))
+                end
             end
         end
+        layout()
+        -- recolor: grey the piece first, so a piece with strong colours of its own takes the tint
+        function s.SetColor(r, g, b, recolor)
+            colour = { r, g, b }
+            for _, t in ipairs(art) do t:SetDesaturated(recolor == true); t:SetVertexColor(r, g, b) end
+            for _, list in ipairs(pips) do for _, t in ipairs(list) do t:SetVertexColor(r, g, b) end end
+        end
+        function s.SetSides(v) side = v or "both"; layout() end
+        function s.SetSpread(k) spread = k or 1; layout() end
+        function s.SetStacks(n, max)
+            -- shortcut: more than MAX_PIPS stacks keeps the whole piece, the arcs would be specks
+            if n and n > 0 and n <= MAX_PIPS and Styles.FileExists(PIP) then
+                parts, have = math.max(parts, n, max or 0), n
+            else
+                parts, have = 0, 0
+            end
+            layout()
+        end
         function s.Animate(_, t)
-            local a = 0.7 + 0.3 * breathe(t, 3)
+            local a = PULSE[ctx.key] and 0.45 + 0.55 * breathe(t, 2 * pi) or 0.7 + 0.3 * breathe(t, 3)
             for _, tex in ipairs(art) do tex:SetAlpha(a) end
+            for _, list in ipairs(pips) do for _, tex in ipairs(list) do tex:SetAlpha(tex.used and 0.2 or a) end end
         end
         return s
     end
 end
 
-Styles.Register({ key = "gameArt", family = "game", label = L.STYLE_GAME_ART, sides = true,
+Styles.Register({ key = "gameArt", family = "game", era = "modern", label = L.STYLE_GAME_ART, sides = true,
     build = function(f, ctx)
-        local file = OWN_ART[ctx.key]
-        if not (file and Styles.FileExists(file)) then file = FALLBACK_ART end
-        return BuildArt(file)(f, ctx)
+        return BuildArt(ownFile(ctx.key))(f, ctx)
     end })
+
+-- Whether a design is drawn at both sides for this alert (the side and spread settings apply):
+-- an alert's own game piece may be one drawn above.
+function Styles.Sided(def, alertKey)
+    if def.key == "gameArt" then return not TOP[ownFile(alertKey)] end
+    return def.sides == true
+end
 
 for _, entry in ipairs(ns.ART or {}) do
     local file, name = entry[1], entry[2]

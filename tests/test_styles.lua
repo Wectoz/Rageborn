@@ -161,10 +161,11 @@ return {
   assert(not pcall(Styles.Register, {key = "ring", family = "shape", build = function() end})) end},
 {"Register rejects a style without a builder", function()
   assert(not pcall(Styles.Register, {key = "nobuild", family = "shape"})) end},
-{"List puts shape styles first, then game art", function()
+{"List puts the alert's own game piece first, shape styles next, the other game art last", function()
   local seenGame = false
+  assert(Styles.List()[1].key == "gameArt" and Styles.List("overpower", "modern")[1].key == "gameArt")
   for _, d in ipairs(Styles.List()) do
-    if d.family == "game" then seenGame = true else assert(not seenGame, d.key .. " after game art") end
+    if d.key == "gameArt" then elseif d.family == "game" then seenGame = true else assert(not seenGame, d.key .. " after game art") end
   end
   assert(seenGame) end},
 {"List leaves out art the client doesn't have", function()
@@ -205,37 +206,60 @@ return {
   local rank, lastRank = {own = 1, painted = 2, shape = 3, game = 4}, 0
   local own = 0
   for _, d in ipairs(Styles.List("overpower")) do
-    local r = d.family == "painted" and (d.alert == "overpower" and rank.own or rank.painted) or rank[d.family]
-    assert(r >= lastRank, d.key); lastRank = r
-    if r == 1 then own = own + 1 end
+    if d.key ~= "gameArt" then      -- the alert's own game piece comes first, before the ranks
+      local r = d.family == "painted" and (d.alert == "overpower" and rank.own or rank.painted) or rank[d.family]
+      assert(r >= lastRank, d.key); lastRank = r
+      if r == 1 then own = own + 1 end
+    end
   end
   assert(own >= 3 and lastRank == 4) end},
 {"List without an alert still lists everything once", function()
   local seen = {}
   for _, d in ipairs(Styles.List()) do assert(not seen[d.key], d.key); seen[d.key] = true end
-  assert(seen["paint:overpower_side1"] and seen.ring and seen.gameArt) end},
-{"every design is in one menu: shapes modern, game art legacy, painted by its list entry", function()
+  assert(seen["paint:legacy_overpower_side1"] and seen.ring and seen.gameArt)
+  -- retired from the menu, still drawable
+  assert(not seen["paint:overpower_side1"] and Styles.Get("paint:overpower_side1")) end},
+{"every design is in one menu: shapes and each alert's own game piece modern, the other game art legacy", function()
   local n = {modern = 0, legacy = 0}
   for _, d in ipairs(Styles.List()) do
     n[d.era] = n[d.era] + 1
     if d.family == "shape" then assert(d.era == "modern", d.key) end
-    if d.family == "game" then assert(d.era == "legacy", d.key) end
+    if d.family == "game" then assert(d.era == (d.key == "gameArt" and "modern" or "legacy"), d.key) end
   end
   for _, p in ipairs(ns.PAINTED) do assert(Styles.Get("paint:" .. p.file).era == (p.legacy and "legacy" or "modern"), p.file) end
   assert(#Styles.List("overpower", "modern") == n.modern and #Styles.List("overpower", "legacy") == n.legacy)
   for _, d in ipairs(Styles.List("overpower", "legacy")) do assert(d.era == "legacy", d.key) end end},
-{"DefaultFor: art themed on the spell's icon, else the alert's first side design, else the definition's style", function()
-  for _, key in ipairs({"overpower", "shieldWall"}) do
-    local themed, plain = "paint:themed_" .. key .. "_side1", "paint:" .. key .. "_side1"
-    local want = Styles.Get(themed) and themed or Styles.Get(plain) and plain or "ring"
-    assert(Styles.DefaultFor({key = key, defaultStyle = "ring"}) == want, key)
-  end
-  Styles.Register({key = "paint:themed_zz_side1", family = "painted", label = "t", build = function() end})
-  Styles.Register({key = "paint:zz_side1", family = "painted", label = "p", build = function() end})
-  Styles.Register({key = "paint:yy_side1", family = "painted", label = "p", build = function() end})
-  assert(Styles.DefaultFor({key = "zz", defaultStyle = "ring"}) == "paint:themed_zz_side1")
-  assert(Styles.DefaultFor({key = "yy", defaultStyle = "ring"}) == "paint:yy_side1")
-  assert(Styles.DefaultFor({key = "nothingPainted", defaultStyle = "ring"}) == "ring") end},
+{"stacks: the piece gives way to one small arc per stack at each side; a used stack dims its arc", function()
+  local s, f = build("gameArt", "goreDrinker")
+  local function pips() local n = {} for _, t in ipairs(f.made) do if t.texture == 450920 then n[#n + 1] = t end end return n end
+  assert(shownState(s.left) and shownState(s.right) and #pips() == 0)      -- no stacks: the whole piece
+  s.SetStacks(3); local p = pips()
+  assert(not shownState(s.left) and not shownState(s.right) and #p == 6)
+  local used = 0; for _, t in ipairs(p) do assert(shownState(t)); if t.used then used = used + 1 end end; assert(used == 0)
+  s.SetStacks(2); used = 0; for _, t in ipairs(p) do if t.used then used = used + 1 end end
+  assert(used == 2 and #pips() == 6)                                       -- still three arcs a side, one dimmed
+  s.Animate(0, 0); for _, t in ipairs(p) do assert((t.calls.SetAlpha[1] == 0.2) == (t.used == true)) end
+  s.SetStacks(nil); assert(shownState(s.left)); for _, t in ipairs(p) do assert(not shownState(t)) end
+  s.SetStacks(1); used = 0; for _, t in ipairs(p) do if shownState(t) then used = used + 1 end end; assert(used == 2)   -- counts afresh
+  s.SetStacks(nil); s.SetStacks(1, 3); used = 0; for _, t in ipairs(p) do if shownState(t) and not t.used then used = used + 1 end end
+  assert(used == 2 and #pips() == 6)       -- a known maximum: first seen at 1 of 3 is still three arcs, two dimmed
+  s.SetStacks(12); assert(shownState(s.left)) end},    -- too many: the whole piece
+{"game art is drawn solid and takes the tint; greyed first when asked", function()
+  local s = build("gameArt", "shieldWall")
+  assert(s.left.calls.SetBlendMode == nil)
+  s.SetColor(0.5, 0.6, 0.7, true); assert(s.left.calls.SetDesaturated[1] == true and s.left.calls.SetVertexColor[1] == 0.5)
+  s.SetColor(1, 1, 1, false); assert(s.left.calls.SetDesaturated[1] == false) end},
+{"the side and spread settings apply to a game piece at the sides, not to one drawn above", function()
+  assert(Styles.Sided(Styles.Get("gameArt"), "execute") == true and Styles.Sided(Styles.Get("gameArt"), "victoryRush") == false)
+  assert(Styles.Sided(Styles.Get("arcs"), "execute") == true and Styles.Sided(Styles.Get("ring"), "execute") == false) end},
+{"DefaultFor: the game piece picked for the alert when the client has it, else a shape", function()
+  assert(Styles.DefaultFor({key = "shieldWall", defaultStyle = "square"}) == "gameArt")
+  assert(Styles.DefaultFor({key = "lastStand", defaultStyle = "square"}) == "square")
+  local file = Styles.OWN_ART.overpower; Styles.OWN_ART.overpower = ns.ART[2][1]   -- a file this client lacks
+  assert(Styles.DefaultFor({key = "overpower", defaultStyle = "gameArt"}) == "arcs")
+  Styles.OWN_ART.overpower = file
+  assert(Styles.DefaultFor({key = "overpower", defaultStyle = "gameArt"}) == "gameArt")
+  for key, f in pairs(Styles.OWN_ART) do assert(Styles.Get("art" .. f) or not Styles.FileExists(f), key) end end},
 {"every painted file exists as a 32-bit TGA of the listed size", function()
   for _, p in ipairs(ns.PAINTED) do
     local f = assert(io.open("Rageborn/Media/Art/" .. p.file .. ".tga", "rb"), p.file .. " missing")

@@ -49,7 +49,7 @@ function Detect.HealthPct(unit)
     return nil
 end
 
--- expirationTime, duration of the first of these buffs on the player.
+-- expirationTime, duration, stacks (nil when hidden or none) of the first of these buffs on the player.
 -- names (lower case, optional) find it by name when its ID isn't one of these.
 -- nil = you don't have it; false = the client hid the answer (can't tell).
 function Detect.PlayerBuff(spellIDs, names)
@@ -57,7 +57,8 @@ function Detect.PlayerBuff(spellIDs, names)
     local hidden = false
     local function times(aura)
         local expires, duration = Clean(aura.expirationTime), Clean(aura.duration)
-        if type(expires) == "number" then return expires, duration end
+        local stacks = Clean(aura.applications)
+        if type(expires) == "number" then return expires, duration, type(stacks) == "number" and stacks or nil end
         hidden = true
     end
     for _, id in ipairs(spellIDs) do

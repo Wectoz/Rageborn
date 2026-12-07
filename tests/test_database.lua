@@ -70,7 +70,7 @@ return {
   assert(DB:Import("In", "RB1:(junk=(a=(b=(c=1))),scale=9,sounds=f,alerts=(nope=(size=1),overpower=(size=-3,sound='b%65ll',color=(r=7))))") == true)
   local p = RagebornDB.profiles.In
   assert(p.junk == nil and p.scale == 2 and p.sounds == false and p.enabled == true and p.alerts.nope == nil)
-  local a = p.alerts.overpower; assert(a.size == 0.5 and a.sound == "bell" and a.color.r == 1 and a.color.g == 1 and a.opacity == 1)
+  local a = p.alerts.overpower; assert(a.size == 0.5 and a.sound == "bell" and a.color.r == 1 and a.color.g == 0.84 and a.opacity == 1)
   assert(p.alerts.revenge.enabled == true); assert(DB:Import("Bare", "RB1:()") == true) end},
 {"import refuses garbage, another version, too much text and wrong types", function()
   fresh(nil)
@@ -150,22 +150,34 @@ return {
   assert(n2.DB:Alert("overpower").style == "paint:overpower_side1"); assert(n2.DB:Alert("shieldWall").style == "square")
   -- painted art is the effect alone; a plain shape keeps its icon
   assert(n2.DB:Alert("overpower").showIcon == false and n2.DB:Alert("shieldWall").showIcon == true) end},
-{"art themed on the spell's icon replaces an old default once, and never a design the player chose", function()
+{"a modern painted piece gives way to the game art once; a chosen shape or legacy piece stays", function()
   local n2 = Stub.load("Util.lua", {}); Stub.load("Locale.lua", n2); Stub.load("Data.lua", n2)
-  n2.Styles = { DefaultFor = function(def) return (def.key == "shieldWall" or def.key == "lastStand" or def.key == "overpower") and "paint:themed_" .. def.key .. "_side1" or def.defaultStyle end }
+  n2.Styles = { DefaultFor = function(def) return (def.key == "shieldWall" or def.key == "overpower" or def.key == "execute") and "gameArt" or def.defaultStyle end }
   Stub.load("Database.lua", n2)
-  RagebornDB = {profiles = {P = {defaultsV = 2, alerts = {shieldWall = {style = "square", showIcon = true, x = -70, y = -200},
-    overpower = {style = "paint:overpower_side1"}, lastStand = {style = "ring", x = 35}}}}, chars = {["Bob-Realm"] = "P"}}
+  RagebornDB = {profiles = {P = {defaultsV = 2, alerts = {shieldWall = {style = "paint:themed_shieldWall_side1", showIcon = true, x = -70, y = -200},
+    overpower = {style = "paint:legacy_overpower_side1"}, execute = {style = "paint:execute_top1", color = {r = 1, g = 1, b = 1}},
+    lastStand = {style = "ring", x = 35}}}}, chars = {["Bob-Realm"] = "P"}}
   n2.DB:Init("Bob-Realm")
-  local w, o, l = n2.DB:Alert("shieldWall"), n2.DB:Alert("overpower"), n2.DB:Alert("lastStand")
-  assert(w.style == "paint:themed_shieldWall_side1" and w.showIcon == false and w.x == 0 and w.y == 0 and w.color.r == 1 and w.color.b == 1)
-  assert(o.style == "paint:themed_overpower_side1" and l.style == "ring" and l.x == 35)
-  assert(n2.DB:Alert("recklessness").style == "square" and n2.DB:Alert("recklessness").themed == nil)
-  w.style = "square"; n2.DB:Init("Bob-Realm"); assert(n2.DB:Alert("shieldWall").style == "square")
-  RagebornDB = nil; n2.DB:Init("Bob-Realm"); assert(n2.DB:Alert("shieldWall").themed == true) end},
+  local w, o, e, l = n2.DB:Alert("shieldWall"), n2.DB:Alert("overpower"), n2.DB:Alert("execute"), n2.DB:Alert("lastStand")
+  assert(w.style == "gameArt" and w.color.r == 0.78 and w.recolor == true)
+  assert(w.showIcon == true and w.x == -70 and w.y == -200)       -- the player's place and icon stay
+  assert(e.style == "gameArt" and e.color.g == 0.3 and e.recolor == false)
+  assert(o.style == "paint:legacy_overpower_side1" and l.style == "ring" and l.x == 35)
+  -- marker 4: an alert already on its game piece takes the new colour once, and keeps its place
+  RagebornDB.profiles.P.defaultsV = 3; w.color = {r = 1, g = 1, b = 1}; w.recolor = false; w.x = 40; l.color.r = 0.5
+  n2.DB:Init("Bob-Realm"); w, l = n2.DB:Alert("shieldWall"), n2.DB:Alert("lastStand")
+  assert(w.color.r == 0.78 and w.recolor == true and w.x == 40 and l.color.r == 0.5)
+  -- where this client lacks the file the alert becomes a shape, in its own place in the row
+  n2.Styles.DefaultFor = function(def) return def.defaultStyle end
+  RagebornDB.profiles.P.defaultsV = 3; w.style, w.x = "paint:shieldWall_side1", 0
+  n2.DB:Init("Bob-Realm"); w = n2.DB:Alert("shieldWall"); assert(w.style == "square" and w.x ~= 0 and w.showIcon == true)
+  w.style = "paint:shieldWall_side1"; n2.DB:Init("Bob-Realm"); assert(n2.DB:Alert("shieldWall").style == "paint:shieldWall_side1")   -- only once
+  -- a new profile: every setting of the look is still there to change
+  RagebornDB = nil; n2.DB:Init("Bob-Realm"); local f = n2.DB:Alert("execute")
+  assert(f.style == "gameArt" and f.size == 1 and f.opacity == 1 and f.x == 0 and f.y == 0 and f.spread == 1) end},
 {"alert defaults for the look", function()
   fresh(nil); local a = DB:Alert("overpower")
-  assert(a.side == "both" and a.recolor == false)
+  assert(a.side == "both" and a.recolor == true and DB:Alert("execute").recolor == false)   -- the sword is greyed to steel
   assert(a.size == 1 and a.opacity == 1 and a.spread == 1 and a.place == "auto")
   assert(a.sound == "none" and a.glow == true and a.glowStyle == "procLoop" and a.stanceHint == true)
   assert(type(a.color.r) == "number" and type(a.glowColor.b) == "number")
@@ -263,7 +275,7 @@ return {
   assert(o.showTimer == false and o.showName == false and s.style == "square" and s.showIcon == true and s.showTimer == false)
   assert(r.style == "bar")                                   -- a design the player chose stays
   o.showTimer = true; DB:Init("Bob-Realm"); assert(DB:Alert("overpower").showTimer == true)   -- only once
-  fresh(nil); assert(DB:Profile().defaultsV == 2) end},
+  fresh(nil); assert(DB:Profile().defaultsV == 4) end},
 {"every alert a preset names exists", function()
   for name, set in pairs(DB.PRESET_ALERTS) do
     for key in pairs(set) do assert(ns.Data.BY_KEY[key], name .. " " .. key) end

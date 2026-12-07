@@ -664,7 +664,9 @@ local function BuildAlert()
     end))
     function swatch.onOpen() tintBefore = opt().recolor end
     when(Check(p, 290, 210, 64, L.OPT_TINT, field("recolor")), function() return style().family == "painted" end)
-    local sided = function() return style().sides end
+    -- game art always takes the colour; greying it first lets a strongly coloured piece take it
+    when(Check(p, 290, 210, 64, L.OPT_GREY, field("recolor")), function() return style().family == "game" end)
+    local sided = function() return Styles.Sided(style(), key()) end
     when(Dropdown(p, 370, 210, 150, function()
             local items = {}
             for _, s in ipairs(SIDES) do items[#items + 1] = { key = s, label = L["OPT_SIDE_" .. s] } end
@@ -699,6 +701,9 @@ local function BuildAlert()
     function play.Refresh() play.Able(opt().sound ~= "none") end
     p.Add(Check(p, 200, 412, 150, L.OPT_COMBAT_ONLY, field("combatOnly")))
     when(Check(p, 356, 412, 154, L.OPT_STANCE_HINT, field("stanceHint")), function() return def().stances end)
+    -- same slot as the stance hint: a lasting effect has no stance
+    when(Check(p, 356, 412, 154, L.OPT_FADE_OUT, field("fadeOut")),
+        function() return (def().kind == "active" or def().kind == "buff") and not def().stances and def().proc ~= "queued" end)
     for alert, t in pairs(THRESHOLD) do
         when(Slider(p, 200, 442, 262, L["OPT_THRESHOLD_" .. alert], t[1], t[2], 1, t[3], field("threshold")),
             function() return key() == alert end)
