@@ -28,21 +28,21 @@ Type `/rb` in game to open the settings. There's also a minimap button.
 
 ## What you get
 
-**Alerts.** Overpower, Revenge, Execute, Victory Rush, an interrupt reminder when your target is casting, Battle Shout, Enrage, your big cooldowns while they're running, low health, and a few for tanks: Sunder Armor stacks, a nudge when Rend or Thunder Clap has fallen off, Demoralizing Shout when you pull a pack, and Taunt when a mob runs off to someone else. It also knows Forever's own Gore Drinker, Bloodthrill and Reckless Swings.
+**Alerts.** Overpower, Revenge, Execute, Victory Rush, an interrupt reminder when your target is casting, Battle Shout, Enrage, your big cooldowns while they're running, low health, and a few for tanks: Sunder Armor stacks, a nudge when Rend or Thunder Clap has fallen off, Demoralizing Shout and Thunder Clap when you pull a pack, and Taunt when a mob runs off to someone else. It also knows Forever's own Gore Drinker, Bloodthrill and Reckless Swings.
 
 You only see alerts for abilities your character actually has.
 
-**Looks.** Procs use the game's own proc art, at the sides of your character or above it, each in a colour that fits the ability. Every alert can have its own design, colour, opacity, size and place on screen. If you'd rather keep it plain there are rings, bars and frames, and there's a set of painted art meant to look like it shipped with the old game.
+**Looks.** Procs use the game's own proc art, at the sides of your character or above it, each in a colour that fits the ability. Procs that can be up together are told apart by side and size, so they don't cover each other. Cooldowns and reminders are icons in rows under your character. Every alert can have its own design, colour, opacity, size and place on screen. If you'd rather keep it plain there are rings, bars and frames, and there's a set of painted art meant to look like it shipped with the old game.
 
-**Stacks and timers you can read.** Gore Drinker shows three claw marks and loses one with each attack; any other design shows stacks as small marks. Shield Wall, Last Stand and other lasting effects dim as their time runs out.
+**Stacks and timers you can read.** Gore Drinker shows three claw marks and loses one with each attack; any other design shows stacks as small marks. Shield Wall, Last Stand and other lasting effects show their time left on the icon and dim as it runs out.
 
-**Button glow.** The matching button on your bars glows while an alert is up. It works on macros as well, as long as the macro casts the spell. Four glow styles, any colour.
+**Button glow.** The matching button on your bars glows while an alert is up. It works on macros as well, as long as the macro casts the spell. Four glow styles. Each spell's glow starts in a colour that fits its icon; change the colour and opacity per spell, or copy one to all of them.
 
-**Sounds.** Off by default. If you want them, each alert can play one, and there's a separate sound for crits. The list has around a hundred to choose from, including spell sounds from every class.
+**Sounds.** Off by default. If you want them, each alert can play one, and there's a separate sound for crits. The list has around a hundred to choose from, including spell sounds from every class, with a few that suit a warrior's crit starred at the top. The game has no volume setting for a single sound, so you pick which of its volume sliders the crit sound follows.
 
 **Macros.** A page of ready-made warrior macros: stance swaps for Overpower, Pummel, Execute and the rest, shield swaps for Shield Bash and Shield Wall, mouseover Taunt and Charge. Click Create and it's added to your character's macros. It never overwrites one you already have.
 
-**Consumables.** Flasks, elixirs, food, sharpening stones, potions and enchants for damage and for tanking, best first. Each one shows who makes it, at what skill, and what it takes to craft. Shift-click a material with the auction house open and it's typed into the search box for you. The lists are Forever's own, because Forever changed a lot of these items.
+**Consumables.** Flasks, elixirs, food, sharpening stones, potions and enchants for damage and for tanking, best first. Each one shows who makes it, at what skill, and what it takes to craft. Shift-click a material with the auction house open and it's typed into the search box for you. The lists are Forever's own, because Forever changed a lot of these items. Items from content that isn't out yet are hidden until you ask for them.
 
 **Profiles.** Start from Arms, Fury or Protection and change what you like, or start empty and turn on only what you want. You can have the addon switch profile when you respec, and you can copy a profile out as text to share with someone.
 
@@ -70,6 +70,7 @@ The glow finds buttons on the default bars, EllesmereUI, Dominos, Bartender4 and
 
 ## Good to know
 
+- In a fight the game hides cooldowns and the target's debuffs from addons. Whether a spell is off cooldown is worked out from when you last cast it, so right after logging in an alert can show for something still on cooldown. Sunder Armor stacks are counted from your own casts: a miss still counts, another warrior's Sunder doesn't. The Rend and Thunder Clap "fallen off" reminders can't work during a fight for the same reason.
 - Cooldown timers count down from when you press the button. They aren't read from the buff, so a cooldown that ends early will still show until its time is up.
 - The crit sound plays on any crit against your target, including other people's. The game doesn't tell addons who landed it.
 - If you swap stance in the middle of a fight and your bar changes with it, the glow may not find the new buttons until combat ends.
