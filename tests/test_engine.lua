@@ -43,6 +43,27 @@ end
 local function auras(list) C_UnitAuras = { GetAuraDataByIndex = function(_, i) return list[i] end } end
 
 return {
+T("sunder: with the target's debuffs hidden, its stacks are counted from your casts, up to five, until it runs out or the target changes", function()
+  DB:Alert("sunder").threshold = 5
+  assert(E:Evaluate("sunder", 1) == false)
+  E:OnCast(11597, 10); local s, i = E:Evaluate("sunder", 11); assert(s == true and i.stacks == 1 and i.expires == 40 and not i.urgent)
+  for t = 12, 17 do E:OnCast(11597, t) end
+  s, i = E:Evaluate("sunder", 43); assert(s == true and i.stacks == 5 and i.urgent == true)      -- 4 s left of 30
+  assert(E:Evaluate("sunder", 47.1) == false)
+  E:OnCast(11597, 50); s, i = E:Evaluate("sunder", 51); assert(i.stacks == 1)                    -- ran out: from one again
+  E:OnTarget(); assert(E:Evaluate("sunder", 52) == false)
+  E:OnCast(11597, 60); fake.debuff = { stacks = 3, expires = 80 }                                -- readable: the game's own count
+  s, i = E:Evaluate("sunder", 61); assert(i.stacks == 3 and not i.estimated) end),
+D("a cooldown hidden in a fight is reckoned from the cast; never cast, or no base cooldown, counts as ready", function(Detect)
+  local now, clock = 100, GetTime
+  GetTime = function() return now end
+  C_Spell = { GetSpellCooldown = function() return { startTime = Stub.secret(), duration = Stub.secret() } end }
+  GetSpellBaseCooldown = function(id) return id == 871 and 60000 or nil end
+  assert(Detect.CooldownLeft(871) == 0)
+  Detect.NoteCast(871, 90); Detect.NoteCast(1160, 99)
+  assert(Detect.CooldownLeft(871) == 50 and Detect.CooldownLeft(1160) == 0)
+  now = 151; assert(Detect.CooldownLeft(871) == 0)
+  C_Spell, GetSpellBaseCooldown, GetTime = nil, nil, clock end),
 T("usable alert shows when usable", function() fake.usable = true; assert(E:Evaluate("execute", 1) == true) end),
 T("usable alert is hidden when not usable", function() assert(E:Evaluate("execute", 1) == false) end),
 T("execute: lacking only rage shows when the target is under 20%", function()

@@ -33,7 +33,7 @@ return {
   end end},
 {"spec defaults: which alerts start on", function()
   local on = set("overpower", "revenge", "execute", "victoryRush", "interrupt", "battleShout",
-                 "shieldWall", "lastStand", "recklessness", "deathWish", "lowHealth", "goreDrinker", "enrage", "demoPull", "racial", "fearBreak")
+                 "shieldWall", "lastStand", "recklessness", "deathWish", "lowHealth", "goreDrinker", "enrage", "demoPull", "clapPull", "racial", "fearBreak")
   for _, d in ipairs(Data.ALERTS) do assert(d.defaultOn == (on[d.key] or false), d.key) end end},
 {"defensives and offensives default to the square design", function()
   for _, d in ipairs(Data.ALERTS) do

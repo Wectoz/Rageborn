@@ -49,12 +49,36 @@ end
 local byKey = {}
 for _, s in ipairs(Sounds.LIST) do byKey[s.key] = s end
 
+-- The ones that suit a warrior's critical hit: blades and heavy blows. Listed first, starred,
+-- where the crit sound is chosen.
+local CRIT_STARS = { "kit3133", "kit3112", "kit14663", "kit5674", "kit3134", "kit5530", "kit3264" }
+-- Execute, Cleave, Devastate, Whirlwind, Rend, Sinister Strike, Eviscerate
+
+-- The sounds for the crit dropdown: none, the starred ones, then the rest.
+function Sounds.CritList()
+    local list, starred = { byKey.none }, {}
+    for _, key in ipairs(CRIT_STARS) do
+        local s = byKey[key]
+        starred[key] = true
+        list[#list + 1] = { key = s.key, label = "* " .. s.label:gsub("^.-: ", "") }
+    end
+    for _, s in ipairs(Sounds.LIST) do
+        if s.key ~= "none" and not starred[s.key] then list[#list + 1] = s end
+    end
+    return list
+end
+
+-- The game's sound channels. An addon can't set one sound's volume, so the crit sound gets a
+-- channel of its own choosing: its volume is that channel's, in the game's sound settings.
+Sounds.CHANNELS = { "Master", "SFX", "Dialog", "Music", "Ambience" }
+
 -- force: play even when the player turned sounds off (trying one out in the settings).
-function Sounds.Play(key, force)
+-- channel: one of CHANNELS; "Master" without one.
+function Sounds.Play(key, force, channel)
     local s = byKey[key]
     if not (s and s.kit and PlaySound) then return end
     if not force and ns.DB and ns.DB:Profile().sounds == false then return end
-    pcall(PlaySound, s.kit, "Master")
+    pcall(PlaySound, s.kit, channel or "Master")
 end
 
 -- The sound whose key or label the player typed, whatever the capitals.
@@ -75,7 +99,8 @@ function Sounds.OnCombat(unit, action, flag, now)
     if unit ~= "target" or action ~= "WOUND" or flag ~= "CRITICAL" then return end
     if now - lastCrit < CRIT_GAP then return end
     lastCrit = now
-    Sounds.Play(ns.DB:Profile().critSound)
+    local p = ns.DB:Profile()
+    Sounds.Play(p.critSound, false, p.critChannel)
 end
 
 function Sounds:Start()

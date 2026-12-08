@@ -24,10 +24,9 @@ local C = {
 -- a macro's name) and one for everything else.
 local FONTS = { { "friz", "Fonts\\FRIZQT__.TTF" }, { "morpheus", "Fonts\\MORPHEUS.TTF" },
                 { "skurri", "Fonts\\SKURRI.TTF" }, { "arial", "Fonts\\ARIALN.TTF" } }
-local WINDOW_SCALES = { 70, 80, 90, 100, 110, 120, 130 }
 local GLOW_KINDS = { "procLoop", "ants", "pulse", "corners" }
 local SIDES = { "both", "left", "right" }
-local THRESHOLD = { battleShout = { 1, 15, "%d s" }, lowHealth = { 10, 60, "%d%%" }, demoPull = { 2, 6, "%d" },
+local THRESHOLD = { battleShout = { 1, 15, "%d s" }, lowHealth = { 10, 60, "%d%%" }, demoPull = { 2, 6, "%d" }, clapPull = { 2, 6, "%d" },
                     sunder = { 1, 15, "%d s" }, rageDump = { 30, 100, "%d" } }
 
 local win, pages, railRows = nil, {}, {}
@@ -382,8 +381,11 @@ local function Scroller(parent, x, y, w, h)
     local child = CreateFrame("Frame", nil, sf)
     child:SetSize(w, h)
     sf:SetScrollChild(child)
-    local mark = parent:CreateTexture(nil, "OVERLAY")
-    mark:SetColorTexture(C.quiet[1], C.quiet[2], C.quiet[3], 1)
+    -- the bar: 4 wide to the eye, 12 to the hand
+    local mark = CreateFrame("Button", nil, parent)
+    local bar = mark:CreateTexture(nil, "OVERLAY")
+    bar:SetColorTexture(C.quiet[1], C.quiet[2], C.quiet[3], 1)
+    bar:SetPoint("TOPLEFT", mark, "TOPLEFT", 4, 0); bar:SetPoint("BOTTOMRIGHT", mark, "BOTTOMRIGHT", -4, 0)
     sf.pos, child.h = 0, h
     function sf.Sync()
         local over = math.max(0, child.h - h)
@@ -393,9 +395,23 @@ local function Scroller(parent, x, y, w, h)
         mark:SetShown(over > 0)
         if over > 0 then
             local len = math.max(20, h * h / child.h)
-            At(mark, parent, x + w + 4, y + (h - len) * sf.pos / over, 4, len)
+            At(mark, parent, x + w, y + (h - len) * sf.pos / over, 12, len)
         end
     end
+    -- dragging the bar: the list follows the cursor, a bar's length of travel for the whole list
+    local grab
+    local function cursorY() local _, cy = GetCursorPosition(); return cy / mark:GetEffectiveScale() end
+    mark:SetScript("OnMouseDown", function() grab = { y = cursorY(), pos = sf.pos } end)
+    mark:SetScript("OnMouseUp", function() grab = nil end)
+    mark:SetScript("OnUpdate", function()
+        if not grab then return end
+        if not IsMouseButtonDown("LeftButton") then grab = nil return end
+        local over, len = math.max(0, child.h - h), math.max(20, h * h / child.h)
+        if over == 0 or len >= h then return end
+        if popup then popup:Hide() end
+        sf.pos = grab.pos + (grab.y - cursorY()) * over / (h - len)
+        sf.Sync()
+    end)
     local function onWheel(_, d)
         if popup then popup:Hide() end      -- its dropdown is about to move away under it
         sf.pos = sf.pos - d * 48; sf.Sync()
@@ -514,6 +530,7 @@ local function soundItems()
     for _, s in ipairs(ns.Sounds.LIST) do items[#items + 1] = { key = s.key, label = s.label } end
     return items
 end
+local function critItems() return ns.Sounds.CritList() end
 
 local function inCombat() return ns.Detect.InCombat() == true end
 
@@ -554,10 +571,16 @@ local function BuildGeneral()
     Heading(p, 200, 208, 640, L.OPT_SOUNDS)
     p.Add(Check(p, 200, 230, 300, L.OPT_SOUNDS_ON, flag("sounds")))
     Label(p, 200, 267, 13, C.ink, L.OPT_CRIT_SOUND)
-    p.Add(Dropdown(p, 344, 262, 200, soundItems, function() return prof().critSound end,
+    p.Add(Dropdown(p, 344, 262, 200, critItems, function() return prof().critSound end,
         function(v) prof().critSound = v; p.Refresh() end))
-    local play = p.Add(Button(p, 552, 262, 54, L.OPT_PLAY, function() ns.Sounds.Play(prof().critSound, true) end))
+    local play = p.Add(Button(p, 552, 262, 54, L.OPT_PLAY, function() ns.Sounds.Play(prof().critSound, true, prof().critChannel) end))
     function play.Refresh() play.Able(prof().critSound ~= "none") end
+    -- no volume for one sound in this game: the channel it plays on, whose volume the game sets
+    p.Add(Dropdown(p, 614, 262, 190, function()
+            local items = {}
+            for _, k in ipairs(ns.Sounds.CHANNELS) do items[#items + 1] = { key = k, label = L["OPT_CHANNEL_" .. k] } end
+            return items
+        end, function() return prof().critChannel end, function(v) prof().critChannel = v; p.Refresh() end))
     Label(p, 200, 292, 12, C.secondary, L.OPT_CRIT_HELP, 630)
 
     Heading(p, 200, 326, 640, L.OPT_MACRO_BUTTONS)
@@ -581,7 +604,7 @@ local function BuildGeneral()
     p.Add(Button(p, 200, 511, 140, L.OPT_RESET_ALL, function()
         Confirm(L.OPT_RESET_ASK:format(ns.DB:Current()), L.OPT_RESET, function() ns.DB:Reset() end)
     end))
-    -- this window: its size and its two fonts
+    -- this window's two fonts (its size is on the title bar)
     local function windowSetting(x, w, labelX, label, name, items)
         Label(p, labelX, 517, 12, C.secondary, label)
         p.Add(Dropdown(p, x, 511, w, items, function() return windowOpt()[name] end,
@@ -592,11 +615,6 @@ local function BuildGeneral()
         for _, f in ipairs(FONTS) do items[#items + 1] = { key = f[1], label = L["FONT_" .. f[1]] } end
         return items
     end
-    windowSetting(406, 66, 356, L.OPT_WIN_SCALE, "scale", function()
-        local items = {}
-        for _, v in ipairs(WINDOW_SCALES) do items[#items + 1] = { key = v / 100, label = v .. "%" } end
-        return items
-    end)
     windowSetting(544, 116, 486, L.OPT_FONT_HEAD, "headFont", fontItems)
     windowSetting(704, 136, 674, L.OPT_FONT_TEXT, "textFont", fontItems)
     return p
@@ -642,7 +660,7 @@ local function BuildAlert()
     Label(p, 200, 152, 11, C.secondary, L.OPT_DESIGN:upper())
     local styleName = Label(p, 200, 167, 13, C.ink, "", 188)
     styleName:SetWordWrap(false)
-    p.Add(Button(p, 396, 156, 124, L.OPT_BROWSE, function() Options:Select("gallery", key()) end))
+    p.Add(Button(p, 396, 156, 124, L.OPT_BROWSE, function() Options:Select("gallery", key(), true) end))
 
     -- the stage: the alert around a figure, as on screen
     local well = CreateFrame("Frame", nil, p)
@@ -702,6 +720,8 @@ local function BuildAlert()
     p.Add(Check(p, 200, 412, 150, L.OPT_COMBAT_ONLY, field("combatOnly")))
     when(Check(p, 356, 412, 154, L.OPT_STANCE_HINT, field("stanceHint")), function() return def().stances end)
     -- same slot as the stance hint: a lasting effect has no stance
+    -- in the threshold slider's place: an alert with a threshold keeps its pulse as it is
+    when(Check(p, 200, 440, 150, L.OPT_PULSE, field("pulse")), function() return THRESHOLD[key()] == nil end)
     when(Check(p, 356, 412, 154, L.OPT_FADE_OUT, field("fadeOut")),
         function() return (def().kind == "active" or def().kind == "buff") and not def().stances and def().proc ~= "queued" end)
     for alert, t in pairs(THRESHOLD) do
@@ -712,7 +732,24 @@ local function BuildAlert()
     local glowHead = Heading(p, 530, 360, 310, L.OPT_GLOW_HEAD)
     local hasButton = function() return def().spells ~= nil and def().kind ~= "buff" end
     only[glowHead] = hasButton
-    when(Check(p, 530, 382, 150, L.OPT_GLOW, field("glow")), hasButton)
+    when(Check(p, 530, 382, 100, L.OPT_GLOW, field("glow")), hasButton)
+    -- this alert's glow colour or opacity onto every alert, for one look on all buttons
+    -- asked first: it overwrites what every other alert had
+    local function toAll(ask, copy)
+        return function()
+            local mine = opt()
+            Confirm(ask, L.OPT_GLOW_ALL_YES, function()
+                for _, d in ipairs(Data.ALERTS) do copy(ns.DB:Alert(d.key), mine) end
+                ns.Engine:Refresh(); p.Refresh(); p.Say(L.OPT_GLOW_ALL_DONE)
+            end)
+        end
+    end
+    local colourAll = when(Button(p, 636, 380, 98, L.OPT_GLOW_COLOUR_ALL, toAll(L.OPT_GLOW_COLOUR_ASK, function(a, mine)
+        a.glowColor.r, a.glowColor.g, a.glowColor.b = mine.glowColor.r, mine.glowColor.g, mine.glowColor.b
+    end)), hasButton)
+    local opacityAll = when(Button(p, 742, 380, 98, L.OPT_GLOW_OPACITY_ALL, toAll(L.OPT_GLOW_OPACITY_ASK, function(a, mine)
+        a.glowOpacity = mine.glowOpacity
+    end)), hasButton)
     local kind = when(Dropdown(p, 530, 416, 150, function()
             local items = {}
             for _, k in ipairs(ns.Glow and ns.Glow.STYLES or GLOW_KINDS) do
@@ -730,6 +767,7 @@ local function BuildAlert()
     sampleIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     only[sample] = hasButton
     local glowColour = when(Swatch(p, 748, 416, L.OPT_COLOUR, colour("glowColor")), hasButton)
+    local glowOpacity = when(Slider(p, 530, 444, 310, L.OPT_OPACITY, 10, 100, 5, "%d%%", percent("glowOpacity")), hasButton)
     p:SetScript("OnHide", function() if ns.Glow then ns.Glow:Hide(sample) end end)     -- nothing animates unseen
 
     p.statusY = 478
@@ -752,7 +790,7 @@ local function BuildAlert()
         about:SetText(L["DESC_" .. d.key])
         for control, test in pairs(only) do control:SetShown(test() and true or false) end
         refreshControls()
-        kind.Able(o.glow); glowColour.Able(o.glow)
+        kind.Able(o.glow); glowColour.Able(o.glow); glowOpacity.Able(o.glow); colourAll.Able(o.glow); opacityAll.Able(o.glow)
         for i = firstLook, lastLook do p.controls[i].Able(o.onScreen) end
         icon.Able(o.onScreen and not everywhere("iconAll"))
         timer.Able(o.onScreen and not everywhere("timerAll"))
@@ -774,7 +812,7 @@ local function BuildAlert()
         sampleIcon:SetAlpha(lit and 1 or 0.45)
         if ns.Glow then
             local c = o.glowColor
-            if lit and p:IsVisible() then ns.Glow:Show(sample, o.glowStyle, c.r, c.g, c.b) else ns.Glow:Hide(sample) end
+            if lit and p:IsVisible() then ns.Glow:Show(sample, o.glowStyle, c.r, c.g, c.b, o.glowOpacity) else ns.Glow:Hide(sample) end
         end
     end
     return p
@@ -789,9 +827,14 @@ local function BuildGallery()
     local tiles, heads = {}, {}
     local function key() return selected.key end
 
-    Label(p, 200, 106, 13, C.ink, L.OPT_DESIGNS_FOR)
-    p.Add(Dropdown(p, 290, 101, 222, alertItems, key, function(k) Options:Select("gallery", k) end))
-    -- two menus: Modern and Legacy; the one in use is underlined
+    -- From the rail it is a library: look, on any alert, and nothing changes. From an alert's
+    -- "Browse designs" (selected.picking) it is that alert's own page still: a click picks the
+    -- design and goes back.
+    local forLabel = Label(p, 200, 106, 13, C.ink, L.OPT_DESIGNS_FOR)
+    local forAlert = p.Add(Dropdown(p, 290, 101, 222, alertItems, key, function(k) Options:Select("gallery", k) end))
+    local back = p.Add(Button(p, 200, 101, 70, L.OPT_BACK, function() Options:Select("alert", key()) end))
+    local pickLabel = Label(p, 282, 106, 13, C.ink, L.OPT_PICK_DESIGN)
+    -- two menus: Buttons (era "modern": the shapes) and Procs (era "legacy": all the art); the one in use is underlined
     local era, eraFor, tabs = "modern", nil, {}
     for i, e in ipairs(ERAS) do
         local tab = p.Add(Button(p, 532 + (i - 1) * 96, 101, 90, L["OPT_ERA_" .. e], function() era = e; p.Refresh() end))
@@ -823,12 +866,14 @@ local function BuildGallery()
         t:SetScript("OnEnter", function() if not t.current then t.edge(C.secondary) end end)
         t:SetScript("OnLeave", function() p.Mark() end)
         t:SetScript("OnClick", function()
+            if not selected.picking then return end
             local opt = ns.DB:Alert(key())
             opt.style = style.key
             -- a plain shape is nothing without its icon: turn it on with the design
             if style.family == "shape" and style.key ~= "vignette" then opt.showIcon = true end
             ns.Alerts:Apply(key()); ns.Engine:Refresh()
             p.Mark()
+            Options:Select("alert", key())
         end)
         return t
     end
@@ -848,6 +893,11 @@ local function BuildGallery()
     function p.Refresh()
         refreshControls()
         if not ns.DB:Alert(key()) then return end
+        local picking, d = selected.picking == true, Data.BY_KEY[key()]
+        forLabel:SetShown(not picking); forAlert:SetShown(not picking)
+        back:SetShown(picking); pickLabel:SetShown(picking)
+        p.kicker:SetText(picking and (L["GROUP_" .. d.group] .. "  /  " .. L.OPT_ALERT):upper() or L.OPT_LIBRARY)
+        p.title:SetText(picking and ns.Alerts:Name(d.key) or L.OPT_GALLERY)
         if eraFor ~= key() then              -- a newly chosen alert opens on the menu its design is in
             eraFor = key()
             era = Styles.Get(Styles.Resolve(ns.DB:Alert(key()).style)).era
@@ -860,12 +910,13 @@ local function BuildGallery()
             local y, n, family = 0, 0, nil
             local pitchX, pitchY = TILE + TILE_GAP_X, TILE + 24 + TILE_GAP_Y
             for _, style in ipairs(Styles.List(key(), era)) do
-                if style.family ~= family then
+                local section = style.class or style.family       -- game pieces: a heading per class
+                if section ~= family then
                     if family then y = y + 24 + pitchY * math.ceil(n / PER_ROW) end
-                    family, n = style.family, 0
+                    family, n = section, 0
                     -- a heading for whatever family the catalog has, known here or not
                     heads[family] = heads[family]
-                        or Heading(child, 0, 0, 626, rawget(L, "OPT_FAMILY_" .. family) or family)
+                        or Heading(child, 0, 0, 626, rawget(L, (style.class and "CLASS_" or "OPT_FAMILY_") .. family) or family)
                     At(heads[family], child, 0, y, 626, 18):Show()
                 end
                 local t = tiles[style.key] or tile(style)
@@ -1013,6 +1064,13 @@ local function BuildConsumables()
     Label(p, 200, 100, 12, C.ink, L.CONS_SUBTITLE, 450)
     Label(p, 200, 132, 12, C.secondary, L.CONS_DISCLAIMER, 636)
     Label(p, 200, 164, 12, C.secondary, L.CONS_STACK_forever, 636)
+    -- what is listed: only what the game has now, or also what later content brings
+    Label(p, 600, 134, 12, C.secondary, L.CONS_PATCH)
+    p.Add(Dropdown(p, 640, 128, 200, function()
+            local items = {}
+            for _, k in ipairs(ns.Consumables.PATCHES) do items[#items + 1] = { key = k, label = L["CONS_PATCH_" .. k] } end
+            return items
+        end, function() return ns.DB:Profile().consPatch end, function(v) ns.DB:Profile().consPatch = v; p.Refresh() end))
     -- tabs: damage or tank; opens on tank for a Protection warrior
     local role, tabs = D.Spec() == "prot" and "tank" or "dps", {}
     for i, key in ipairs(ns.Consumables.ROLES) do
@@ -1040,9 +1098,9 @@ local function BuildConsumables()
     local function mat(r, i)
         local m = sf.Wheel(CreateFrame("Button", nil, r))
         m.icon = m:CreateTexture(nil, "ARTWORK")
-        m.icon:SetSize(14, 14); m.icon:SetPoint("LEFT", m, "LEFT", 0, 0)
+        m.icon:SetSize(16, 16); m.icon:SetPoint("LEFT", m, "LEFT", 0, 0)
         m.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-        m.text = Text(m, 12, C.ink); m.text:SetPoint("LEFT", m, "LEFT", 17, 0)
+        m.text = Text(m, 12, C.ink); m.text:SetPoint("LEFT", m, "LEFT", 20, 0)
         m:SetScript("OnEnter", function() m.text:SetTextColor(C.ember[1], C.ember[2], C.ember[3]); itemTip(m, m.itemID) end)
         m:SetScript("OnLeave", function()
             m.text:SetTextColor(C.ink[1], C.ink[2], C.ink[3])
@@ -1067,8 +1125,8 @@ local function BuildConsumables()
         r.note = Text(top, 12, C.secondary); r.note:SetPoint("LEFT", top, "LEFT", 268, 0)
         r.note:SetWidth(232); r.note:SetWordWrap(false)
         r.have = Text(top, 12, C.ink); r.have:SetPoint("LEFT", top, "LEFT", 508, 0)
-        r.source = Label(r, 50, 23, 11, C.quiet, "")                  -- "Alchemy (300)"
-        r.needs = Label(r, 50, 40, 11, C.quiet, L.CONS_MATS)
+        r.source = Label(r, 50, 23, 12, C.secondary, "")              -- "Alchemy (300)"
+        r.needs = Label(r, 50, 42, 12, C.secondary, L.CONS_MATS)
         local fill = Fill(r, C.body)
         r:SetScript("OnEnter", function()
             fill:SetColorTexture(C.cap[1], C.cap[2], C.cap[3], 1)
@@ -1098,7 +1156,7 @@ local function BuildConsumables()
         for _, h in pairs(heads) do h:Hide() end
         for _, r in ipairs(rows) do r:Hide() end
         local y, n = 0, 0
-        for _, section in ipairs(ns.Consumables.List(role)) do
+        for _, section in ipairs(ns.Consumables.List(role, ns.DB:Profile().consPatch)) do
             local key = role .. section[1]
             heads[key] = heads[key] or Heading(child, 0, 0, 624, L["CONS_SEC_" .. section[1]])
             At(heads[key], child, 0, y + 6, 624, 18):Show()
@@ -1124,7 +1182,7 @@ local function BuildConsumables()
                 r.source:SetText(from)
                 local h = from ~= "" and 40 or 24
                 -- the materials, in a line (two when it is long), with what they cost together
-                local mats, x, line = entry.mats or {}, 86, 0
+                local mats, x, line = entry.mats or {}, 96, 0
                 for _, m in ipairs(r.mats) do m:Hide() end
                 r.needs:SetShown(#mats > 0)
                 for i, need in ipairs(mats) do
@@ -1134,12 +1192,12 @@ local function BuildConsumables()
                     local label = need[2] .. "x " .. (name or need[3])
                     m.text:SetText(label)
                     m.icon:SetTexture(icon)
-                    local w = #label * 6 + 30
-                    if x + w > 600 then x, line = 86, line + 1 end
-                    At(m, r, x, 39 + line * 16, w, 16):Show()
-                    x = x + w
+                    local w = #label * 6.5 + 24
+                    if x + w > 610 then x, line = 96, line + 1 end
+                    At(m, r, x, 40 + line * 20, w, 18):Show()
+                    x = x + w + 14         -- a clear gap: where one material ends and the next begins
                 end
-                if #mats > 0 then h = 58 + line * 16 end
+                if #mats > 0 then h = 64 + line * 20 end
                 At(r, child, 0, y, 624, h):Show()
                 y = y + h + 2
             end
@@ -1302,7 +1360,8 @@ local function RailRow(parent, x, y, w, label, inset, page, key)
     b.page, b.key = page, key
     function b.Paint(hot)
         -- an alert row is lit on its own page only; Gallery keeps its own row lit
-        local on = selected.page == page and (page ~= "alert" or selected.key == key)
+        local at = selected.picking and "alert" or selected.page     -- picking a design: still on the alert
+        local on = at == page and (page ~= "alert" or selected.key == key)
         b.strip:SetShown(on)
         local c = on and C.ember or hot and C.hover or C.well
         b.fill:SetColorTexture(c[1], c[2], c[3], 1)
@@ -1399,7 +1458,13 @@ local function BuildWindow()
         tag:SetPoint("LEFT", name, "RIGHT", 10, -1)
         tag:SetText(L.BETA_TAG .. "  " .. ns.VERSION)
     end
-    local close = CreateFrame("Button", nil, win)
+    -- The window's size, here where every page has it. Applied when the slider is let go: a
+    -- window resizing under the cursor would drag the slider with it.
+    local size = Slider(bar, 640, 4, 150, L.OPT_WIN_SCALE, 70, 130, 10, "%d%%",
+        function() return (windowOpt().scale or 1) * 100 end, function(v) windowOpt().scale = v / 100 end)
+    size.slider:HookScript("OnMouseUp", function() applyWindow() end)
+    win.size = size
+    local close = CreateFrame("Button", nil, bar)    -- a child of the bar: as its sibling the bar took the clicks
     At(close, win, 817, 4, 36, 32)
     local x = Text(close, 16, C.ink)
     x:SetPoint("CENTER", close, "CENTER", 0, 0)
@@ -1435,8 +1500,10 @@ local function BuildWindow()
 end
 
 -- Shows a page; key is the alert it is about (alert page and gallery).
-function Options:Select(page, key)
+-- picking: the gallery as the alert's own design picker (see BuildGallery).
+function Options:Select(page, key, picking)
     if not BUILD[page] then page = "general" end
+    selected.picking = page == "gallery" and picking == true
     if page == "alert" or page == "gallery" then
         local def = Data.BY_KEY[key]
         if not (def and known(def)) then key = layoutRail() end
@@ -1453,6 +1520,7 @@ function Options:Refresh()
     pages[page] = pages[page] or BUILD[page]()
     for name, p in pairs(pages) do p:SetShown(name == page) end
     for _, row in ipairs(railRows) do row.Paint(false) end
+    win.size.Refresh()
     pages[page].Refresh()
 end
 

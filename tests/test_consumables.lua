@@ -25,6 +25,18 @@ local function each(ns, fn)
   end
 end
 return {
+{"content not released yet is left out until its patch is chosen; every patch has a name", function()
+  local ns = load(); local C = ns.Consumables
+  local function has(upTo, id)
+    for _, role in ipairs(C.ROLES) do for _, sec in ipairs(C.List(role, upTo)) do
+      for _, row in ipairs(sec[2]) do if row[1] == id then return true end end end end
+    return false
+  end
+  for _, k in ipairs(C.PATCHES) do assert(rawget(ns.L, "CONS_PATCH_" .. k), k) end
+  assert(not has(nil, 274274) and not has("now", 18262) and not has("gone", 20079) and has(nil, 13510))
+  assert(has("mc", 18262) and not has("mc", 20079) and has("zg", 20079) and not has("zg", 274274) and has("hyjal", 274274))
+  for _, lists in pairs(C.LISTS.forever) do for _, sec in ipairs(lists) do for _, row in ipairs(sec[2]) do
+    assert(row.patch == nil or (row.patch ~= "now" and has(row.patch, row[1])), tostring(row[1])) end end end end},
 {"Forever lists use Forever's items and names", function()
   local ns, names = load(), {}
   each(ns, function(row) if row[1] then names[row[2]] = true end end)

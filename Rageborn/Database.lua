@@ -13,50 +13,98 @@ local current      -- name of the profile in use
 local charKey      -- "Name-Realm"
 local watcher, waiting   -- the frame that hears talent changes; a switch waiting for combat to end
 
-local GROUP_Y = { procs = 0, reminders = -140, defensives = -200, offensives = -260, lowHealth = 0, target = -320 }
+-- Where the alerts drawn as buttons go: reminders in a row under the character; under them one
+-- row with the defensives filling leftwards from the middle and the offensives rightwards; the
+-- target's debuffs at the foot. PITCH apart; the rows leave room for the timer under an icon.
+local GROUP_Y = { procs = 0, reminders = -150, defensives = -240, offensives = -240, lowHealth = 0, target = -330 }
+local OLD_GROUP_Y = { reminders = -140, defensives = -200, offensives = -260, target = -320 }
+local PITCH = 70
 local COLOR = { vignette = { 1, 0.1, 0.1 } }
 -- game art keeps its own colours (white tint) except where the piece is pale or the wrong hue
 local ART_COLOR = { overpower = { 0.78, 0.84, 0.95 }, shieldWall = { 0.78, 0.84, 0.95 },   -- steel
                     revenge = { 1, 0.6, 0.25 }, execute = { 1, 0.3, 0.2 }, goreDrinker = { 0.75, 0.5, 0.5 },
                     victoryRush = { 1, 0.35, 0.25 }, interrupt = { 0.75, 0.62, 0.5 },
                     battleShout = { 0.6, 0.5, 1 }, lowHealth = { 1, 0.1, 0.08 } }
+-- Art that would land on the same spot when several procs are up together is told apart close
+-- to the character: by its side, and by its size (a larger piece sits just outside a smaller).
+local ART_SIDE = { overpower = "left", revenge = "right", goreDrinker = "left", enrage = "right" }
+local ART_SIZE = { goreDrinker = 0.75, enrage = 0.75, execute = 1.3, shieldWall = 1.15,     -- at the sides
+                   interrupt = 0.75, battleShout = 1.25 }                                   -- above
+-- what one version gave them instead: each further out or higher. Undone once (repair).
+local OLD_ART_SPREAD = { goreDrinker = 0.75, revenge = 1.25, execute = 1.5, enrage = 1.75, shieldWall = 2 }
+local OLD_ART_Y = { interrupt = 70, battleShout = 140 }
+-- the button glow takes the colour of the spell's icon; an alert not named here glows gold
+local GLOW_GOLD = { 1, 0.85, 0.3 }
+local GLOW_STEEL, GLOW_RED, GLOW_ORANGE = { 0.8, 0.85, 0.95 }, { 1, 0.25, 0.2 }, { 1, 0.45, 0.2 }
+local GLOW_COLOR = {
+    revenge = GLOW_ORANGE, execute = GLOW_RED, victoryRush = { 1, 0.55, 0.15 }, interrupt = GLOW_STEEL,
+    shieldBlock = GLOW_STEEL, shieldBlockUp = GLOW_STEEL, battleShout = GLOW_RED,
+    demoPull = { 0.85, 0.55, 0.3 }, demoShout = { 0.85, 0.55, 0.3 }, shieldWall = { 0.85, 0.8, 0.65 },
+    lastStand = { 1, 0.9, 0.5 }, fearBreak = GLOW_ORANGE, berserkerRage = GLOW_ORANGE, taunt = { 0.5, 0.9, 0.3 },
+    recklessness = { 1, 0.3, 0.15 }, deathWish = { 0.7, 0.35, 0.9 }, sweepingStrikes = { 1, 0.9, 0.3 },
+    bloodrage = { 0.9, 0.15, 0.15 }, sunder = { 0.9, 0.6, 0.3 }, rend = { 0.9, 0.2, 0.2 }, thunderClap = { 0.6, 0.8, 1 }, clapPull = { 0.6, 0.8, 1 },
+}
 -- game pieces greyed before the tint: their own colours would fight it
 local ART_GREY = { overpower = true, shieldWall = true, revenge = true, execute = true,
                    victoryRush = true, interrupt = true }
 -- designs that are a plain shape around the icon: an empty outline without it
 local ICON_SHAPE = { ring = true, square = true, frame = true, bar = true }
 
-local function alertDefaults(def, index, count)
-    local style = ns.Styles and ns.Styles.DefaultFor(def) or def.defaultStyle
+-- an effect that lasts on you: a cooldown you pressed or a buff that triggered
+local function lasting(def) return (def.kind == "active" or def.kind == "buff") and def.proc ~= "queued" end
+
+local function defaultStyle(def) return ns.Styles and ns.Styles.DefaultFor(def) or def.defaultStyle end
+-- drawn as a button in its group's row: not art around the character, not the screen's edges,
+-- not glow-only
+local function inRow(def)
+    local style = defaultStyle(def)
+    return style ~= "gameArt" and style ~= "vignette" and def.defaultOpacity ~= 0
+end
+
+-- x: its place in the row (profileDefaults); without one, the middle.
+local function alertDefaults(def, x)
+    local style = defaultStyle(def)
     local art = style == "gameArt"
     local c = art and (ART_COLOR[def.key] or { 1, 1, 1 }) or COLOR[style] or { 1, 0.82, 0.2 }
     -- art overlays sit around the screen centre; the others line up in a row per group
     local centred = art or style == "vignette"
-    local x = centred and 0 or (index - (count + 1) / 2) * 70
+    local gc = GLOW_COLOR[def.key] or GLOW_GOLD
+    x = not centred and x or 0
     return {
         enabled = def.defaultOn, style = style,
-        color = { r = c[1], g = c[2], b = c[3] }, size = 1, opacity = 1,
+        color = { r = c[1], g = c[2], b = c[3] }, size = ART_SIZE[def.key] or 1, opacity = 1,
         onScreen = def.defaultOpacity ~= 0,   -- false: sound and button glow only
         x = x, y = centred and 0 or GROUP_Y[def.group] or 0, spread = 1,
-        side = "both", recolor = art and ART_GREY[def.key] or false,   -- two-sided art: which side; painted art: tint it
+        side = ART_SIDE[def.key] or "both", recolor = art and ART_GREY[def.key] or false,   -- two-sided art: which side; painted art: tint it
         place = "auto",                   -- painted art: "auto" (as designed) | "sides" | "top"
         -- only the effect; profile.iconAll / timerAll switch the icon / timer on everywhere
-        showIcon = ICON_SHAPE[style] or false, showName = false, showTimer = false,
-        fadeOut = (def.kind == "active" or def.kind == "buff") and def.proc ~= "queued",   -- a lasting effect dims as its time runs out
+        showIcon = ICON_SHAPE[style] or false, showName = false,
+        showTimer = lasting(def),         -- a lasting effect counts down
+        fadeOut = lasting(def),           -- and dims as its time runs out
+        pulse = not lasting(def),         -- in place of the pulsing a proc has
         sound = "none", combatOnly = def.combatOnly or false,
-        glow = true, glowStyle = "procLoop", glowColor = { r = 1, g = 0.85, b = 0.3 },
+        glow = true, glowStyle = "procLoop", glowColor = { r = gc[1], g = gc[2], b = gc[3] }, glowOpacity = 1,
         stanceHint = true, threshold = def.defaultThreshold or 0,
     }
 end
 
 local function profileDefaults()
-    local p = { enabled = true, scale = 1, iconAll = false, timerAll = false, defaultsV = 7, sounds = false, critSound = "none", glowEveryMacroSpell = false, window = { x = 0, y = 0, scale = 1, headFont = "friz", textFont = "arial" }, minimap = { angle = 200, hide = false }, alerts = {} }
-    local count, index = {}, {}
-    for _, def in ipairs(Data.ALERTS) do count[def.group] = (count[def.group] or 0) + 1 end
-    for _, def in ipairs(Data.ALERTS) do
-        index[def.group] = (index[def.group] or 0) + 1
-        p.alerts[def.key] = alertDefaults(def, index[def.group], count[def.group])
+    local p = { enabled = true, scale = 1, iconAll = false, timerAll = false, defaultsV = 14, sounds = false, critSound = "none", critChannel = "Master", glowEveryMacroSpell = false, consPatch = "now", window = { x = 0, y = 0, scale = 1, headFont = "friz", textFont = "arial" }, minimap = { angle = 200, hide = false }, alerts = {} }
+    -- A row fills from the middle outwards, the alerts that start switched on first, so what
+    -- most players see sits together. Reminders and the target's row go left and right in turn.
+    local index, place = {}, {}
+    for pass = 1, 2 do
+        for _, def in ipairs(Data.ALERTS) do
+            if inRow(def) and (def.defaultOn == true) == (pass == 1) then
+                local i = (index[def.group] or 0) + 1
+                index[def.group] = i
+                if def.group == "defensives" then place[def.key] = -PITCH * (i - 0.5)
+                elseif def.group == "offensives" then place[def.key] = PITCH * (i - 0.5)
+                else place[def.key] = (i % 2 == 1 and -1 or 1) * PITCH * (math.ceil(i / 2) - 0.5) end
+            end
+        end
     end
+    for _, def in ipairs(Data.ALERTS) do p.alerts[def.key] = alertDefaults(def, place[def.key]) end
     return p
 end
 DB.Defaults = profileDefaults
@@ -73,7 +121,7 @@ DB.PRESETS = { "standard", "arms", "fury", "prot", "empty" }
 DB.PRESET_ALERTS = {
     arms = set("overpower", "execute", "rend", "sweepingStrikes", "recklessness", "retaliation"),
     fury = set("execute", "deathWish", "recklessness", "berserkerRage", "bloodrage", "rageDump", "queued", "goreDrinker", "enrage", "recklessSwings"),
-    prot = set("revenge", "shieldBlock", "shieldBlockUp", "sunder", "taunt", "thunderClap", "demoPull",
+    prot = set("revenge", "shieldBlock", "shieldBlockUp", "sunder", "taunt", "thunderClap", "demoPull", "clapPull",
                "shieldWall", "lastStand"),
     empty = {},
 }
@@ -111,7 +159,7 @@ local function repair(name)
         for key, a in pairs(saved) do
             local def = Data.BY_KEY[key]
             if type(a) == "table" and def then
-                local fresh = alertDefaults(def, 1, 1)
+                local fresh = alertDefaults(def)
                 a.showIcon, a.showTimer, a.showName = fresh.showIcon, false, false
                 if a.style == "ring" and def.defaultStyle == "square" then a.style = "square" end
             end
@@ -136,7 +184,61 @@ local function repair(name)
             end
         end
     end
-    db.profiles[name].defaultsV = 7
+    -- Every glow was gold. Once, a glow still gold takes its spell's colour; one the player
+    -- recoloured stays.
+    if type(saved) == "table" and (db.profiles[name].defaultsV or 0) < 8 then
+        for _, a in pairs(saved) do
+            local c = type(a) == "table" and a.glowColor
+            if type(c) == "table" and type(c.r) == "number" and type(c.g) == "number" and type(c.b) == "number"
+                and math.abs(c.r - GLOW_GOLD[1]) + math.abs(c.g - GLOW_GOLD[2]) + math.abs(c.b - GLOW_GOLD[3]) < 0.01 then
+                a.glowColor = nil       -- the merge below fills in the new default
+            end
+        end
+    end
+    -- Battle Shout's reminder became combat-only by default. Once, a saved one follows; ticked
+    -- off again afterwards, it stays off.
+    if type(saved) == "table" and (db.profiles[name].defaultsV or 0) < 9 and type(saved.battleShout) == "table" then
+        saved.battleShout.combatOnly = true
+    end
+    -- Reminders took the square the cooldowns have, in place of the frame. Once, one still on
+    -- the frame follows.
+    if type(saved) == "table" and (db.profiles[name].defaultsV or 0) < 10 then
+        for key, a in pairs(saved) do
+            local def = Data.BY_KEY[key]
+            if type(a) == "table" and def and def.group == "reminders" and a.style == "frame" then a.style = "square" end
+        end
+    end
+    -- Lasting effects show their time left by default. Once, the saved ones follow.
+    if type(saved) == "table" and (db.profiles[name].defaultsV or 0) < 12 then
+        for key, a in pairs(saved) do
+            local def = Data.BY_KEY[key]
+            if type(a) == "table" and def and lasting(def) then a.showTimer = true end
+        end
+    end
+    -- The button rows were laid out anew. Once, a button still on the old grid (its group's old
+    -- row, a half-step of the pitch across) takes its new place; one the player dragged stays.
+    if type(saved) == "table" and (db.profiles[name].defaultsV or 0) < 13 then
+        for key, a in pairs(saved) do
+            local def = Data.BY_KEY[key]
+            if type(a) == "table" and def and inRow(def) and type(a.x) == "number" and a.y == OLD_GROUP_Y[def.group] and a.x % 35 == 0 then
+                a.x, a.y = nil, nil
+            end
+        end
+    end
+    -- Procs drew on top of each other; they are now told apart by side and size. Once, art
+    -- still as it came (or as the one version that pushed it outwards left it) takes the new
+    -- side and size; a side, size, spread or place the player chose stays.
+    if type(saved) == "table" and (db.profiles[name].defaultsV or 0) < 14 then
+        for key, a in pairs(saved) do
+            if type(a) == "table" then
+                if a.spread == OLD_ART_SPREAD[key] then a.spread = nil end
+                if a.y == OLD_ART_Y[key] and a.x == 0 then a.y = nil end
+                if ART_SIZE[key] and a.size == 1 then a.size = nil end
+                if ART_SIDE[key] and a.side == "both" then a.side = nil end
+            end
+        end
+    end
+    db.profiles[name].defaultsV = 14
     for key, a in pairs(type(saved) == "table" and saved or {}) do
         local def = Data.BY_KEY[key]
         if type(a) == "table" and def then

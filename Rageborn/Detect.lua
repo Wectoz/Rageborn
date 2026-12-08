@@ -23,6 +23,11 @@ function Detect.Usable(spellID)
     return usable, noPower == true
 end
 
+-- When you last cast each spell: in a fight the client hides cooldowns from addons
+-- (docs/probe-results.md), so there the time left is reckoned from the cast.
+local castAt = {}
+function Detect.NoteCast(spellID, now) castAt[spellID] = now end
+
 -- Seconds until the spell is off cooldown; 0 when ready (the global cooldown counts as ready).
 function Detect.CooldownLeft(spellID)
     local info = Call(C_Spell and C_Spell.GetSpellCooldown, spellID)
@@ -31,7 +36,13 @@ function Detect.CooldownLeft(spellID)
         info = { startTime = start, duration = duration }
     end
     local start, duration = Clean(info.startTime), Clean(info.duration)
-    if type(start) ~= "number" or type(duration) ~= "number" then return nil end
+    if type(start) ~= "number" or type(duration) ~= "number" then
+        -- shortcut: hidden, so cast time + the spell's base cooldown; a cast before this login, or a
+        -- cooldown the client won't name, counts as ready. Upgrade if a readable cooldown call turns up.
+        local base, at = Call(GetSpellBaseCooldown, spellID), castAt[spellID]
+        if type(base) ~= "number" or not at then return 0 end
+        return math.max(0, at + base / 1000 - GetTime())
+    end
     if duration <= GCD then return 0 end
     return math.max(0, start + duration - GetTime())
 end
@@ -188,7 +199,7 @@ function Detect.Enemies()
     local n = 0
     for _, plate in ipairs(plates) do
         local unit = Call(function() return plate.namePlateUnitToken end)     -- a restricted plate may refuse the read
-        if unit and Call(UnitCanAttack, "player", unit) == true and Call(UnitAffectingCombat, unit) == true
+        if unit and Call(UnitCanAttack, "player", unit) == true and Call(UnitAffectingCombat, unit) ~= false    -- hidden counts: a fight is on
             and Call(UnitIsDead, unit) ~= true then
             n = n + 1
         end

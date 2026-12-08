@@ -6,7 +6,7 @@ fighting; do them first, because an error at load makes the rest pointless.
 
 ## Before you start
 
-- [ ] Run `./deploy.sh`, log in on the warrior, enable **Rageborn** and **Rageborn Probe (throwaway)**.
+- [ ] Run `./deploy.sh --probe`, log in on the warrior, enable **Rageborn** and **Rageborn Probe (throwaway)**.
 - [ ] Type `/console scriptErrors 1` so Lua errors pop up. Keep BugSack on.
 - [ ] Turn enemy nameplates on (the multi-pull alerts count them).
 

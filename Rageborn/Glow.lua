@@ -119,7 +119,7 @@ local function play(part, on)
     if on then part.group:Play() else part.group:Stop() end
 end
 
-function Glow:Show(button, style, r, g, b)
+function Glow:Show(button, style, r, g, b, a)
     local glow = glowFor(button)
     if not glow then return end
     local f = glow.frame
@@ -138,6 +138,7 @@ function Glow:Show(button, style, r, g, b)
         glow.part = glow.parts[key]
     end
     for _, tex in ipairs(glow.part.textures) do tex:SetVertexColor(r, g, b) end
+    f:SetAlpha(a or 1)
     if changed or not f:IsShown() then
         f:Show()
         play(glow.part, true)
@@ -172,7 +173,7 @@ local function evaluate()
     for button, opt in pairs(want) do
         lit[button] = true
         local c = opt.glowColor
-        Glow:Show(button, opt.glowStyle, c.r, c.g, c.b)
+        Glow:Show(button, opt.glowStyle, c.r, c.g, c.b, opt.glowOpacity)
     end
 end
 

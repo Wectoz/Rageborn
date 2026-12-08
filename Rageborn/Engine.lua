@@ -12,7 +12,7 @@ local Engine = {}
 ns.Engine = Engine
 
 local subscribers = {}
-local windows, actives, last, told, recast, held
+local windows, actives, last, told, recast, held, counted
 local shoutExpiry      -- nil = missing
 local testing = false
 
@@ -20,7 +20,7 @@ local EXECUTE_HEALTH = 20
 local AVOID = { DODGE = true, PARRY = true, BLOCK = true }
 
 function Engine:Reset()
-    windows, actives, last, told, recast, held = {}, {}, {}, {}, {}, {}
+    windows, actives, last, told, recast, held, counted = {}, {}, {}, {}, {}, {}, {}
     shoutExpiry = nil
     testing = false
 end
@@ -185,6 +185,18 @@ local function evalDebuff(def, opt, spells, now)
         if stacks ~= false or D.InCombat() ~= true or D.TargetEnemy() ~= true then return false end
         return true, { spellID = spells[1], missing = true }
     end
+    if stacks ~= nil then
+        counted[def.key] = nil      -- read from the game: the count from casts is no longer needed
+    elseif counted[def.key] and counted[def.key].expires > now and D.TargetEnemy() == true then
+        -- shortcut: in a fight the target's debuffs are hidden, so the stacks are your own casts on
+        -- this target: a cast that missed counts too, another warrior's doesn't. Upgrade if the
+        -- client lets an addon read them.
+        local c = counted[def.key]
+        local info = { spellID = spells[1], stacks = c.stacks, remaining = c.expires - now, expires = c.expires,
+                       duration = def.duration, estimated = true }
+        if def.defaultThreshold and info.remaining <= (opt.threshold or 0) then info.urgent = true end
+        return true, info
+    end
     if stacks == nil then   -- can't read it right now: keep what was showing while the target stands
         local was = last[def.key] and held[def.key]
         if was and D.TargetEnemy() == true and (not was.expires or was.expires > now) then return true, was end
@@ -260,15 +272,24 @@ end
 
 function Engine:OnCast(spellID, now)
     if spellID == nil then return end
+    if ns.Detect.NoteCast then ns.Detect.NoteCast(spellID, now) end
     for _, def in ipairs(Data.ALERTS) do
         if has(def.spells, spellID) then
             if def.window then windows[def.key] = nil end
             if def.recast then recast[def.key] = now + def.recast end
             if def.kind == "active" and def.duration then actives[def.key] = { start = now, duration = def.duration } end
             if def.kind == "reminder" then shoutExpiry = now + def.duration end
+            if def.kind == "debuff" and def.cap then
+                local c = counted[def.key]
+                local had = c and c.expires > now and c.stacks or 0
+                counted[def.key] = { stacks = math.min(def.cap, had + 1), expires = now + def.duration }
+            end
         end
     end
 end
+
+-- Another target: what was counted on the last one says nothing about this one.
+function Engine:OnTarget() counted = {} end
 
 function Engine:Test(on) testing = on and true or false end
 function Engine:IsTesting() return testing end
@@ -299,14 +320,22 @@ function Engine:Start()
     local frame = CreateFrame("Frame")
     local function tick() Engine:Tick(GetTime()) end
     local handlers = {
-        UNIT_SPELLCAST_SUCCEEDED = function(unit, _, spellID)
-            if unit == "player" then Engine:OnCast(U.Clean(spellID), GetTime()) end
+        UNIT_SPELLCAST_SUCCEEDED = function(unit, guid, spellID)
+            if unit ~= "player" then return end
+            local now = GetTime()
+            spellID, guid = U.Clean(spellID), U.Clean(guid)
+            Engine:OnCast(spellID, now)
+            -- Forever names some casts by a stand-in ID (Charge 11578 arrives as 1240289); the
+            -- spell's own ID is the sixth part of the cast GUID: Cast-3-server-instance-zone-ID-uid
+            local own = type(guid) == "string" and tonumber(guid:match("^Cast%-%d+%-%d+%-%d+%-%d+%-(%d+)%-"))
+            if own and own ~= spellID then Engine:OnCast(own, now) end
         end,
         UNIT_COMBAT = function(unit, kind)
             unit, kind = U.Clean(unit), U.Clean(kind)
             if unit and kind then Engine:OnMiss(unit, kind, GetTime()) end
         end,
         PARTY_KILL = function() Engine:OnKill(GetTime()) end,
+        PLAYER_TARGET_CHANGED = function() Engine:OnTarget() end,
     }
     for _, event in ipairs({ "PARTY_KILL", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_TARGET_CHANGED",
                              "SPELL_UPDATE_USABLE", "SPELL_UPDATE_COOLDOWN", "UPDATE_SHAPESHIFT_FORM", "SPELLS_CHANGED" }) do

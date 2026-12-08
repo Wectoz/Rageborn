@@ -87,6 +87,8 @@ end
 -- For the gallery: the alert's own game piece, the alert's own painted art, the other painted
 -- art (only the legacy set is shipped), the shape styles, then the rest of the game art. Without an alert the painted art is simply first.
 -- era ("modern" | "legacy") keeps only that gallery menu's designs.
+local ART_CLASSES = { "WARRIOR", "GENERIC", "DEATHKNIGHT", "DRUID", "HUNTER", "MAGE", "MONK", "PALADIN", "PRIEST",
+                      "ROGUE", "SHAMAN", "WARLOCK" }
 function Styles.List(alertKey, era)
     local list = {}
     local function take(test)
@@ -94,11 +96,15 @@ function Styles.List(alertKey, era)
             if usable(def) and (era == nil or def.era == era) and test(def) then list[#list + 1] = def end
         end
     end
-    take(function(d) return d.key == "gameArt" end)       -- the alert's own game piece: its default
+    -- the alert's own game piece, its default. Not offered to an alert without one: it would
+    -- draw the fallback shield there.
+    take(function(d) return d.key == "gameArt" and (alertKey == nil or Styles.OWN_ART[alertKey] ~= nil) end)
     take(function(d) return d.family == "painted" and alertKey ~= nil and d.alert == alertKey end)
     take(function(d) return d.family == "painted" and (alertKey == nil or d.alert ~= alertKey) end)
     take(function(d) return d.family == "shape" end)
-    take(function(d) return d.family == "game" and d.key ~= "gameArt" end)
+    for _, class in ipairs(ART_CLASSES) do     -- the warrior's own first, then the plain arcs
+        take(function(d) return d.family == "game" and d.key ~= "gameArt" and d.class == class end)
+    end
     return list
 end
 
@@ -239,7 +245,7 @@ local function breathe(t, speed) return 0.5 + 0.5 * sin(t * (speed or 4)) end
 ----------------------------------------------------------------------
 -- Icon in a slowly turning ring, the time left swept over the icon
 local function BuildRing(f, ctx)
-    local s = Base(f, ctx, { icon = 64, round = true, timerY = -62, nameY = -82 })
+    local s = Base(f, ctx, { icon = 64, round = true, timerY = 0, nameY = -82 })
     local glow = Tex(f, TEX .. "glow", 170, 170, "BACKGROUND"); glow:SetBlendMode("ADD")
     local ring = Tex(f, TEX .. "ring", 104, 104, "BORDER")
     local sweep = CreateFrame("Cooldown", nil, f, "CooldownFrameTemplate")
@@ -268,7 +274,7 @@ end
 
 -- Icon in a square frame: a thin border in the alert's colour and a soft glow behind it
 local function BuildSquare(f, ctx)
-    local s = Base(f, ctx, { icon = 56, timerY = -48, nameY = -66 })
+    local s = Base(f, ctx, { icon = 56, timerY = 0, nameY = -66 })
     local glow = Tex(f, TEX .. "glow", 130, 130, "BACKGROUND"); glow:SetBlendMode("ADD")
     local edges = {}
     for i, e in ipairs({ { 60, 2, 0, 29 }, { 60, 2, 0, -29 }, { 2, 60, -29, 0 }, { 2, 60, 29, 0 } }) do
@@ -307,7 +313,7 @@ end
 
 -- A pulsing square frame around the icon
 local function BuildFrame(f, ctx)
-    local s = Base(f, ctx, { icon = 56, timerY = -50, nameY = -68 })
+    local s = Base(f, ctx, { icon = 56, timerY = 0, nameY = -68 })
     local frame = Tex(f, TEX .. "frame", 84, 84, "BORDER")
     local glow = Tex(f, TEX .. "glow", 150, 150, "BACKGROUND"); glow:SetBlendMode("ADD")
     function s.SetColor(r, g, b) frame:SetVertexColor(r, g, b); glow:SetVertexColor(r, g, b) end
@@ -524,7 +530,7 @@ local function BuildArt(file)
     end
 end
 
-Styles.Register({ key = "gameArt", family = "game", era = "modern", label = L.STYLE_GAME_ART, sides = true,
+Styles.Register({ key = "gameArt", family = "game", label = L.STYLE_GAME_ART, sides = true,
     build = function(f, ctx)
         return BuildArt(ownFile(ctx.key))(f, ctx)
     end })
@@ -538,7 +544,7 @@ end
 
 for _, entry in ipairs(ns.ART or {}) do
     local file, name = entry[1], entry[2]
-    Styles.Register({ key = "art" .. file, family = "game", label = name, file = file,
+    Styles.Register({ key = "art" .. file, family = "game", label = name, file = file, class = entry[3],
         sides = not TOP[file], build = BuildArt(file) })
 end
 

@@ -235,6 +235,14 @@ return {
   assert(press(L.OPT_TIMER_ALL) == 1 and DB:Profile().timerAll == true and press(L.OPT_ICON_ALL) == 1 and DB:Profile().iconAll == false)
   O:Refresh(); assert(not ticked(L.OPT_ICON) and box(L.OPT_ICON).on and ticked(L.OPT_TIMER) and box(L.OPT_TIMER).on == false)
   RagebornDB = nil; DB:Init("Bob-Realm") end},
+{"one alert's glow colour or opacity goes onto every alert, each by its own button", function()
+  RagebornDB = nil; DB:Init("Bob-Realm"); O:Open(); O:Select("alert", "overpower")
+  local o, e = DB:Alert("overpower"), DB:Alert("execute"); o.glowOpacity = 0.4
+  assert(press(ns.L.OPT_GLOW_OPACITY_ALL) == 1 and e.glowOpacity == 1)            -- asked first: nothing yet
+  asked.fn(); assert(e.glowOpacity == 0.4 and e.glowColor.g == 0.25)             -- colours stay
+  assert(press(ns.L.OPT_GLOW_COLOUR_ALL) == 1 and e.glowColor.g == 0.25)
+  asked.fn(); assert(e.glowColor.g == 0.85 and e.glowColor ~= o.glowColor)
+  RagebornDB = nil; DB:Init("Bob-Realm") end},
 {"the sample button carries the real glow while Glow is ticked and the page is on show", function()
   RagebornDB = nil; DB:Init("Bob-Realm"); O:Open()
   local o = DB:Alert("overpower"); o.glow, o.glowStyle = true, "pulse"
@@ -265,6 +273,7 @@ return {
 {"gallery tiles are 190 wide, three to a row, each on a stage of its own; the current design is marked", function()
   RagebornDB = nil; DB:Init("Bob-Realm"); O:Open(); O:Select("gallery", "overpower")
   local tiles, xs = {}, {}
+  local was = DB:Alert("overpower").style
   for _, w in ipairs(made) do
     if rawget(w, "stage") and w.shown then
       tiles[#tiles + 1] = w; xs[w.calls.SetPoint[4]] = true
@@ -276,6 +285,8 @@ return {
   assert(#tiles > 3 and xs[0] and xs[218] and xs[436])
   local n = 0; for _ in pairs(xs) do n = n + 1 end; assert(n == 3)
   local other; for _, t in ipairs(tiles) do if not t.current then other = t end end
+  other.scripts.OnClick(other); assert(DB:Alert("overpower").style == was)      -- from the rail: a library, a click changes nothing
+  O:Select("gallery", "overpower", true)                                       -- from the alert's "Browse designs": a click picks
   other.scripts.OnClick(other); assert(DB:Alert("overpower").style == other.style.key and other.current)
   local marked = 0; for _, t in ipairs(tiles) do if t.current then marked = marked + 1 end end; assert(marked == 1)
   assert(press(ns.L.OPT_ERA_legacy) == 1 and press(ns.L.OPT_ERA_modern) == 1)

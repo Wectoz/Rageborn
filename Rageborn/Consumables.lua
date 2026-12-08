@@ -7,6 +7,7 @@ local ADDON, ns = ...
 --          prof = profession, skill = level its recipe needs (nil = not in the data),
 --          mats = { { item, count, name } }, extra / from = where else it comes from }
 --   or   { spell = enchant, prof, skill, mats }: the game's tooltip says what it gives.
+-- patch = the content a row waits for (Consumables.PATCHES); without one it is in the game now.
 local L = ns.L
 
 local Consumables = {}
@@ -18,10 +19,10 @@ local LISTS = {
     forever = {
         dps = {
             { "flask", {
-                { 274274, "Flask of Natural Aggression", L.CONS_F_274274, prof = "alchemy", skill = 300, mats = { { 248822, 1, "Death Lotus" }, { 248821, 18, "Demonsage" }, { 13465, 6, "Mountain Silversage" }, { 18256, 1, "Imbued Vial" } }, from = L.CONS_FROM_hyjal },
-                { 274275, "Flask of Natural Precision", L.CONS_F_274275, prof = "alchemy", skill = 300, mats = { { 248822, 1, "Death Lotus" }, { 248823, 12, "Marefoil" }, { 13463, 9, "Dreamfoil" }, { 18256, 1, "Imbued Vial" } }, from = L.CONS_FROM_hyjal },
-                { 274273, "Flask of Natural Accuracy", L.CONS_F_274273, prof = "alchemy", skill = 300, mats = { { 248822, 1, "Death Lotus" }, { 248821, 12, "Demonsage" }, { 13464, 9, "Golden Sansam" }, { 18256, 1, "Imbued Vial" } }, from = L.CONS_FROM_hyjal },
-                { 274276, "Flask of Natural Swiftness", L.CONS_F_274276, prof = "alchemy", skill = 300, mats = { { 248822, 1, "Death Lotus" }, { 248823, 18, "Marefoil" }, { 13467, 6, "Icecap" }, { 18256, 1, "Imbued Vial" } }, from = L.CONS_FROM_hyjal },
+                { 274274, "Flask of Natural Aggression", L.CONS_F_274274, prof = "alchemy", skill = 300, mats = { { 248822, 1, "Death Lotus" }, { 248821, 18, "Demonsage" }, { 13465, 6, "Mountain Silversage" }, { 18256, 1, "Imbued Vial" } }, from = L.CONS_FROM_hyjal, patch = "hyjal" },
+                { 274275, "Flask of Natural Precision", L.CONS_F_274275, prof = "alchemy", skill = 300, mats = { { 248822, 1, "Death Lotus" }, { 248823, 12, "Marefoil" }, { 13463, 9, "Dreamfoil" }, { 18256, 1, "Imbued Vial" } }, from = L.CONS_FROM_hyjal, patch = "hyjal" },
+                { 274273, "Flask of Natural Accuracy", L.CONS_F_274273, prof = "alchemy", skill = 300, mats = { { 248822, 1, "Death Lotus" }, { 248821, 12, "Demonsage" }, { 13464, 9, "Golden Sansam" }, { 18256, 1, "Imbued Vial" } }, from = L.CONS_FROM_hyjal, patch = "hyjal" },
+                { 274276, "Flask of Natural Swiftness", L.CONS_F_274276, prof = "alchemy", skill = 300, mats = { { 248822, 1, "Death Lotus" }, { 248823, 18, "Marefoil" }, { 13467, 6, "Icecap" }, { 18256, 1, "Imbued Vial" } }, from = L.CONS_FROM_hyjal, patch = "hyjal" },
                 { 13510, "Flask of the Titans", L.CONS_F_13510, prof = "alchemy", skill = 300, mats = { { 8846, 30, "Gromsblood" }, { 13423, 10, "Stonescale Oil" }, { 13468, 1, "Black Lotus" }, { 8925, 1, "Crystal Vial" } }, from = L.CONS_FROM_drakk },
             } },
             { "elixir", {
@@ -48,7 +49,7 @@ local LISTS = {
                 { 13810, "Blessed Sunfruit", L.CONS_F_13810 },
             } },
             { "weapon", {
-                { 18262, "Elemental Sharpening Stone", L.CONS_F_18262, prof = "blacksmithing", skill = 300, mats = { { 7067, 2, "Elemental Earth" }, { 12365, 3, "Dense Stone" } }, from = L.CONS_FROM_mc },
+                { 18262, "Elemental Sharpening Stone", L.CONS_F_18262, prof = "blacksmithing", skill = 300, mats = { { 7067, 2, "Elemental Earth" }, { 12365, 3, "Dense Stone" } }, from = L.CONS_FROM_mc, patch = "mc" },
                 { 12404, "Dense Sharpening Stone", L.CONS_F_12404, prof = "blacksmithing", mats = { { 12365, 1, "Dense Stone" } } },
                 { 12643, "Dense Weightstone", L.CONS_F_12643, prof = "blacksmithing", mats = { { 12365, 1, "Dense Stone" } } },
                 { 23122, "Consecrated Sharpening Stone", L.CONS_F_23122 },
@@ -90,11 +91,11 @@ local LISTS = {
         tank = {
             { "flask", {
                 { 13510, "Flask of the Titans", L.CONS_F_13510, prof = "alchemy", skill = 300, mats = { { 8846, 30, "Gromsblood" }, { 13423, 10, "Stonescale Oil" }, { 13468, 1, "Black Lotus" }, { 8925, 1, "Crystal Vial" } }, from = L.CONS_FROM_drakk },
-                { 274273, "Flask of Natural Accuracy", L.CONS_F_274273, prof = "alchemy", skill = 300, mats = { { 248822, 1, "Death Lotus" }, { 248821, 12, "Demonsage" }, { 13464, 9, "Golden Sansam" }, { 18256, 1, "Imbued Vial" } }, from = L.CONS_FROM_hyjal },
-                { 274275, "Flask of Natural Precision", L.CONS_F_274275, prof = "alchemy", skill = 300, mats = { { 248822, 1, "Death Lotus" }, { 248823, 12, "Marefoil" }, { 13463, 9, "Dreamfoil" }, { 18256, 1, "Imbued Vial" } }, from = L.CONS_FROM_hyjal },
+                { 274273, "Flask of Natural Accuracy", L.CONS_F_274273, prof = "alchemy", skill = 300, mats = { { 248822, 1, "Death Lotus" }, { 248821, 12, "Demonsage" }, { 13464, 9, "Golden Sansam" }, { 18256, 1, "Imbued Vial" } }, from = L.CONS_FROM_hyjal, patch = "hyjal" },
+                { 274275, "Flask of Natural Precision", L.CONS_F_274275, prof = "alchemy", skill = 300, mats = { { 248822, 1, "Death Lotus" }, { 248823, 12, "Marefoil" }, { 13463, 9, "Dreamfoil" }, { 18256, 1, "Imbued Vial" } }, from = L.CONS_FROM_hyjal, patch = "hyjal" },
             } },
             { "elixir", {
-                { 20079, "Spirit of Zanza", L.CONS_F_20079, from = L.CONS_FROM_zg },
+                { 20079, "Spirit of Zanza", L.CONS_F_20079, from = L.CONS_FROM_zg, patch = "zg" },
                 { 250329, "Elixir of the Phalanx", L.CONS_F_250329, prof = "alchemy", skill = 250, mats = { { 13464, 2, "Golden Sansam" }, { 8838, 4, "Sungrass" }, { 8925, 1, "Crystal Vial" } }, from = L.CONS_FROM_favor180H },
                 { 250335, "Elixir of Greater Fortitude", L.CONS_F_250335, prof = "alchemy", skill = 200, mats = { { 8838, 4, "Sungrass" }, { 8925, 1, "Crystal Vial" } }, from = L.CONS_FROM_favor120F },
                 { 13445, "Elixir of Greater Defense", L.CONS_F_13445, prof = "alchemy", skill = 265, mats = { { 13423, 2, "Stonescale Oil" }, { 8838, 1, "Sungrass" }, { 8925, 1, "Crystal Vial" } } },
@@ -112,7 +113,7 @@ local LISTS = {
                 { 250070, "Bear Bruscitti", L.CONS_F_250070, prof = "cooking", skill = 275, mats = { { 3730, 3, "Big Bear Meat" }, { 3713, 3, "Soothing Spices" } }, from = L.CONS_FROM_unknown },
             } },
             { "weapon", {
-                { 18262, "Elemental Sharpening Stone", L.CONS_F_18262, prof = "blacksmithing", skill = 300, mats = { { 7067, 2, "Elemental Earth" }, { 12365, 3, "Dense Stone" } }, from = L.CONS_FROM_mc },
+                { 18262, "Elemental Sharpening Stone", L.CONS_F_18262, prof = "blacksmithing", skill = 300, mats = { { 7067, 2, "Elemental Earth" }, { 12365, 3, "Dense Stone" } }, from = L.CONS_FROM_mc, patch = "mc" },
                 { 12404, "Dense Sharpening Stone", L.CONS_F_12404, prof = "blacksmithing", mats = { { 12365, 1, "Dense Stone" } } },
                 { 12643, "Dense Weightstone", L.CONS_F_12643, prof = "blacksmithing", mats = { { 12365, 1, "Dense Stone" } } },
             } },
@@ -153,7 +154,22 @@ local LISTS = {
 }
 Consumables.LISTS = LISTS
 
--- The sections for a role: { { section key, rows }, ... }.
-function Consumables.List(role)
-    return LISTS.forever[role] or {}
+-- Content in the order it is expected; "now" is what Forever has today. Update when a patch
+-- lands: drop its key from the rows' patch (tools/consumables/gen.py, PATCH_F).
+Consumables.PATCHES = { "now", "mc", "zg", "hyjal" }
+
+-- The sections for a role: { { section key, rows }, ... }. upTo: a key of PATCHES; rows that
+-- wait for later content are left out ("now" when it is nil or unknown).
+function Consumables.List(role, upTo)
+    local rank = {}
+    for i, key in ipairs(Consumables.PATCHES) do rank[key] = i end
+    local limit, out = rank[upTo] or 1, {}
+    for _, section in ipairs(LISTS.forever[role] or {}) do
+        local rows = {}
+        for _, row in ipairs(section[2]) do
+            if (rank[row.patch] or 1) <= limit then rows[#rows + 1] = row end
+        end
+        out[#out + 1] = { section[1], rows }
+    end
+    return out
 end

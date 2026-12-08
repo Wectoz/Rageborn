@@ -3,7 +3,8 @@ local widget = Stub.widget
 CreateFrame = function() return widget() end
 UIParent, GameFontNormal = widget(), widget()
 local played = {}
-PlaySound = function(kit) played[#played + 1] = kit end
+local channel
+PlaySound = function(kit, ch) played[#played + 1] = kit; channel = ch end
 
 local ns = Stub.load("Util.lua", {})
 for _, f in ipairs({"Locale.lua", "Data.lua", "Database.lua", "ArtList.lua", "PaintedList.lua", "Styles.lua",
@@ -16,6 +17,8 @@ local function alpha(key) return A:Frame(key).calls.SetAlpha[1] end
 return {
 {"sound list: none, ten game sounds, then spell sounds of all nine classes; unique keys", function()
   assert(#ns.Sounds.LIST == 104 and ns.Sounds.LIST[1].key == "none" and ns.Sounds.LIST[1].kit == nil)
+  local crit = ns.Sounds.CritList()       -- every sound once: none, the starred blows, the rest
+  assert(#crit == 104 and crit[1].key == "none" and crit[2].label == "* Execute" and crit[2].key == "kit3133" and crit[9].label:sub(1, 1) ~= "*")
   local classes, n = {}, 0
   for _, s in ipairs(ns.Sounds.LIST) do
     if s.class then
@@ -38,7 +41,10 @@ return {
   assert(#played == 1 and played[1] == 6594)
   S.OnCombat("target", "WOUND", nil, 11); S.OnCombat("player", "WOUND", "CRITICAL", 11)
   S.OnCombat("target", "DODGE", "CRITICAL", 11); S.OnCombat(nil, nil, nil, 11); assert(#played == 1)
-  S.OnCombat("target", "WOUND", "CRITICAL", 11); assert(#played == 2) end},
+  S.OnCombat("target", "WOUND", "CRITICAL", 11); assert(#played == 2 and channel == "Master")
+  DB:Profile().critChannel = "Dialog"; S.OnCombat("target", "WOUND", "CRITICAL", 12); assert(channel == "Dialog")   -- its volume: that channel's
+  for _, k in ipairs(S.CHANNELS) do assert(rawget(ns.L, "OPT_CHANNEL_" .. k), k) end
+  DB:Profile().critChannel = "Master" end},
 {"every sound is off in a new profile; the sounds switch silences everything but a try-out", function()
   RagebornDB = nil; DB:Init("Bob-Realm")
   assert(DB:Profile().critSound == "none" and DB:Profile().sounds == false and DB:Alert("overpower").sound == "none")
@@ -61,11 +67,14 @@ return {
   A:Update(101.1, 0.1); assert(f.shown == true and alpha("overpower") < 0.6)
   A:Update(101.3, 0.2); assert(f.shown == false)
   Stub.now = 102; A:OnAlert("overpower", true, { spellID = 7384 }); assert(f.shown == true and #played == 2) end},
-{"a lasting effect dims as its time runs out, down to 60%; not when switched off, not a proc", function()
+{"a lasting effect holds still and dims as its time runs out, down to 40%; it pulses only when asked; a proc pulses", function()
   reset(); A:OnAlert("shieldWall", true, { spellID = 871, expires = 112, duration = 12 })
-  A:Update(100, 0); assert(math.abs(alpha("shieldWall") - 0.9) < 0.01)            -- full (0.9 is the resting breath)
-  A:Update(106, 0); local half = alpha("shieldWall"); assert(half > 0.6 and half < 0.82, half)       -- 80% of the breath (0.8 to 1)
-  A:Update(112, 0); local last = alpha("shieldWall"); assert(last > 0.47 and last < 0.61, last)
+  assert(DB:Alert("shieldWall").pulse == false and DB:Alert("overpower").pulse == true)
+  A:Update(100, 0); assert(alpha("shieldWall") == 1)                              -- full, no breath
+  A:Update(106, 0); assert(math.abs(alpha("shieldWall") - 0.7) < 0.01)
+  A:Update(112, 0); assert(math.abs(alpha("shieldWall") - 0.4) < 0.01)
+  DB:Alert("shieldWall").pulse = true; A:Apply("shieldWall"); A:Update(100, 0); assert(math.abs(alpha("shieldWall") - 0.9) < 0.01)   -- both: the resting breath
+  DB:Alert("shieldWall").pulse = false; A:Apply("shieldWall")
   DB:Alert("shieldWall").fadeOut = false; A:Apply("shieldWall"); A:Update(106.4, 0); assert(alpha("shieldWall") > 0.8)
   assert(DB:Alert("overpower").fadeOut == false and DB:Alert("enrage").fadeOut == true and DB:Alert("queued").fadeOut == false)
   local tile = A:Preview("shieldWall", widget(), "gameArt"); A:Update(109.5, 0.02)       -- a gallery tile never fades

@@ -102,7 +102,7 @@ return {
   assert(s.icon.calls.SetSize[1] == 56 and s.icon.texture == "icon")
   s.SetIcon("other"); assert(s.icon.texture == "other")
   s.SetTime(4.2, 10); assert(s.timer.calls.SetText[1] == "4.2"); s.SetTime(nil); assert(s.timer.calls.SetText[1] == "")
-  assert(s.timer.calls.SetPoint[5] < -28)                                   -- the timer is under the icon
+  assert(s.timer.calls.SetPoint[5] == 0)                                     -- the timer is on the icon
   s.SetColor(0.2, 0.4, 1)
   local edges, glow = 0, nil
   for _, t in ipairs(f.made) do
@@ -163,7 +163,7 @@ return {
   assert(not pcall(Styles.Register, {key = "nobuild", family = "shape"})) end},
 {"List puts the alert's own game piece first, shape styles next, the other game art last", function()
   local seenGame = false
-  assert(Styles.List()[1].key == "gameArt" and Styles.List("overpower", "modern")[1].key == "gameArt")
+  assert(Styles.List()[1].key == "gameArt" and Styles.List("overpower", "legacy")[1].key == "gameArt")
   for _, d in ipairs(Styles.List()) do
     if d.key == "gameArt" then elseif d.family == "game" then seenGame = true else assert(not seenGame, d.key .. " after game art") end
   end
@@ -172,7 +172,9 @@ return {
   local gone = "art" .. ns.ART[2][1]
   for _, d in ipairs(Styles.List()) do assert(d.key ~= gone) end
   assert(Styles.Get("art" .. ns.ART[1][1])) end},
-{"gameArt is listed", function() assert(Styles.Get("gameArt").family == "game") end},
+{"gameArt is listed, but not for an alert without a piece of its own", function()
+  assert(Styles.Get("gameArt").family == "game")
+  for _, d in ipairs(Styles.List("recklessness")) do assert(d.key ~= "gameArt") end end},
 {"Resolve returns the key when it exists", function() assert(Styles.Resolve("arcs") == "arcs") end},
 {"Resolve falls back to ring for an unknown key", function()
   assert(Styles.Resolve("gone") == "ring"); assert(Styles.Resolve(nil) == "ring") end},
@@ -186,6 +188,16 @@ return {
   assert(Styles.FileExists(ns.ART[1][1]) == true); assert(Styles.FileExists(ns.ART[2][1]) == false) end},
 {"art list has no SpellActivationOverlay-own files", function()
   assert(#ns.ART >= 70); for _, a in ipairs(ns.ART) do assert(a[1] < 30000000 and type(a[2]) == "string") end end},
+{"every game piece has a class with a name; the gallery lists the warrior's first, each class together", function()
+  for _, a in ipairs(ns.ART) do assert(rawget(ns.L, "CLASS_" .. a[3]), a[2]) end
+  local seen, last, first = {}, nil, nil
+  for _, d in ipairs(Styles.List("overpower", "legacy")) do
+    if d.class then
+      first = first or d.class
+      if d.class ~= last then assert(not seen[d.class], d.class .. " listed twice"); seen[d.class] = true; last = d.class end
+    end
+  end
+  assert(first == "WARRIOR" and seen.GENERIC and seen.MAGE) end},
 {"painted art is registered from the list", function()
   assert(#ns.PAINTED >= 21)
   for _, p in ipairs(ns.PAINTED) do
@@ -224,7 +236,7 @@ return {
   for _, d in ipairs(Styles.List()) do
     n[d.era] = n[d.era] + 1
     if d.family == "shape" then assert(d.era == "modern", d.key) end
-    if d.family == "game" then assert(d.era == (d.key == "gameArt" and "modern" or "legacy"), d.key) end
+    if d.family == "game" then assert(d.era == "legacy", d.key) end
   end
   for _, p in ipairs(ns.PAINTED) do assert(Styles.Get("paint:" .. p.file).era == (p.legacy and "legacy" or "modern"), p.file) end
   assert(#Styles.List("overpower", "modern") == n.modern and #Styles.List("overpower", "legacy") == n.legacy)

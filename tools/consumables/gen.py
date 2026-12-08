@@ -59,6 +59,8 @@ FROM_ERA={12450:"eko",18251:"mc_e",8410:"blasted",8412:"blasted",12451:"eko",124
 FROM_F={250351:"favor240H",250350:"favor180H",250329:"favor180H",250335:"favor120F",13510:"drakk",12820:"furbolg",13934:"vendor",
  274273:"hyjal",274274:"hyjal",274275:"hyjal",274276:"hyjal",250068:"unknown",250069:"unknown",250070:"unknown",250071:"unknown",250072:"unknown",
  18262:"mc",20079:"zg",8410:"blasted_u",8412:"blasted_u",18269:"diremaul_u",21151:"wreckage_u"}
+# content a Forever row waits for (Consumables.PATCHES); remove an item when its patch is out
+PATCH_F={274273:"hyjal",274274:"hyjal",274275:"hyjal",274276:"hyjal",18262:"mc",20079:"zg"}
 FROM_TEXT={"mc_e":"Leatherworking pattern from Molten Core","favor45":"recipe: 45 Merchant's Favor","favor120F":"recipe: 120 Merchant's Favor (Friendly)","favor180H":"recipe: 180 Merchant's Favor (Honored)","favor240H":"recipe: 240 Merchant's Favor (Honored)",
  "drakk":"recipe from General Drakkisath","vendor":"vendor recipe","hyjal":"recipe source unknown; Death Lotus grows in Mount Hyjal","unknown":"recipe source not known yet",
  "mc":"plans from Molten Core, which isn't open","zg":"from Zul'Gurub, which isn't in Forever yet","blasted_u":"Blasted Lands quest turn-ins (unconfirmed on Forever)","diremaul_u":"Dire Maul North vendor (unconfirmed on Forever)","wreckage_u":"Fishing (unconfirmed on Forever)","blasted":"Blasted Lands quest turn-ins","eko":"Winterspring: E'ko turn-ins","furbolg":"Drops from Winterfall furbolgs","argent":"Argent Dawn quartermaster","diremaul":"Dire Maul North vendor, after a tribute run","wreckage":"Fishing: floating wreckage","zandalar":"Zandalar Tribe: Zandalar Honor Token","felwood":"Felwood: cleansed plants"}
@@ -114,6 +116,7 @@ def block(data,tag,src):
                     if i in EXTRA and src=='wowera': extra+=f', extra = L.{EXTRA[i]}'
                 fr=(FROM_ERA if src=='wowera' else FROM_F).get(i)
                 if fr: extra+=f', from = L.CONS_FROM_{fr}'
+                if src=='wowf' and i in PATCH_F: extra+=f', patch = "{PATCH_F[i]}"'
                 out+=f'                {{ {i}, "{n}", L.{key}{extra} }},\n'
             out+="            } },\n"
         t=tables(src); rows=[]

@@ -11,7 +11,7 @@ local Alerts = {}
 ns.Alerts = Alerts
 
 local POP, FADE, BREATH, URGENT = 0.15, 0.2, 1.6, 0.5
-local FADE_FLOOR = 0.6      -- how strong a lasting effect still is in its last moment
+local FADE_FLOOR = 0.4      -- how strong a lasting effect still is in its last moment
 local STANCE_SPELL = { 2457, 71, 2458 }     -- battle, defensive, berserker
 local NO_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 
@@ -57,6 +57,7 @@ local function apply(a)
     for _, other in pairs(a.bodies) do other.body:SetShown(other == b) end
     a.body, a.style, a.opacity = b.body, b.style, a.fixedStyle and 1 or opt.opacity or 1
     a.fadeOut = opt.fadeOut == true and not a.fixedStyle    -- gallery tiles stay at full strength
+    a.pulse = opt.pulse ~= false
 
     if not a.preview then
         a.off = opt.onScreen == false           -- sound and button glow only: nothing is drawn
@@ -94,10 +95,10 @@ local function draw(a, info, now, elapsed, fade)
     local t = now - a.since
     showInfo(a, info)
     Styles.Call(a.style, "SetTime", info.expires and math.max(0, info.expires - now) or nil, info.duration)
-    Styles.Call(a.style, "Animate", elapsed, t)
+    Styles.Call(a.style, "Animate", elapsed, a.pulse and t or 0)     -- still: the design held at its first moment
     a.body:SetScale(t < POP and 1.3 - 0.3 * t / POP or 1)
     local breath = info.urgent and 0.65 + 0.35 * math.sin(t * 2 * math.pi / URGENT)    -- about to run out
-        or 0.9 + 0.1 * math.sin(t * 2 * math.pi / BREATH)
+        or a.pulse and 0.9 + 0.1 * math.sin(t * 2 * math.pi / BREATH) or 1
     local alpha = a.opacity * (info.dim and 0.5 or 1) * breath
     -- a lasting effect dims with its time left, down to FADE_FLOOR at the end
     if a.fadeOut and info.expires and (info.duration or 0) > 0 then

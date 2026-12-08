@@ -141,7 +141,7 @@ return {
   assert(RagebornDB.chars["Bob-Realm"] == "Bob-Realm") end},
 {"alert defaults come from the alert's definition", function()
   fresh(nil); local a = DB:Alert("battleShout")
-  assert(a.enabled == true and a.style == "frame" and a.threshold == 3)
+  assert(a.enabled == true and a.style == "square" and a.threshold == 3)
   assert(DB:Alert("bloodrage").enabled == false); assert(DB:Alert("lowHealth").threshold == 35) end},
 {"an alert with painted art starts on it once styles are loaded", function()
   local n2 = Stub.load("Util.lua", {}); Stub.load("Locale.lua", n2); Stub.load("Data.lua", n2)
@@ -174,20 +174,28 @@ return {
   w.style = "paint:shieldWall_side1"; n2.DB:Init("Bob-Realm"); assert(n2.DB:Alert("shieldWall").style == "paint:shieldWall_side1")   -- only once
   -- a new profile: every setting of the look is still there to change
   RagebornDB = nil; n2.DB:Init("Bob-Realm"); local f = n2.DB:Alert("execute")
-  assert(f.style == "gameArt" and f.size == 1 and f.opacity == 1 and f.x == 0 and f.y == 0 and f.spread == 1) end},
+  assert(f.style == "gameArt" and f.size == 1.3 and f.opacity == 1 and f.x == 0 and f.y == 0 and f.spread == 1) end},
+{"procs are told apart by side and size, close in: art as it came takes them once, what the player chose stays", function()
+  fresh({profiles = {P = {defaultsV = 13, alerts = {execute = {spread = 1.5, size = 1}, revenge = {spread = 0.6, side = "both"},
+    enrage = {size = 0.9, side = "left", spread = 1.75}, battleShout = {x = 0, y = 140}, interrupt = {x = 30, y = 70}}}}, chars = {["Bob-Realm"] = "P"}})
+  local e, r, n = DB:Alert("execute"), DB:Alert("revenge"), DB:Alert("enrage")
+  assert(e.spread == 1 and e.size == 1.3 and e.side == "both" and r.spread == 0.6 and r.side == "right")
+  assert(n.size == 0.9 and n.side == "left" and n.spread == 1)
+  assert(DB:Alert("battleShout").y ~= 140 and DB:Alert("interrupt").y == 70 and DB:Alert("overpower").side == "left") end},
 {"alert defaults for the look", function()
   fresh(nil); local a = DB:Alert("overpower")
-  assert(a.side == "both" and a.recolor == true and DB:Alert("enrage").recolor == false)   -- the sword is greyed to steel
+  assert(a.side == "left" and a.recolor == true and DB:Alert("enrage").recolor == false)   -- the sword is greyed to steel
   assert(a.size == 1 and a.opacity == 1 and a.spread == 1 and a.place == "auto")
   assert(a.sound == "none" and a.glow == true and a.glowStyle == "procLoop" and a.stanceHint == true)
   assert(type(a.color.r) == "number" and type(a.glowColor.b) == "number")
   assert(type(a.x) == "number" and type(a.y) == "number") end},
-{"a new profile shows only the effect: no timer or name, the icon only where the design is a shape around it", function()
+{"a new profile shows only the effect: no name, a timer only on lasting effects, the icon only where the design is a shape around it", function()
   fresh(nil); assert(DB:Profile().iconAll == false and DB:Profile().timerAll == false)
   local shape = { ring = true, square = true, frame = true, bar = true }
   for _, def in ipairs(ns.Data.ALERTS) do
     local a = DB:Alert(def.key)
-    assert(a.showTimer == false and a.showName == false and a.place == "auto", def.key)
+    local lasting = (def.kind == "active" or def.kind == "buff") and def.proc ~= "queued"     -- these count down
+    assert(a.showTimer == lasting and a.showName == false and a.place == "auto", def.key)
     assert(a.showIcon == (shape[def.defaultStyle] or false), def.key)
   end
   assert(DB:Alert("shieldWall").showIcon == true and DB:Alert("battleShout").showIcon == true and DB:Alert("sunder").showIcon == true)
@@ -272,10 +280,13 @@ return {
     shieldWall = { style = "ring", showIcon = true, showTimer = true },
     recklessness = { style = "bar", showTimer = true } } } }, chars = {} })
   local o, s, r = DB:Alert("overpower"), DB:Alert("shieldWall"), DB:Alert("recklessness")
-  assert(o.showTimer == false and o.showName == false and s.style == "square" and s.showIcon == true and s.showTimer == false)
+  assert(o.showTimer == false and o.showName == false and s.style == "square" and s.showIcon == true and s.showTimer == true)    -- a lasting effect counts down again
   assert(r.style == "bar")                                   -- a design the player chose stays
   o.showTimer = true; DB:Init("Bob-Realm"); assert(DB:Alert("overpower").showTimer == true)   -- only once
-  fresh(nil); assert(DB:Profile().defaultsV == 7) end},
+  fresh({profiles = {P = {defaultsV = 12, alerts = {lastStand = {x = -70, y = -200}, recklessness = {x = 12, y = -260}}}}, chars = {["Bob-Realm"] = "P"}})
+  assert(DB:Alert("lastStand").y == -240 and DB:Alert("lastStand").x == -105 and DB:Alert("recklessness").x == 12)    -- off the old grid: dragged, stays
+  assert(DB:Alert("recklessness").y == -260 and DB:Alert("deathWish").x == 105 and DB:Alert("shieldBlock").y == -150)
+  fresh(nil); assert(DB:Profile().defaultsV == 14 and DB:Alert("lastStand").showTimer == true and DB:Alert("enrage").showTimer == true and DB:Alert("overpower").showTimer == false and DB:Alert("demoPull").style == "square" and DB:Alert("battleShout").combatOnly == true) end},
 {"every alert a preset names exists", function()
   for name, set in pairs(DB.PRESET_ALERTS) do
     for key in pairs(set) do assert(ns.Data.BY_KEY[key], name .. " " .. key) end

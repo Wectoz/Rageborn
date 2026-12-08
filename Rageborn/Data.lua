@@ -39,7 +39,7 @@ Data.STANCE = { battle = 1, defensive = 2, berserker = 3 }
 Data.GROUPS = { "procs", "reminders", "defensives", "offensives", "lowHealth", "target" }
 
 local DEFAULT_STYLE = {
-    procs = "gameArt", reminders = "frame", defensives = "square", offensives = "square",
+    procs = "gameArt", reminders = "square", defensives = "square", offensives = "square",
     lowHealth = "vignette", target = "bar",
 }
 
@@ -77,12 +77,15 @@ Data.ALERTS = {
     { key = "shieldBlock", kind = "usable", group = "reminders", defaultOn = false,
       spells = { 2565 }, stances = { 2 }, needsShield = true, combatOnly = true },
     { key = "battleShout", kind = "reminder", group = "reminders", defaultOn = true,
-      spells = { 6673, 5242, 6192, 11549, 11550, 11551, 25289 }, duration = 180, defaultThreshold = 3 },
+      spells = { 6673, 5242, 6192, 11549, 11550, 11551, 25289 }, duration = 180, defaultThreshold = 3, combatOnly = true },
     { key = "queued", kind = "active", group = "reminders", defaultOn = false,
       spells = join(HEROIC_STRIKE, CLEAVE), proc = "queued" },
     -- Demoralizing Shout when several enemies are in the fight
     { key = "demoPull", kind = "usable", group = "reminders", defaultOn = true,
       spells = { 1160, 6190, 11554, 11555, 11556 }, enemies = true, ready = true, recast = 45, defaultThreshold = 2 },
+    -- Thunder Clap, the same way. recast: a guess at how long it lasts on them, unchecked for Forever
+    { key = "clapPull", kind = "usable", group = "reminders", defaultOn = true,
+      spells = { 6343, 8198, 8204, 8205, 11580, 11581 }, enemies = true, ready = true, recast = 20, defaultThreshold = 2 },
 
     -- Defensives
     { key = "shieldWall", kind = "active", group = "defensives", defaultOn = true, spells = { 871 }, duration = 12 },
@@ -120,7 +123,8 @@ Data.ALERTS = {
     -- On the target
     -- Sunder Armor: its stacks, urgent in the last `threshold` seconds
     { key = "sunder", kind = "debuff", group = "target", defaultOn = false,
-      spells = { 7386, 7405, 8380, 11596, 11597 }, probe = "Target debuff", defaultThreshold = 5 },
+      spells = { 7386, 7405, 8380, 11596, 11597 }, probe = "Target debuff", defaultThreshold = 5,
+      duration = 30, cap = 5 },   -- counted from your own casts while the target's debuffs can't be read (in a fight)
     { key = "rend", kind = "debuff", group = "target", defaultOn = false,
       spells = { 772, 6546, 6547, 6548, 11572, 11573, 11574 }, probe = "Target debuff", missing = true },
     { key = "demoShout", kind = "debuff", group = "target", defaultOn = false,
