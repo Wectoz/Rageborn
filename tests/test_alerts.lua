@@ -79,6 +79,22 @@ return {
   assert(DB:Alert("overpower").fadeOut == false and DB:Alert("enrage").fadeOut == true and DB:Alert("queued").fadeOut == false)
   local tile = A:Preview("shieldWall", widget(), "gameArt"); A:Update(109.5, 0.02)       -- a gallery tile never fades
   assert(tile.calls.SetAlpha[1] > 0.8, tile.calls.SetAlpha[1]) end},
+{"veiled: the client's answer sets the body's opacity, no sound; refused, it stays unseen; each design is reset when plain again", function()
+  reset(); DB:Alert("lowHealth").sound = "readyCheck"
+  local made, real = {}, CreateFrame
+  CreateFrame = function(...) local w = real(...); made[#made + 1] = w; return w end
+  local answer = 0.25
+  ns.Detect = { HealthAlpha = function(_, threshold) assert(threshold == 35); return answer end }
+  local function body() for _, w in ipairs(made) do if rawget(w, "veiled") then return w end end end
+  A:OnAlert("lowHealth", true, { veiled = true, threshold = 35 }); assert(#played == 0)
+  local first = body(); assert(first and first.calls.SetAlpha[1] == 0)                           -- unseen from the first frame
+  A:Update(100.05, 0.05); assert(first.calls.SetAlpha[1] == 0.25)
+  answer = nil; A:Update(100.1, 0.05); assert(first.calls.SetAlpha[1] == 0)                      -- the client won't: unseen
+  local was = DB:Alert("lowHealth").style; DB:Alert("lowHealth").style = was == "bar" and "ring" or "bar"; A:Apply("lowHealth"); answer = 0.5
+  A:OnAlert("lowHealth", true, { threshold = 35 }); A:Update(100.2, 0.05)                         -- another design, plain
+  DB:Alert("lowHealth").style = was; A:Apply("lowHealth"); A:Update(100.3, 0.05)                           -- back to the first
+  assert(first.calls.SetAlpha[1] == 1 and not rawget(first, "veiled"))
+  CreateFrame = real; ns.Detect = nil; A:OnAlert("lowHealth", false) end},
 {"dim halves the opacity", function()
   reset(); A:OnAlert("battleShout", true, { spellID = 6673, dim = true })
   A:Update(100, 0); assert(math.abs(alpha("battleShout") - 0.45) < 0.01) end},

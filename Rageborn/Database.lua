@@ -89,7 +89,7 @@ local function alertDefaults(def, x)
 end
 
 local function profileDefaults()
-    local p = { enabled = true, scale = 1, iconAll = false, timerAll = false, defaultsV = 14, sounds = false, critSound = "none", critChannel = "Master", glowEveryMacroSpell = false, consPatch = "now", window = { x = 0, y = 0, scale = 1, headFont = "friz", textFont = "arial" }, minimap = { angle = 200, hide = false }, alerts = {} }
+    local p = { enabled = true, scale = 1, iconAll = false, timerAll = false, defaultsV = 15, sounds = false, critSound = "none", critChannel = "Master", glowEveryMacroSpell = false, consPatch = "now", window = { x = 0, y = 0, scale = 1, headFont = "friz", textFont = "arial" }, minimap = { angle = 200, hide = false }, alerts = {} }
     -- A row fills from the middle outwards, the alerts that start switched on first, so what
     -- most players see sits together. Reminders and the target's row go left and right in turn.
     local index, place = {}, {}
@@ -238,7 +238,11 @@ local function repair(name)
             end
         end
     end
-    db.profiles[name].defaultsV = 14
+    -- "Demo Shout on target" became "Demo Shout missing": the opposite alert, so it starts off
+    if type(saved) == "table" and (db.profiles[name].defaultsV or 0) < 15 and type(saved.demoShout) == "table" then
+        saved.demoShout.enabled = false
+    end
+    db.profiles[name].defaultsV = 15
     for key, a in pairs(type(saved) == "table" and saved or {}) do
         local def = Data.BY_KEY[key]
         if type(a) == "table" and def then
@@ -267,6 +271,8 @@ function DB:Init(key)
     if type(db.specs) ~= "table" then db.specs = {} end
     if type(db.lastSpec) ~= "table" then db.lastSpec = {} end
     if type(db.specs[key]) ~= "table" then db.specs[key] = {} end
+    if type(db.casts) ~= "table" then db.casts = {} end
+    if type(db.casts[key]) ~= "table" then db.casts[key] = {} end
     if not watcher and CreateFrame then
         watcher = CreateFrame("Frame")
         for _, event in ipairs({ "PLAYER_LOGIN", "PLAYER_TALENT_UPDATE", "CHARACTER_POINTS_CHANGED",
@@ -278,6 +284,9 @@ function DB:Init(key)
         end)
     end
 end
+
+-- When this character last cast each alert spell, in server time (Engine:Restore).
+function DB:Casts() return RagebornDB.casts[charKey] end
 
 function DB:Current() return current end
 function DB:Profile() return RagebornDB.profiles[current] end

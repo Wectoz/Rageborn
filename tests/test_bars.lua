@@ -78,6 +78,12 @@ return {
   inCombat = true; Bars:Rescan(); assert(scans == 0)
   inCombat = false; fire("PLAYER_REGEN_ENABLED"); assert(scans == 1)
   fire("PLAYER_REGEN_ENABLED"); assert(scans == 1) end},
+{"a bar that turns its page in a fight is read there, and again after it", function()
+  fresh({ [1] = {"spell", 7384} }); same(Bars:ButtonsFor(7384), b1); scans = 0
+  inCombat = true; slots = { [1] = {"spell", 772} }; Bars:Rescan()
+  assert(scans == 1); same(Bars:ButtonsFor(772), b1); same(Bars:ButtonsFor(7384))
+  slots = {}; Bars:Rescan(); assert(scans == 1); same(Bars:ButtonsFor(772), b1)        -- nothing readable: what was known stands
+  inCombat = false; fire("PLAYER_REGEN_ENABLED"); assert(scans == 2) end},
 {"a burst of bar events makes one scan", function()
   scans = 0; fire("ACTIONBAR_SLOT_CHANGED"); fire("UPDATE_MACROS"); fire("ACTIONBAR_SLOT_CHANGED")
   assert(scans == 0 and #timers == 1); runTimers(); assert(scans == 1)

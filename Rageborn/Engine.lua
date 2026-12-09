@@ -12,16 +12,23 @@ local Engine = {}
 ns.Engine = Engine
 
 local subscribers = {}
-local windows, actives, last, told, recast, held, counted
+local windows, actives, last, told, recast, held, counted, known
 local shoutExpiry      -- nil = missing
+local target           -- its GUID; nil when there is none or the client hides it
 local testing = false
 
-local EXECUTE_HEALTH = 20
 local AVOID = { DODGE = true, PARRY = true, BLOCK = true }
+-- A debuff cast that the target dodged, parried or was missed by didn't land. The game says the
+-- target avoided something in the same moment as the cast, in either order, but not what: an
+-- auto-attack that misses in that moment undoes a cast that did land, and the reminder then
+-- asks once too often rather than staying quiet when it shouldn't.
+local FAILED = { DODGE = true, PARRY = true, MISS = true }
+local SAME_MOMENT = 0.15
+local landed, failedAt      -- the last single-target debuff counted { list, key, was, at }; the last avoid
 
 function Engine:Reset()
-    windows, actives, last, told, recast, held, counted = {}, {}, {}, {}, {}, {}, {}
-    shoutExpiry = nil
+    windows, actives, last, told, recast, held, counted, known = {}, {}, {}, {}, {}, {}, {}, {}
+    shoutExpiry, target, landed, failedAt = nil, nil, nil, nil
     testing = false
 end
 Engine:Reset()
@@ -31,15 +38,17 @@ function Engine:Subscribe(fn) subscribers[#subscribers + 1] = fn end
 ----------------------------------------------------------------------
 -- Helpers
 ----------------------------------------------------------------------
--- The spells of an alert the character knows, highest ID first.
+-- The spells of an alert the character knows, highest ID first. Asked of the game once and
+-- kept until the spellbook changes (Engine:OnSpells); callers must not change the list.
 local function knownSpells(def)
-    local list = {}
-    local spells = def.spells
-    if not spells then return list end
+    local list = known[def.key]
+    if list then return list end
+    list = {}
     local D = ns.Detect
-    for i = #spells, 1, -1 do
-        if D.IsKnown(spells[i]) == true then list[#list + 1] = spells[i] end
+    for i = #(def.spells or list), 1, -1 do
+        if D.IsKnown(def.spells[i]) == true then list[#list + 1] = def.spells[i] end
     end
+    known[def.key] = list
     return list
 end
 
@@ -82,10 +91,6 @@ local function evalUsable(def, opt, spells, now)
         if type(expires) == "number" and expires > now then left, closes = expires - now, expires end
     end
     local procOpen = left ~= nil
-    if def.key == "execute" then
-        local hp = D.HealthPct("target")
-        procOpen = hp ~= nil and hp < EXECUTE_HEALTH
-    end
 
     if def.proc == "targetCasting" and D.TargetCasting() ~= true then return false end
     if def.needsShield and not (D.HasShield() == true and D.InCombat() == true) then return false end
@@ -141,7 +146,22 @@ local function evalActive(def, opt, spells, now)
         end
         return false
     end
+    -- The effect itself, while the game shows it: its real time left, and gone when it ends early.
+    -- Unreadable, or never seen for this press (an ID the client names differently): the estimate.
+    -- "Not there" is believed only where the buff was seen for this press, in a fight or out of
+    -- one: a client that shows your buffs out of a fight may answer nothing at all inside one.
     local a = actives[def.key]
+    local expires, duration = ns.Detect.PlayerBuff(def.buffs or def.spells)
+    local fighting = ns.Detect.InCombat() == true
+    if type(expires) == "number" then
+        if a then a.seen = fighting end
+        if expires > now then
+            return true, { spellID = spells[1], remaining = expires - now, expires = expires, duration = duration or def.duration }
+        end
+    elseif expires == nil and a and a.seen == fighting then
+        actives[def.key] = nil
+        return false
+    end
     if a and now < a.start + a.duration then
         return true, { spellID = spells[1], remaining = a.start + a.duration - now, expires = a.start + a.duration,
                        duration = a.duration, estimated = true }
@@ -169,29 +189,46 @@ end
 local function evalLowHealth(def, opt)
     local D = ns.Detect
     local hp = D.HealthPct("player")
-    if not hp or hp >= (opt.threshold or 0) then return false end
+    -- Hidden in a fight: the alert is up but veiled, and the client itself lets it through while
+    -- health is under the threshold (Alerts, Detect.HealthAlpha). No sound or button glow then.
+    local veiled = hp == nil and D.InCombat() == true or nil
+    if not veiled and (not hp or hp >= (opt.threshold or 0)) then return false end
     for _, key in ipairs(def.defensives or {}) do
         for _, id in ipairs(knownSpells(Data.BY_KEY[key])) do
-            if D.CooldownLeft(id) == 0 then return true, { spellID = id, health = hp } end
+            if D.CooldownLeft(id) == 0 then return true, { spellID = id, health = hp, veiled = veiled, threshold = opt.threshold } end
         end
     end
     return false
 end
 
+-- What your own casts put on an enemy, for when its debuffs can't be read: one list per target
+-- (by GUID; "?" while that is hidden too), and one for area spells, which land on all of them.
+-- shortcut: a cast from outside your group isn't seen, nor is a debuff dispelled early. Upgrade if the client
+-- lets an addon read a target's debuffs in a fight.
+local function counts(def, make, scope)
+    scope = scope or (def.area and "all") or target or "?"
+    if not counted[scope] and make then counted[scope] = {} end
+    return counted[scope]
+end
+
 local function evalDebuff(def, opt, spells, now)
     local D = ns.Detect
     local stacks, expires = D.TargetDebuff(def.spells)
-    if def.missing then     -- a reminder: only when the debuffs were read and it is not there
-        if stacks ~= false or D.InCombat() ~= true or D.TargetEnemy() ~= true then return false end
+    local list = counts(def)
+    local c = list and list[def.key]
+    if def.area and not (c and c.expires > now) then      -- or a group member's, cast at this enemy
+        local theirs = counted[target or "?"]
+        c = theirs and theirs[def.key] or c
+    end
+    if def.missing then     -- a reminder: read and not there, or hidden and not cast (or run out)
+        if D.InCombat() ~= true or D.TargetEnemy() ~= true then return false end
+        if stacks == false and list then list[def.key] = nil end     -- read, and not there: the count was wrong
+        if stacks or (stacks == nil and c and c.expires > now) then return false end
         return true, { spellID = spells[1], missing = true }
     end
     if stacks ~= nil then
-        counted[def.key] = nil      -- read from the game: the count from casts is no longer needed
-    elseif counted[def.key] and counted[def.key].expires > now and D.TargetEnemy() == true then
-        -- shortcut: in a fight the target's debuffs are hidden, so the stacks are your own casts on
-        -- this target: a cast that missed counts too, another warrior's doesn't. Upgrade if the
-        -- client lets an addon read them.
-        local c = counted[def.key]
+        if list then list[def.key] = nil end    -- read from the game: the count from casts is no longer needed
+    elseif c and c.expires > now and D.TargetEnemy() == true then
         local info = { spellID = spells[1], stacks = c.stacks, remaining = c.expires - now, expires = c.expires,
                        duration = def.duration, estimated = true }
         if def.defaultThreshold and info.remaining <= (opt.threshold or 0) then info.urgent = true end
@@ -256,8 +293,19 @@ end
 ----------------------------------------------------------------------
 -- unit "player" (you were missed) or "target" (your target was missed); kind as UNIT_COMBAT gives it.
 function Engine:OnMiss(unit, kind, now)
+    -- shortcut: the game doesn't say whose attack was avoided, so in a raid, where others miss the
+    -- target all the time, casts are counted as landed. Upgrade with a swing timer if that nags.
+    if unit == "target" and FAILED[kind] and not (IsInRaid and IsInRaid()) then
+        if landed and now - landed.at <= SAME_MOMENT then
+            landed.list[landed.key], landed = landed.was, nil
+        else
+            failedAt = now
+        end
+    end
     for _, def in ipairs(Data.ALERTS) do
-        if (def.proc == "targetDodge" and unit == "target" and kind == "DODGE")
+        -- shortcut: in a group the dodge may be of someone else's attack, so there the window stays shut
+        -- and the alert goes by what the game calls usable. Upgrade with a swing timer.
+        if (def.proc == "targetDodge" and unit == "target" and kind == "DODGE" and U.Call(IsInGroup) ~= true)
             or (def.proc == "avoided" and unit == "player" and AVOID[kind]) then
             windows[def.key] = now + def.window
         end
@@ -270,26 +318,80 @@ function Engine:OnKill(now)
     end
 end
 
+-- One more cast of a debuff on an enemy: a stack more (up to its cap) and its time afresh.
+-- Returns what was counted before.
+local function countDebuff(def, spellID, now, scope)
+    local list = counts(def, true, scope)
+    local c = list[def.key]
+    local read = held[def.key]      -- the count last read from the game on this target, if it stands
+    local had = c and c.expires > now and c.stacks
+        or read and read.stacks and (not read.expires or read.expires > now) and read.stacks or 0
+    list[def.key] = { stacks = math.min(def.cap or 1, had + 1),
+                      expires = now + (def.durations and def.durations[spellID] or def.duration) }
+    return c
+end
+
 function Engine:OnCast(spellID, now)
     if spellID == nil then return end
     if ns.Detect.NoteCast then ns.Detect.NoteCast(spellID, now) end
     for _, def in ipairs(Data.ALERTS) do
         if has(def.spells, spellID) then
+            if GetServerTime then ns.DB:Casts()[spellID] = GetServerTime() end     -- for Engine:Restore
             if def.window then windows[def.key] = nil end
-            if def.recast then recast[def.key] = now + def.recast end
+            if def.recast then recast[def.key] = now + (def.durations and def.durations[spellID] or def.recast) end
             if def.kind == "active" and def.duration then actives[def.key] = { start = now, duration = def.duration } end
             if def.kind == "reminder" then shoutExpiry = now + def.duration end
-            if def.kind == "debuff" and def.cap then
-                local c = counted[def.key]
-                local had = c and c.expires > now and c.stacks or 0
-                counted[def.key] = { stacks = math.min(def.cap, had + 1), expires = now + def.duration }
+            if def.kind == "debuff" and not def.area and failedAt and now - failedAt <= SAME_MOMENT then
+                failedAt = nil      -- avoided: nothing landed
+            elseif def.kind == "debuff" then
+                local was = countDebuff(def, spellID, now)
+                if not def.area then landed = { list = counts(def), key = def.key, was = was, at = now } end
             end
         end
     end
 end
 
--- Another target: what was counted on the last one says nothing about this one.
-function Engine:OnTarget() counted = {} end
+-- A party or raid member's cast of a debuff that is one and the same whoever casts it (Sunder
+-- Armor, Thunder Clap). guid: the enemy they had targeted; onTarget: it is your target (for when
+-- its GUID is hidden). Neither known: not counted. Their area spell counts for that enemy only:
+-- they may be standing far from the ones you fight.
+function Engine:OnGroupCast(spellID, now, guid, onTarget)
+    local scope = guid or (onTarget and (target or "?")) or nil
+    for _, def in ipairs(Data.ALERTS) do
+        if def.kind == "debuff" and def.shared and scope and has(def.spells, spellID) then
+            countDebuff(def, spellID, now, scope)
+        end
+    end
+end
+
+-- After a login or /reload: the casts saved by OnCast, so a cooldown hidden in a fight is still
+-- reckoned from its cast. GetTime starts over with the computer, so they are kept in server time.
+local REMEMBER = 3600       -- longer than any warrior cooldown
+function Engine:Restore(serverNow, now)
+    local casts = ns.DB:Casts()
+    for id, at in pairs(casts) do
+        local ago = type(at) == "number" and serverNow - at or -1
+        if ago >= 0 and ago < REMEMBER then ns.Detect.NoteCast(id, now - ago) else casts[id] = nil end
+    end
+end
+
+-- The spellbook changed: ask again which ranks the character knows.
+function Engine:OnSpells() known = {} end
+
+-- Another target. What was counted stays with the enemy it was cast on, until it runs out;
+-- without a GUID to tell enemies apart, what was counted says nothing about this one.
+function Engine:OnTarget(guid, now)
+    target, now = guid, now or GetTime()
+    landed, failedAt = nil, nil     -- what the last target avoided says nothing about this one
+    for _, def in ipairs(Data.ALERTS) do        -- nor does what was read on it
+        if def.kind == "debuff" then held[def.key] = nil end
+    end
+    counted["?"] = nil
+    for scope, list in pairs(counted) do
+        for key, c in pairs(list) do if c.expires <= now then list[key] = nil end end
+        if next(list) == nil then counted[scope] = nil end
+    end
+end
 
 function Engine:Test(on) testing = on and true or false end
 function Engine:IsTesting() return testing end
@@ -300,7 +402,7 @@ function Engine:Tick(now)
         local key = def.key
         local shown, info = self:Evaluate(key, now)
         local sig = shown and ((info.hintStance or 0) .. ":" .. (info.stacks or 0) .. ":" .. (info.dim and 1 or 0)
-            .. ":" .. (info.urgent and 1 or 0) .. ":" .. (info.spellID or 0) .. ":" .. (info.expires and math.floor(info.expires * 2) or 0)) or false
+            .. ":" .. (info.urgent and 1 or 0) .. ":" .. (info.veiled and (info.threshold or 0) or -1) .. ":" .. (info.spellID or 0) .. ":" .. (info.expires and math.floor(info.expires * 2) or 0)) or false
         if told[key] ~= sig then
             told[key] = sig
             for _, fn in ipairs(subscribers) do pcall(fn, key, shown, info) end
@@ -309,7 +411,7 @@ function Engine:Tick(now)
 end
 
 function Engine:Refresh()
-    told = {}
+    told, known = {}, {}
     if GetTime then self:Tick(GetTime()) end
 end
 
@@ -335,13 +437,39 @@ function Engine:Start()
             if unit and kind then Engine:OnMiss(unit, kind, GetTime()) end
         end,
         PARTY_KILL = function() Engine:OnKill(GetTime()) end,
-        PLAYER_TARGET_CHANGED = function() Engine:OnTarget() end,
+        PLAYER_TARGET_CHANGED = function() Engine:OnTarget(U.Call(UnitGUID, "target"), GetTime()) end,
+        SPELLS_CHANGED = function() Engine:OnSpells() end,
     }
     for _, event in ipairs({ "PARTY_KILL", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_TARGET_CHANGED",
                              "SPELL_UPDATE_USABLE", "SPELL_UPDATE_COOLDOWN", "UPDATE_SHAPESHIFT_FORM", "SPELLS_CHANGED" }) do
         pcall(frame.RegisterEvent, frame, event)
     end
     pcall(frame.RegisterUnitEvent, frame, "UNIT_SPELLCAST_SUCCEEDED", "player")
+
+    -- Other warriors' Sunder Armor and Thunder Clap: the casts of party and raid members, heard
+    -- only while in a group. A raid member in your own party is told twice (raidN and partyN).
+    local group, heard = CreateFrame("Frame"), {}
+    pcall(group.RegisterEvent, group, "GROUP_ROSTER_UPDATE")
+    pcall(group.RegisterEvent, group, "PLAYER_ENTERING_WORLD")
+    group:SetScript("OnEvent", function(_, event, unit, cast, spellID)
+        if event ~= "UNIT_SPELLCAST_SUCCEEDED" then
+            pcall(U.Call(IsInGroup) == true and group.RegisterEvent or group.UnregisterEvent, group, "UNIT_SPELLCAST_SUCCEEDED")
+            return
+        end
+        unit, cast, spellID = U.Clean(unit), U.Clean(cast), U.Clean(spellID)
+        if type(unit) ~= "string" or not (unit:find("^party%d$") or unit:find("^raid%d+$")) then return end
+        if U.Call(UnitIsUnit, unit, "player") ~= false then return end      -- you, or can't tell
+        local own = type(cast) == "string" and tonumber(cast:match("^Cast%-%d+%-%d+%-%d+%-%d+%-(%d+)%-"))
+        spellID = own or spellID
+        if not spellID then return end
+        local now = GetTime()
+        local key = cast or ((U.Call(UnitGUID, unit) or unit) .. "@" .. math.floor(now * 4))
+        if heard[key] then return end
+        for k, at in pairs(heard) do if now - at > 5 then heard[k] = nil end end
+        heard[key] = now
+        local on = unit .. "target"
+        Engine:OnGroupCast(spellID, now, U.Call(UnitGUID, on), U.Call(UnitIsUnit, on, "target") == true)
+    end)
     pcall(frame.RegisterUnitEvent, frame, "UNIT_COMBAT", "player", "target")
     pcall(frame.RegisterUnitEvent, frame, "UNIT_AURA", "player", "target")
     frame:SetScript("OnEvent", function(_, event, ...)
@@ -349,6 +477,8 @@ function Engine:Start()
         if h then h(...) end
         tick()
     end)
+    if GetServerTime then Engine:Restore(GetServerTime(), GetTime()) end
+    Engine:OnTarget(U.Call(UnitGUID, "target"), GetTime())      -- after a reload in a fight there is one already
     C_Timer.NewTicker(0.1, tick)
     ns.DB:OnChange(function() Engine:Refresh() end)
 end

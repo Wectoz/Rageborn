@@ -128,11 +128,13 @@ end
 
 function Bars:OnRescan(fn) listeners[#listeners + 1] = fn end
 
--- In combat the scan waits for the end of the fight.
+-- In a fight too (a stance swap turns the bar's page), and once more after it. Should the game
+-- refuse the reads there, the scan comes back empty and the map from before the fight stands.
 function Bars:Rescan()
-    if InCombatLockdown() then pending = true; return end
-    pending = false
+    local was = found
+    pending = InCombatLockdown() and true or false
     scan()
+    if pending and #found == 0 then found = was return end
     for _, fn in ipairs(listeners) do fn() end
 end
 

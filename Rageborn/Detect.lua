@@ -18,7 +18,7 @@ end
 
 -- usable, lacksRage. usable nil = unreadable.
 function Detect.Usable(spellID)
-    local usable, noPower = Call(C_Spell and C_Spell.IsSpellUsable or IsUsableSpell, spellID)
+    local usable, noPower = Call(C_Spell and C_Spell.IsSpellUsable, spellID)
     if type(usable) ~= "boolean" then return nil, nil end
     return usable, noPower == true
 end
@@ -31,11 +31,7 @@ function Detect.NoteCast(spellID, now) castAt[spellID] = now end
 -- Seconds until the spell is off cooldown; 0 when ready (the global cooldown counts as ready).
 function Detect.CooldownLeft(spellID)
     local info = Call(C_Spell and C_Spell.GetSpellCooldown, spellID)
-    if type(info) ~= "table" then       -- the older call answers with plain values
-        local start, duration = Call(GetSpellCooldown, spellID)
-        info = { startTime = start, duration = duration }
-    end
-    local start, duration = Clean(info.startTime), Clean(info.duration)
+    local start, duration = type(info) == "table" and Clean(info.startTime), type(info) == "table" and Clean(info.duration)
     if type(start) ~= "number" or type(duration) ~= "number" then
         -- shortcut: hidden, so cast time + the spell's base cooldown; a cast before this login, or a
         -- cooldown the client won't name, counts as ready. Upgrade if a readable cooldown call turns up.
@@ -60,6 +56,30 @@ function Detect.HealthPct(unit)
     return nil
 end
 
+-- An opacity for a frame: 1 while the unit's health is under `threshold` percent, 0 above it.
+-- In a fight health is hidden from addon code, but the client will work a curve out itself and
+-- hand over the answer; that answer is hidden too and is good only for SetAlpha. nil when the
+-- client has no such call.
+local healthCurves = {}
+function Detect.HealthAlpha(unit, threshold)
+    local curve = healthCurves[threshold]
+    if not curve then
+        local ok
+        ok, curve = pcall(function()
+            local c = C_CurveUtil.CreateCurve()
+            c:SetType(Enum.LuaCurveType.Step)
+            c:AddPoint(0, 1)
+            c:AddPoint(threshold / 100, 0)
+            return c
+        end)
+        if not ok then return nil end
+        healthCurves[threshold] = curve
+    end
+    local ok, alpha = pcall(UnitHealthPercent, unit, true, curve)
+    if ok then return alpha end
+    return nil
+end
+
 -- expirationTime, duration, stacks (nil when hidden or none) of the first of these buffs on the player.
 -- names (lower case, optional) find it by name when its ID isn't one of these.
 -- nil = you don't have it; false = the client hid the answer (can't tell).
@@ -73,8 +93,9 @@ function Detect.PlayerBuff(spellIDs, names)
         hidden = true
     end
     for _, id in ipairs(spellIDs) do
-        local aura = Call(get, id)
-        if type(aura) == "table" and times(aura) then return times(aura) end
+        local ok, aura = pcall(get, id)         -- not Call: a refusal is "can't tell", not "not there"
+        if not ok or U.IsSecret(aura) then hidden = true
+        elseif type(aura) == "table" and times(aura) then return times(aura) end
     end
     for i = 1, names and 40 or 0 do
         local aura = Call(C_UnitAuras and C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
@@ -208,7 +229,7 @@ function Detect.Enemies()
 end
 
 function Detect.IsQueued(spellID)
-    return Call(C_Spell and C_Spell.IsCurrentSpell or IsCurrentSpell, spellID) == true
+    return Call(C_Spell and C_Spell.IsCurrentSpell, spellID) == true
 end
 
 function Detect.InCombat()

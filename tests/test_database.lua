@@ -286,7 +286,10 @@ return {
   fresh({profiles = {P = {defaultsV = 12, alerts = {lastStand = {x = -70, y = -200}, recklessness = {x = 12, y = -260}}}}, chars = {["Bob-Realm"] = "P"}})
   assert(DB:Alert("lastStand").y == -240 and DB:Alert("lastStand").x == -105 and DB:Alert("recklessness").x == 12)    -- off the old grid: dragged, stays
   assert(DB:Alert("recklessness").y == -260 and DB:Alert("deathWish").x == 105 and DB:Alert("shieldBlock").y == -150)
-  fresh(nil); assert(DB:Profile().defaultsV == 14 and DB:Alert("lastStand").showTimer == true and DB:Alert("enrage").showTimer == true and DB:Alert("overpower").showTimer == false and DB:Alert("demoPull").style == "square" and DB:Alert("battleShout").combatOnly == true) end},
+  fresh({profiles = {P = {defaultsV = 14, alerts = {demoShout = {enabled = true, opacity = 0.5}}}}, chars = {["Bob-Realm"] = "P"}})
+  assert(DB:Alert("demoShout").enabled == false and DB:Alert("demoShout").opacity == 0.5)    -- it meant the opposite before
+  DB:Alert("demoShout").enabled = true; DB:Init("Bob-Realm"); assert(DB:Alert("demoShout").enabled == true)   -- once only
+  fresh(nil); assert(DB:Profile().defaultsV == 15 and DB:Alert("lastStand").showTimer == true and DB:Alert("enrage").showTimer == true and DB:Alert("overpower").showTimer == false and DB:Alert("demoPull").style == "square" and DB:Alert("battleShout").combatOnly == true) end},
 {"every alert a preset names exists", function()
   for name, set in pairs(DB.PRESET_ALERTS) do
     for key in pairs(set) do assert(ns.Data.BY_KEY[key], name .. " " .. key) end

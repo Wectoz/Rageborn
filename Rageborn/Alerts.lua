@@ -106,6 +106,16 @@ local function draw(a, info, now, elapsed, fade)
         alpha = alpha * (FADE_FLOOR + (1 - FADE_FLOOR) * left)
     end
     a.frame:SetAlpha(alpha * fade)
+    -- Veiled (low health in a fight): the client sets the body's opacity from your health. If it
+    -- won't, the alert stays unseen rather than showing through the whole fight.
+    if info.veiled then
+        local seen = ns.Detect.HealthAlpha("player", info.threshold or 0)
+        if seen == nil or not pcall(a.body.SetAlpha, a.body, seen) then a.body:SetAlpha(0) end
+        a.body.veiled = true        -- on the body: each design the alert has used has its own
+    elseif a.body.veiled then
+        a.body:SetAlpha(1)
+        a.body.veiled = nil
+    end
 end
 
 function Alerts:Update(now, elapsed)
@@ -149,7 +159,8 @@ function Alerts:OnAlert(key, shown, info)
         Styles.Call(a.style, "SetStacks", nil)    -- a new application counts its parts afresh
         a.shownInfo = nil
         a.frame:SetShown(not a.off)
-        ns.Sounds.Play(ns.DB:Alert(key).sound)
+        if info.veiled then a.body:SetAlpha(0); a.body.veiled = true     -- unseen until the client has had its say
+        else ns.Sounds.Play(ns.DB:Alert(key).sound) end
     end
     a.info = info
 end

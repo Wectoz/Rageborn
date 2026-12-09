@@ -17,25 +17,37 @@ The log is read from `WTF/Account/<account>/SavedVariables/RagebornProbe.lua`.
 
 ## Results
 
-Filled in from the log. So far only the out-of-combat part has been run (log of 2026-11-20): the fight steps 3 to 6 are still open, so every "In combat" cell is empty. "plain" = readable, "secret" = hidden, "nil" = nothing returned.
+Filled in from the log of 2026-12-08 (two fights in Defensive Stance, a block, a dodge, a parry,
+two Revenge casts, two kills). "plain" = readable, "secret" = hidden, "nil" = nothing returned.
 
 | Check | Out of combat | In combat | Decision |
 |---|---|---|---|
-| UnitHealth player | | | |
-| UnitHealthPercent player (ScaleTo100) | | | low-health version |
-| UnitHealthPercent target (ScaleTo100) | | | |
-| IsSpellUsable | | | must be plain |
-| GetSpellCooldown startTime / duration | | | must be plain |
-| IsCurrentSpell (Heroic Strike queued) | | | "queued" alert |
-| Player aura Battle Shout expirationTime | | | |
-| Target debuff spellId / applications / expirationTime | | | target alerts |
-| UnitCastingInfo target | | | interrupt alert |
-| UNIT_SPELLCAST_SUCCEEDED spell ID | plain | | must be plain |
-| UNIT_COMBAT miss kind (player / target) | | | stance hint |
-| PARTY_KILL | | | Victory Rush window |
-| SPELL_ACTIVATION_OVERLAY_GLOW_SHOW | | | |
+| UnitHealth player / target | | secret | |
+| UnitHealthMax player / target | | plain / secret | |
+| UnitHealthPercent player (ScaleTo100) | | **secret** | the low-health alert is veiled and the client sets its opacity (see below) |
+| UnitHealthPercent target (ScaleTo100) | | secret | Execute shows when the game calls it usable; the "not enough rage" hint under 20 % is gone |
+| IsSpellUsable | | plain (both answers) | the proc alerts stand on this |
+| GetSpellCooldown startTime / duration | | secret | cooldowns are reckoned from the cast; casts are saved across `/reload` |
+| IsCurrentSpell (Heroic Strike queued) | | plain | "queued" and rage dump stay |
+| Player aura Battle Shout expirationTime | | not answered: the shout wasn't up, and the probe asked for rank 1 only | timers read the buff when they can and estimate when they can't |
+| Target debuff spellId / applications / expirationTime | | error: "Auras cannot be accessed when secret" | Sunder is counted from your casts; "missing" reminders can't work in a fight |
+| UnitCastingInfo target | | not answered: no caster was fought | interrupt alert unconfirmed |
+| UNIT_SPELLCAST_SUCCEEDED spell ID | plain | plain | cast tracking stays. Charge arrives as 1240289; its own ID is in the cast GUID |
+| UNIT_COMBAT miss kind (player / target) | | plain (MISS, DODGE, PARRY, BLOCK; CRITICAL as the third value) | Overpower and Revenge windows, crit sound |
+| PARTY_KILL | | plain | Victory Rush window |
+| SPELL_ACTIVATION_OVERLAY_GLOW_SHOW | | never fired, though Revenge lit up twice | not used |
 | Glow atlases present | both (proc loop, ants) | — | procLoop and ants glows stay |
 | Overlay art files that load | 82 of 82 | — | whole game-art list stays |
+
+### Still open
+
+- **Low health in a fight.** The player's health is hidden both as a number and as a percent, so
+  the alert is drawn veiled and the client sets its opacity from a curve (`Detect.HealthAlpha`,
+  the way BetterBlizzPlates shows its execute range). Unseen in the client so far. No sound and
+  no button glow in a fight: those would need the answer in Lua.
+- **Your own buffs in a fight.** `/rbprobe` now asks for every Battle Shout rank and the first
+  buff by index; run one fight with the shout up.
+- **A casting target.** Fight one caster so `UnitCastingInfo target` gets an answer.
 
 ## Spell ID and duration corrections
 
@@ -63,5 +75,3 @@ Block, Shield Wall Defensive; Pummel, Intercept, Whirlwind, Recklessness, Berser
 Berserker; Execute and Hamstring Battle or Berserker; Rend, Thunder Clap, Shield Bash Battle or
 Defensive; Mocking Blow, Retaliation, Sweeping Strikes Battle. Forever has one warrior talent
 tree of 53 talents, not three tabs.
-
-Still only checkable in game: whether the client lets an addon read these in combat.

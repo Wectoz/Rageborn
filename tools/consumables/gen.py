@@ -94,6 +94,7 @@ def craft(d,i):
         if best is None or PREF.index(prof)<PREF.index(best[0]): best=(prof,s,int(a['TrivialSkillLineRankLow']))
     if not best: return None
     prof,s,y=best; yellow[(d,i)]=y
+    if d!='wowera' and i in KNOWN and ('wowera',i) not in yellow: craft('wowera',i)   # fills yellow: Era's list is no longer written
     skill=t['rec'].get(names[d][str(i)])
     if skill is None and i in KNOWN and (d=='wowera' or yellow.get(('wowera',i))==y): skill=KNOWN[i]
     return prof.lower().replace(' ',''),skill,t['rg'].get(s,[])
@@ -136,7 +137,7 @@ loc=open('tools/consumables/loc.txt').read()+''.join('L.CONS_FROM_%s = "%s"\n'%k
 p='Rageborn/Locale.lua'; s=open(p).read(); mark='\n-- Consumables page\n'
 if mark in s: s=s[:s.index(mark)]
 open(p,'w').write(s+loc)
-for t in ('Rageborn.toc','Rageborn_Camelot.toc'):
+for t in ('Rageborn.toc',):
     s=open('Rageborn/'+t).read()
     if 'Consumables.lua' not in s: open('Rageborn/'+t,'w').write(s.replace('Macros.lua\n','Macros.lua\nConsumables.lua\n'))
 print(len(notes))

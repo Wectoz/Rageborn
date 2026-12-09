@@ -118,6 +118,36 @@ Macros.LIST = {
       requires = { "intimidatingShout" } },
 }
 
+-- The bodies above are written with the English spell names. On another language's client each
+-- is swapped for the client's own name, longest first so one name can't eat part of another.
+local ENGLISH = {
+    charge = "Charge", intercept = "Intercept", battleStance = "Battle Stance", defensiveStance = "Defensive Stance",
+    berserkerStance = "Berserker Stance", pummel = "Pummel", shieldBash = "Shield Bash", taunt = "Taunt",
+    deathWish = "Death Wish", berserkerRage = "Berserker Rage", mockingBlow = "Mocking Blow", hamstring = "Hamstring",
+    shieldBlock = "Shield Block", whirlwind = "Whirlwind", disarm = "Disarm", intimidatingShout = "Intimidating Shout",
+    overpower = "Overpower", execute = "Execute", revenge = "Revenge", rend = "Rend", recklessness = "Recklessness",
+    retaliation = "Retaliation", sweepingStrikes = "Sweeping Strikes", shieldWall = "Shield Wall", bloodrage = "Bloodrage",
+    battleShout = "Battle Shout",
+}
+local byLength = {}
+for key in pairs(ENGLISH) do byLength[#byLength + 1] = key end
+table.sort(byLength, function(a, b)
+    if #ENGLISH[a] ~= #ENGLISH[b] then return #ENGLISH[a] > #ENGLISH[b] end
+    return a < b
+end)
+local function localized(body)
+    for _, key in ipairs(byLength) do
+        local own = U.SpellName(Macros.SPELLS[key][1])
+        if type(own) == "string" and own ~= "" and own ~= ENGLISH[key] then
+            body = body:gsub("%f[%a]" .. ENGLISH[key] .. "%f[%A]", (own:gsub("%%", "%%%%")))
+        end
+    end
+    -- [worn:] takes the client's own word for the item type (4, 6: armour, shields)
+    local shields = U.Call(C_Item and C_Item.GetItemSubClassInfo or GetItemSubClassInfo, 4, 6)
+    if type(shields) == "string" and shields ~= "" then body = body:gsub("worn:Shields", "worn:" .. shields:gsub("%%", "%%%%")) end
+    return body
+end
+
 Macros.BY_KEY = {}
 for _, m in ipairs(Macros.LIST) do Macros.BY_KEY[m.key] = m end
 
@@ -170,7 +200,7 @@ end
 -- The text Create writes, and why it can't be created yet ("MACRO_NEEDS_SHIELD") if so.
 local VANGUARD = 1310317      -- Forever talent: Charge also works in Defensive Stance
 function Macros.Body(m)
-    local body = m.body:gsub("<charge>", ns.Detect.IsKnown(VANGUARD) and "1/2" or "1")
+    local body = localized(m.body):gsub("<charge>", ns.Detect.IsKnown(VANGUARD) and "1/2" or "1")
     if not body:find("<shield>", 1, true) then return body end
     local shield = shieldName()
     if not shield then return body, "MACRO_NEEDS_SHIELD" end

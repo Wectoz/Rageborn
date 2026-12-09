@@ -27,6 +27,22 @@ return {
     assert(#m.body + 40 <= 255, m.key)            -- 40: room for a long shield name
     assert(#("RB " .. m.name) <= 16, m.key)
   end end},
+{"on another language's client the bodies use its spell names; a name the client lacks stays English", function()
+  fresh()
+  local german = { [7384] = "Überwältigen", [2457] = "Kampfhaltung", [2565] = "Schildblock", [72] = "Schildhieb" }
+  C_Spell = { GetSpellName = function(id) return german[id] end }
+  assert(Macros.Body(Macros.BY_KEY.overpowerAny) == "#showtooltip Überwältigen\n/startattack\n/cast [nostance:1] Kampfhaltung; Überwältigen")
+  local body = Macros.Body(Macros.BY_KEY.shieldBash)
+  assert(body:find("/cast [stance:1/2] Schildhieb; Defensive Stance", 1, true) and body:find("[noworn:Shields]", 1, true), body)
+  GetItemSubClassInfo = function(class, sub) return class == 4 and sub == 6 and "Schilde" or nil end
+  assert(Macros.Body(Macros.BY_KEY.shieldBash):find("[noworn:Schilde]", 1, true)); GetItemSubClassInfo = nil
+  C_Spell = { GetSpellName = function(id) return "zz" .. id end }
+  for _, m in ipairs(Macros.LIST) do      -- every spell a body names is translated: no capitalised word is left
+    local left = Macros.Body(m):gsub("%b[]", ""):match("%u%l+")
+    assert(not left, m.key .. ": " .. tostring(left))
+  end
+  C_Spell = nil
+  assert(Macros.Body(Macros.BY_KEY.overpowerAny):find("Battle Stance; Overpower", 1, true)) end},
 {"every body parses to at least one spell", function()
   for _, m in ipairs(Macros.LIST) do assert(#Bars.MacroSpells(m.body) > 0, m.key) end end},
 {"every macro has a description, every required spell a list, every refusal a text", function()

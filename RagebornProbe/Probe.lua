@@ -56,7 +56,12 @@ local function run()
         field("GetSpellCooldown " .. id, C_Spell and C_Spell.GetSpellCooldown, "duration", id)
     end
     check("IsCurrentSpell 78", C_Spell and C_Spell.IsCurrentSpell, 78)
-    field("PlayerAura 6673", C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID, "expirationTime", 6673)
+    for _, id in ipairs({ 6673, 5242, 6192, 11549, 11550, 11551, 25289 }) do      -- every Battle Shout rank
+        field("PlayerAura " .. id, C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID, "expirationTime", id)
+    end
+    for _, key in ipairs({ "spellId", "applications", "expirationTime" }) do
+        field("PlayerHelpful 1", C_UnitAuras and C_UnitAuras.GetAuraDataByIndex, key, "player", 1, "HELPFUL")
+    end
     for _, key in ipairs({ "spellId", "applications", "expirationTime" }) do
         field("TargetHarmful 1", C_UnitAuras and C_UnitAuras.GetAuraDataByIndex, key, "target", 1, "HARMFUL")
     end

@@ -10,7 +10,10 @@ ns.Say = say
 local COMMANDS = {
     test = function() if ns.Engine then ns.testing = not ns.testing; ns.Engine:Test(ns.testing) end end,
     move = function() if ns.Mover then ns.Mover:Toggle(not ns.Mover:IsOn()) end end,
-    reset = function() if ns.DB then ns.DB:Reset() end end,
+    reset = function()
+        if InCombatLockdown() then say(L.ERR_IN_COMBAT) return end      -- as the settings window has it
+        if ns.DB then ns.DB:Reset() end
+    end,
     -- /rb sounds : all sounds on or off
     sounds = function()
         local p = ns.DB:Profile()

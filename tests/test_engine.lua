@@ -64,14 +64,46 @@ D("a cooldown hidden in a fight is reckoned from the cast; never cast, or no bas
   assert(Detect.CooldownLeft(871) == 50 and Detect.CooldownLeft(1160) == 0)
   now = 151; assert(Detect.CooldownLeft(871) == 0)
   C_Spell, GetSpellBaseCooldown, GetTime = nil, nil, clock end),
+T("a pressed cooldown follows its buff while the game shows it, and falls back to the press when it doesn't", function()
+  E:OnCast(871, 100); local s, i = E:Evaluate("shieldWall", 101); assert(s and i.estimated and i.expires == 112)   -- not seen yet
+  fake.buff = { expires = 111.5, duration = 12 }; s, i = E:Evaluate("shieldWall", 102); assert(s and i.expires == 111.5 and not i.estimated)
+  fake.buff = nil; assert(E:Evaluate("shieldWall", 103) == false)                    -- seen, then gone: it ended early
+  E:OnCast(1719, 200); assert(E:Evaluate("recklessness", 205) == true)              -- never seen: the estimate holds
+  fake.buff = { expires = 300, duration = 20 }; assert(E:Evaluate("lastStand", 290) == true) end),   -- up without a press seen (after /reload)
+T("alert casts are saved in server time and given back to the cooldown reckoning after a reload; old ones are dropped", function()
+  GetServerTime = function() return 5000 end
+  E:OnCast(871, 100); E:OnCast(133, 100)                                             -- Shield Wall; not an alert's spell
+  local casts = DB:Casts(); assert(casts[871] == 5000 and casts[133] == nil)
+  casts[1719] = 5000 - 4000; casts[12975] = 6000                                     -- over an hour ago; a clock that went back
+  local noted = {}; ns.Detect.NoteCast = function(id, at) noted[id] = at end
+  E:Restore(5030, 7)
+  assert(noted[871] == 7 - 30 and noted[1719] == nil and casts[1719] == nil and casts[12975] == nil)
+  GetServerTime = nil end),
+T("which ranks are known is asked once and again when the spellbook changes", function()
+  local asked = 0; local isKnown = ns.Detect.IsKnown
+  ns.Detect.IsKnown = function(id) asked = asked + 1; return isKnown(id) end
+  fake.usable = true; E:Evaluate("execute", 1); local first = asked; E:Evaluate("execute", 2); assert(first > 0 and asked == first)
+  fake.known = false; assert(E:Evaluate("execute", 3) == true)
+  E:OnSpells(); assert(E:Evaluate("execute", 4) == false) end),
+T("low health hidden in a fight: up but veiled while a defensive is ready; out of a fight it stays down", function()
+  fake.hp.player = nil; local s, i = E:Evaluate("lowHealth", 1); assert(s == true and i.veiled == true and i.threshold == 35)
+  fake.cd = 30; assert(E:Evaluate("lowHealth", 2) == false)
+  fake.cd = 0; fake.combat = false; assert(E:Evaluate("lowHealth", 3) == false)
+  fake.hp.player = 20; s, i = E:Evaluate("lowHealth", 4); assert(s == true and not i.veiled) end),
+D("HealthAlpha hands back the client's own answer for a step curve at the threshold, or nil without the call", function(Detect)
+  assert(Detect.HealthAlpha("player", 35) == nil)
+  local points, made = {}, 0
+  C_CurveUtil = { CreateCurve = function() made = made + 1
+    return { SetType = function(_, t) points.type = t end, AddPoint = function(_, x, y) points[#points + 1] = { x, y } end } end }
+  Enum = { LuaCurveType = { Step = "step" } }
+  UnitHealthPercent = function(unit, predicted, curve) return unit == "player" and predicted == true and curve and Stub.secret() end
+  assert(Detect.HealthAlpha("player", 35) == Stub.secret() and Detect.HealthAlpha("player", 35) == Stub.secret() and made == 1)
+  assert(points.type == "step" and points[1][1] == 0 and points[1][2] == 1 and points[2][1] == 0.35 and points[2][2] == 0)
+  C_CurveUtil, Enum, UnitHealthPercent = nil, nil, nil end),
 T("usable alert shows when usable", function() fake.usable = true; assert(E:Evaluate("execute", 1) == true) end),
 T("usable alert is hidden when not usable", function() assert(E:Evaluate("execute", 1) == false) end),
-T("execute: lacking only rage shows when the target is under 20%", function()
-  fake.lacksRage = true; fake.hp.target = 15; assert(E:Evaluate("execute", 1) == true) end),
-T("execute: lacking rage does not show on a healthy target", function()
-  fake.lacksRage = true; fake.hp.target = 80; assert(E:Evaluate("execute", 1) == false) end),
-T("execute: lacking rage with unreadable target health stays hidden", function()
-  fake.lacksRage = true; fake.hp.target = nil; assert(E:Evaluate("execute", 1) == false) end),
+T("execute: lacking rage stays hidden, whatever the target's health (it is hidden in a fight)", function()
+  fake.lacksRage = true; fake.hp.target = 15; assert(E:Evaluate("execute", 1) == false) end),
 T("overpower: lacking only rage shows while the dodge window is open", function()
   fake.lacksRage = true; assert(E:Evaluate("overpower", 1) == false)
   E:OnMiss("target", "DODGE", 10); assert(E:Evaluate("overpower", 11) == true) end),
@@ -91,7 +123,7 @@ T("the racial shows when it would help and is ready, and is glow-only by default
   fake.wrong = {SNARE = true}
   local s, i = E:Evaluate("racial", 1); assert(s == true and i.spellID == 20589)
   fake.cd = 90; assert(E:Evaluate("racial", 2) == false); fake.cd = 0
-  fake.known = {[1259718] = true}; assert(E:Evaluate("racial", 3) == false)      -- a human, slowed
+  fake.known = {[1259718] = true}; E:OnSpells(); assert(E:Evaluate("racial", 3) == false)      -- a human, slowed
   fake.wrong = {STUN = true}; assert(E:Evaluate("racial", 3) == true)
   fake.wrong = nil; assert(E:Evaluate("racial", 4) == false)                   -- unreadable
   assert(DB:Alert("racial").onScreen == false and DB:Alert("racial").glow == true and DB:Alert("overpower").opacity == 1) end),
@@ -104,7 +136,7 @@ T("an effect on you (Gore Drinker, Enrage) shows while it lasts, with its own ti
   fake.buff = { expires = 30, duration = 8 }; s, i = E:Evaluate("goreDrinker", 23); assert(i.stacks == nil)   -- a new application
   fake.buff = { expires = 16, duration = 8 }
   assert(E:Evaluate("enrage", 10) == true)
-  fake.known = false; assert(E:Evaluate("goreDrinker", 10) == false) end),      -- talent not taken
+  fake.known = false; E:OnSpells(); assert(E:Evaluate("goreDrinker", 10) == false) end),      -- talent not taken
 T("overpower: the Bloodthrill buff opens it like a dodge does, for as long as the buff lasts", function()
   fake.lacksRage = true; assert(E:Evaluate("overpower", 10) == false)
   fake.buff = { expires = 14, duration = 5 }
@@ -204,8 +236,8 @@ T("low health: hidden when no checked defensive is known", function()
   fake.hp.player = 20; fake.known = false; assert(E:Evaluate("lowHealth", 1) == false) end),
 T("low health: unreadable cooldown counts as not ready", function()
   fake.hp.player = 20; fake.cd = {}; assert(E:Evaluate("lowHealth", 1) == false) end),
-T("low health: HealthPct nil keeps hidden, no error", function()
-  fake.hp.player = nil; assert(E:Evaluate("lowHealth", 1) == false) end),
+T("low health: HealthPct nil out of a fight keeps hidden, no error", function()
+  fake.hp.player = nil; fake.combat = false; assert(E:Evaluate("lowHealth", 1) == false) end),
 T("interrupt: target casting and the spell usable", function()
   fake.usable = true; assert(E:Evaluate("interrupt", 1) == false)
   fake.casting = true; assert(E:Evaluate("interrupt", 2) == true)
@@ -232,9 +264,6 @@ T("sunder: subscribers hear when it turns urgent", function()
   local got = {}; E:Subscribe(function(key, _, info) if key == "sunder" then got[#got + 1] = info.urgent or false end end)
   fake.debuff = {stacks = 5, expires = 40}; E:Tick(30); E:Tick(34); E:Tick(36); E:Tick(37)
   assert(#got == 2 and got[1] == false and got[2] == true, #got) end),
-T("demo shout on the target keeps showing only while it is there", function()
-  fake.debuff = false; assert(E:Evaluate("demoShout", 1) == false)
-  fake.debuff = {stacks = 0, expires = 30}; assert(E:Evaluate("demoShout", 1) == true) end),
 T("rend and thunder clap: a reminder while missing from a live enemy target in combat", function()
   for _, key in ipairs({"rend", "thunderClap"}) do
     fake.debuff = false
@@ -245,9 +274,60 @@ T("rend and thunder clap: a reminder while missing from a live enemy target in c
     fake.enemy = false; assert(E:Evaluate(key, 1) == false, key)          -- no target, friendly or dead
     fake.enemy = nil; assert(E:Evaluate(key, 1) == false, key); fake.enemy = true
   end end),
-T("rend missing: unreadable debuffs show nothing, even right after it was shown", function()
-  fake.debuff = false; assert(E:Evaluate("rend", 1) == true)
-  fake.debuff = nil; assert(E:Evaluate("rend", 2) == false) end),
+T("rend missing with the debuffs hidden: there from your cast for its rank's time, on the enemy it was cast on", function()
+  assert(E:Evaluate("rend", 1) == true)                                      -- hidden and never cast
+  E:OnTarget("mobA", 5); E:OnCast(6546, 10)                                  -- rank 2: 12 s
+  assert(E:Evaluate("rend", 21) == false and E:Evaluate("rend", 22.1) == true)
+  E:OnCast(11574, 30); E:OnTarget("mobB", 31); assert(E:Evaluate("rend", 32) == true)
+  E:OnTarget("mobA", 33); assert(E:Evaluate("rend", 34) == false)             -- back on the first: still running
+  E:OnTarget("mobB", 60); E:OnTarget("mobA", 61); assert(E:Evaluate("rend", 62) == true)   -- run out and forgotten
+  E:OnTarget(nil, 70); E:OnCast(11574, 71); assert(E:Evaluate("rend", 72) == false)        -- no GUID: this target only
+  E:OnTarget(nil, 73); assert(E:Evaluate("rend", 74) == true) end),
+T("a debuff cast the target dodged, parried or was missed by doesn't count, whichever is heard first", function()
+  E:OnTarget("mobA", 1)
+  E:OnCast(11574, 10); E:OnMiss("target", "PARRY", 10.05); assert(E:Evaluate("rend", 11) == true)      -- cast, then the parry
+  E:OnMiss("target", "DODGE", 20); E:OnCast(11574, 20.05); assert(E:Evaluate("rend", 21) == true)      -- the dodge, then the cast
+  E:OnCast(11574, 30); E:OnMiss("target", "MISS", 31); assert(E:Evaluate("rend", 32) == false)         -- a later miss: something else
+  E:OnMiss("target", "BLOCK", 40); E:OnCast(11597, 40); local _, i = E:Evaluate("sunder", 41); assert(i.stacks == 1)   -- a block still lands
+  E:OnCast(11597, 42); E:OnCast(11597, 44); E:OnMiss("target", "DODGE", 44.1)
+  _, i = E:Evaluate("sunder", 45); assert(i.stacks == 2 and i.expires == 72)                           -- back to what it was
+  E:OnCast(8198, 50); E:OnMiss("target", "MISS", 50); assert(E:Evaluate("thunderClap", 51) == false) end),   -- an area spell: the others were hit
+T("another warrior's Sunder adds a stack on the enemy they target, their Thunder Clap counts for all; their Rend is their own", function()
+  E:OnTarget("mobA", 1); E:OnCast(11597, 10)
+  E:OnGroupCast(11597, 12, "mobA"); local _, i = E:Evaluate("sunder", 13); assert(i.stacks == 2 and i.expires == 42)
+  E:OnGroupCast(11597, 14, "mobB"); E:OnGroupCast(11597, 15, nil, false); _, i = E:Evaluate("sunder", 16); assert(i.stacks == 2)
+  E:OnGroupCast(11597, 17, nil, true); _, i = E:Evaluate("sunder", 18); assert(i.stacks == 3)      -- GUID hidden, but it is your target
+  E:OnTarget("mobB", 19); _, i = E:Evaluate("sunder", 20); assert(i.stacks == 1)
+  assert(E:Evaluate("thunderClap", 20) == true); E:OnGroupCast(11581, 21); assert(E:Evaluate("thunderClap", 22) == true)   -- at nobody known
+  E:OnGroupCast(11581, 21, "mobA"); assert(E:Evaluate("thunderClap", 22) == true)                -- at an enemy that isn't yours
+  E:OnGroupCast(11581, 21, "mobB"); assert(E:Evaluate("thunderClap", 22) == false)
+  E:OnGroupCast(11574, 23, "mobB"); assert(E:Evaluate("rend", 24) == true)
+  assert(E:Evaluate("demoShout", 25) == true); E:OnCast(11556, 30)                 -- yours: 45 s on every enemy
+  assert(E:Evaluate("demoShout", 74) == false and E:Evaluate("demoShout", 75.1) == true)
+  E:OnGroupCast(1160, 80, nil, true); assert(E:Evaluate("demoShout", 81) == false) end),
+T("a count read from the game is built on, and dropped with the target; in a raid a miss on the target undoes nothing; the pull alert follows the rank", function()
+  E:OnTarget("mobA", 1); fake.debuff = { stacks = 3, expires = 60 }
+  local s, i = E:Evaluate("sunder", 10); assert(s == true and i.stacks == 3)
+  fake.debuff = nil; E:OnCast(11597, 11); s, i = E:Evaluate("sunder", 12); assert(s == true and i.stacks == 4)
+  E:OnTarget("mobB", 13); assert(E:Evaluate("sunder", 14) == false)                              -- mobA's count isn't mobB's
+  IsInRaid = function() return true end
+  E:OnCast(11597, 20); E:OnMiss("target", "DODGE", 20.05); s, i = E:Evaluate("sunder", 21); assert(s == true and i.stacks == 1)
+  IsInRaid = nil
+  IsInGroup = function() return true end; E:OnMiss("target", "DODGE", 25); fake.usable = false; fake.stance = 2
+  assert(E:Evaluate("overpower", 26) == false)                                                   -- in a group: whose attack was dodged?
+  IsInGroup = nil; E:OnMiss("target", "DODGE", 25); assert(E:Evaluate("overpower", 26) == true)
+  fake.usable, fake.enemies, fake.cd = true, 3, 0
+  E:OnCast(6343, 30); assert(E:Evaluate("clapPull", 39) == false); assert(E:Evaluate("clapPull", 41) == true) end),    -- rank 1: 10 s
+T("what one enemy avoided doesn't undo a cast on the next, and a buff seen out of a fight isn't believed gone inside one", function()
+  E:OnTarget("mobA", 1); E:OnMiss("target", "DODGE", 10); E:OnTarget("mobB", 10.05); E:OnCast(11574, 10.1)
+  assert(E:Evaluate("rend", 11) == false)
+  fake.combat = false; E:OnCast(2687, 20); fake.buff = { expires = 30, duration = 10 }; assert(E:Evaluate("bloodrage", 21) == true)
+  fake.combat = true; fake.buff = nil; assert(E:Evaluate("bloodrage", 22) == true)               -- hidden now, perhaps: the press's time holds
+  fake.combat = false; assert(E:Evaluate("bloodrage", 23) == false) end),                        -- readable again and not there
+T("thunder clap missing with the debuffs hidden: one cast counts for every enemy, by rank", function()
+  E:OnTarget("mobA", 5); E:OnCast(8198, 10)                                  -- rank 2: 14 s
+  E:OnTarget("mobB", 11); assert(E:Evaluate("thunderClap", 12) == false and E:Evaluate("thunderClap", 24.1) == true)
+  fake.debuff = { stacks = 0, expires = 99 }; assert(E:Evaluate("thunderClap", 25) == false) end),   -- readable: the game's answer
 T("fear break: Berserker Rage ready while feared, sapped or incapacitated", function()
   fake.usable = true; assert(E:Evaluate("fearBreak", 1) == false)
   for _, kind in ipairs({"FEAR", "SAP", "INCAPACITATE"}) do
@@ -271,12 +351,12 @@ T("rage dump: enough rage in combat with nothing queued names Heroic Strike", fu
 T("rage dump: Cleave with two enemies or more, in the highest rank known", function()
   fake.rage = 100; fake.enemies = 2
   local _, i = E:Evaluate("rageDump", 1); assert(i.spellID == 20569)
-  fake.known = {[78] = true, [284] = true, [845] = true, [7369] = true}
+  fake.known = {[78] = true, [284] = true, [845] = true, [7369] = true}; E:OnSpells()
   _, i = E:Evaluate("rageDump", 1); assert(i.spellID == 7369)
   fake.enemies = 1; _, i = E:Evaluate("rageDump", 1); assert(i.spellID == 284)
   fake.enemies = nil; _, i = E:Evaluate("rageDump", 1); assert(i.spellID == 284)     -- count unreadable
-  fake.enemies = 3; fake.known = {[78] = true}; _, i = E:Evaluate("rageDump", 1); assert(i.spellID == 78)   -- no Cleave yet
-  fake.known = {[845] = true}; assert(E:Evaluate("rageDump", 1) == true)
+  fake.enemies = 3; fake.known = {[78] = true}; E:OnSpells(); _, i = E:Evaluate("rageDump", 1); assert(i.spellID == 78)   -- no Cleave yet
+  fake.known = {[845] = true}; E:OnSpells(); assert(E:Evaluate("rageDump", 1) == true)
   fake.enemies = 1; assert(E:Evaluate("rageDump", 1) == false) end),                  -- Cleave alone, one enemy
 T("rage dump: subscribers hear when the spell to press changes", function()
   local got = {}; E:Subscribe(function(key, _, info) if key == "rageDump" then got[#got + 1] = info.spellID end end)

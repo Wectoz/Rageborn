@@ -1,7 +1,8 @@
 # In-game test session
 
-One route through everything, about 45 minutes. Nothing here has been seen in the client yet.
-Tick a line when it works; write what you saw next to one that doesn't. Parts 1 and 2 need no
+One route through everything, about 45 minutes. The addon has been played since this was
+written, but no line was ticked as it went, so the whole list is still open. What the game
+lets an addon read in a fight is in `docs/probe-results.md`. Tick a line when it works; write what you saw next to one that doesn't. Parts 1 and 2 need no
 fighting; do them first, because an error at load makes the rest pointless.
 
 ## Before you start
@@ -15,7 +16,6 @@ fighting; do them first, because an error at load makes the rest pointless.
 ## Part 1: it loads (2 minutes)
 
 - [ ] No Lua error at login.
-- [ ] At login one chat line says this is a test version; the window's title bar shows "BETA 0.1.0-beta1" beside the name, and the General page has a red line saying it is still being tested.
 - [ ] `/rb` opens the settings window; `/rb` again closes it.
 - [ ] `/rb test` shows every enabled alert with a running timer; again hides them.
 - [ ] The minimap button is there, with the ring centred on the icon. Left click opens the settings, right click toggles test mode, the tooltip shows.
@@ -97,7 +97,8 @@ fighting; do them first, because an error at load makes the rest pointless.
 
 ## Part 3: one enemy (10 minutes)
 
-Use a mob your level. This is also the probe's fight: do steps 3–6 of `docs/probe-results.md` here.
+Use a mob your level, with Battle Shout up, and one caster if you can find it: those are the
+two things the probe still has no answer for (`docs/probe-results.md`, "Still open").
 
 - [ ] **Overpower** after the target dodges, and after a Rend tick (Bloodthrill); gone when used or after 5 s.
 - [ ] **Revenge** after a block, dodge or parry in Defensive Stance.
@@ -105,14 +106,15 @@ Use a mob your level. This is also the probe's fight: do steps 3–6 of `docs/pr
 - [ ] **Interrupt** while a caster mob casts and Pummel or Shield Bash is ready.
 - [ ] **Battle Shout** when missing, and again 3 s before it runs out; quiet while resting or mounted.
 - [ ] **Gore Drinker** (8 s, after Bloodthirst, Bloodrage, Enrage ...) and **Enrage** (12 s): the alert appears with the proc and its timer matches the buff.
-- [ ] Press each cooldown you have: Shield Wall, Last Stand, Shield Block, Retaliation, Recklessness, Death Wish, Sweeping Strikes, Berserker Rage, Bloodrage. Each shows from the press and its timer ends when the effect does.
-- [ ] **Low health** under 35 % with Shield Wall or Last Stand ready.
+- [ ] Press each cooldown you have: Shield Wall, Last Stand, Shield Block, Retaliation, Recklessness, Death Wish, Sweeping Strikes, Berserker Rage, Bloodrage. Each shows from the press and its timer ends when the effect does. Right-click Bloodrage's buff off: its alert goes with it. `/reload` with Shield Wall running: the alert is back with the right time left.
+- [ ] **Low health** under 35 % with Shield Wall or Last Stand ready, **in a fight**: it appears under the threshold and goes above it, and nothing at all shows while you are healthy. New and unseen; if it shows through the whole fight or never, say which.
+- [ ] Press Shield Block, `/reload` in the fight: its reminder stays away until the cooldown is over.
 - [ ] **Button glow:** the Overpower button glows with its proc, on your bars (EllesmereUI). A macro with `/cast Overpower` glows too. Try all four glow kinds and a colour.
-- [ ] Switch stance mid-fight, then get a Revenge proc: does the button on the new bar page glow? (Known risk.)
+- [ ] Switch stance mid-fight, then get a Revenge proc: the button on the new bar page glows (the bars are now read in a fight too; if the wrong button glows, say so).
 - [ ] No "action blocked" message at any point.
 - [ ] Turn on **Sunder**, **Rend missing**, **Thunder Clap missing**, **Rage dump**:
   - [ ] Sunder shows its stacks, and pulses fast at 5 s left.
-  - [ ] "Rend missing" shows on a mob without Rend, hides when applied, returns when it falls off. Same for Thunder Clap.
+  - [ ] "Rend missing" shows on a mob without Rend, hides when you cast it, returns when its time is up (21 s at the top rank). Switch to a second mob: it shows; switch back: still hidden. Thunder Clap and "Demo Shout missing" the same, except one cast counts for every mob (Demo Shout for 45 s).
   - [ ] At 80 rage Heroic Strike glows, and stops when you queue it.
 - [ ] A critical hit plays the crit sound (set one first); a normal hit doesn't.
 - [ ] With the Vanguard talent, the two RB Charge macros read `stance:1/2` and Charge from Defensive Stance; without it, `stance:1`.
@@ -128,6 +130,7 @@ Use a mob your level. This is also the probe's fight: do steps 3–6 of `docs/pr
 
 ## Part 5: when you can (group, PvP, another character)
 
+- [ ] With another warrior in the party: their Sunder Armor on your target adds a stack to your count, and their Thunder Clap or Demoralizing Shout hides your reminder while they have your target targeted. In a raid the same; if it doesn't work there, say so (the game may hide raid members' casts).
 - [ ] **Taunt** (turn it on), in a group: when your target turns to a party member the alert shows; gone when the mob is back on you.
 - [ ] **Racial:** its button glows only when it helps and is ready — human stunned (Will to Survive), gnome rooted or slowed, undead feared or charmed, dwarf poisoned or diseased, orc cursed (Shatter Curse). Nothing is drawn on screen.
 - [ ] **Berserker Rage** when feared in Berserker Stance: its alert shows and its button glows.
@@ -144,7 +147,7 @@ Use a mob your level. This is also the probe's fight: do steps 3–6 of `docs/pr
 | An alert for a spell you have is missing from the list | `/dump IsPlayerSpell(12345)` with the spell's ID from its tooltip, and tell me the ID. |
 | Racial never glows | Your race, and with the stun/root/fear on you: `/dump C_LossOfControl.GetActiveLossOfControlData(1)`. |
 | Slowed gnome never glows | While slowed: `/dump GetUnitSpeed("player")`. |
-| Rend / Thunder Clap missing, or Sunder, never appears | In the fight: `/dump C_UnitAuras.GetAuraDataByIndex("target", 1, "HARMFUL")`. |
+| Rend / Thunder Clap missing comes back on a mob you already hit | In the fight: `/dump UnitGUID("target")`. I need to know whether it prints an ID or is hidden. |
 | Demo Shout: pull never appears | `/dump #C_NamePlate.GetNamePlates()` with the mobs on you. |
 | Berserker Rage alert doesn't show when sapped or gouged | With the effect on you: `/dump C_LossOfControl.GetActiveLossOfControlData(1)`. I need its `locType`. |
 | Spec profile doesn't switch | `/dump GetTalentTabInfo(1)` and `/dump IsPlayerSpell(23881)` (Bloodthirst), `12294` (Mortal Strike), `23922` (Shield Slam). |
@@ -153,5 +156,5 @@ Use a mob your level. This is also the probe's fight: do steps 3–6 of `docs/pr
 
 ## Afterwards
 
-- [ ] `/reload` (writes the probe log), then tell Claude: it fills in `docs/probe-results.md`, fixes what failed, and removes `RagebornProbe`.
+- [ ] `/reload` (writes the probe log), then tell Claude: it fills in what is still open in `docs/probe-results.md` and fixes what failed.
 - [ ] Wrong spell IDs or durations go into `docs/probe-results.md` under corrections.

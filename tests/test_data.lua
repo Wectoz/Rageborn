@@ -43,14 +43,7 @@ return {
   assert(Data.BY_KEY.battleShout.defaultThreshold == 3); assert(Data.BY_KEY.lowHealth.defaultThreshold == 35)
   assert(Data.BY_KEY.overpower.window == 5 and Data.BY_KEY.victoryRush.window == 20)
   assert(Data.BY_KEY.overpower.procBuff[1] == 1289681) end},
-{"both TOCs load the same files", function()
-  local function files(toc)
-    local list = {}
-    for line in io.lines("Rageborn/" .. toc) do if line:match("%.lua$") then list[#list + 1] = line end end
-    return table.concat(list, " ")
-  end
-  local base = files("Rageborn.toc")
-  assert(#base > 100 and files("Rageborn_Camelot.toc") == base)
+{"Forever's durations", function()
   assert(Data.BY_KEY.battleShout.duration == 180 and Data.BY_KEY.shieldWall.duration == 12) end},
 {"Known returns the highest known rank", function()
   local known = {[7384] = true, [7887] = true}

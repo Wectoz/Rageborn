@@ -1,0 +1,112 @@
+-- The settings window, laid out: can the mouse reach every control, and does the wheel move
+-- every scrolled list? (tests/layout.lua says how the client decides.)
+local Layout = dofile("tests/layout.lua")
+local made = {}
+Stub.regions = nil
+CreateFrame = function(kind, _, parent) local w = Layout.widget(kind, parent); made[#made + 1] = w; return w end
+InCombatLockdown = function() return false end
+UIParent, GameFontNormal, ChatFontNormal = Stub.widget(), Stub.widget(), Stub.widget()
+UIParent.GetCenter = function() return 960, 540 end
+UIParent.GetEffectiveScale = function() return 1 end
+local cursor, held = { 900, 500 }, true
+GetCursorPosition = function() return cursor[1], cursor[2] end
+IsMouseButtonDown = function() return held end
+StaticPopupDialogs = {}
+StaticPopup_Show = function() end
+ACCEPT, CANCEL = "Accept", "Cancel"
+ColorPickerFrame = { SetupColorPickerAndShow = function() end, GetColorRGB = function() return 1, 1, 1 end }
+
+local ns = Stub.load("Util.lua", {})
+for _, f in ipairs({"Locale.lua", "Data.lua", "Database.lua", "ArtList.lua", "PaintedList.lua", "Styles.lua",
+                    "Sounds.lua", "Engine.lua", "Alerts.lua", "Glow.lua", "Mover.lua", "Macros.lua", "Consumables.lua", "Options.lua"}) do Stub.load(f, ns) end
+ns.Say = function() end
+ns.Detect = setmetatable({ IsKnown = function() return true end, InCombat = function() return false end },
+  { __index = function() return function() end end })
+local O, DB = ns.Options, ns.DB
+
+-- every page, and one alert of every kind of page
+local function visit(check)
+  RagebornDB = nil; DB:Init("Bob-Realm"); O:Open()
+  O:Select("general"); check("general")
+  for _, def in ipairs(ns.Data.ALERTS) do O:Select("alert", def.key); check("alert " .. def.key) end
+  O:Select("gallery", "overpower"); check("gallery")
+  O:Select("gallery", "lowHealth", true); check("gallery as picker")
+  for _, page in ipairs({ "macros", "consumables", "profiles" }) do O:Select(page); check(page) end
+end
+
+return {
+{"the layout model: a frame over a button blocks it, a child or a lower frame doesn't, a clipped one is out of reach", function()
+  local W = Layout.widget
+  local win = W("Frame", UIParent); win:SetSize(400, 300); win:SetPoint("CENTER", UIParent, "CENTER", 0, 0); win:EnableMouse(true)
+  local bar = W("Frame", win); bar:SetPoint("TOPLEFT", win, "TOPLEFT", 0, 0); bar:SetSize(400, 40); bar:EnableMouse(true)
+  local close = W("Button", win); close:SetPoint("TOPLEFT", win, "TOPLEFT", 360, -4); close:SetSize(36, 32)
+  close:SetScript("OnClick", function() end)
+  local l, b, r, t = Layout.rect(close); assert(l == 760 + 360 and t == 690 - 4 and r - l == 36 and t - b == 32)
+  local lines, looked = Layout.blocked({ win, bar, close }); assert(looked == 1 and #lines == 1, lines[1])   -- the bug this was written for
+  close.parent = bar; assert(#Layout.blocked({ win, bar, close }) == 0)                 -- its fix: a child of the bar
+  close.parent = win; bar:EnableMouse(false); assert(#Layout.blocked({ win, bar, close }) == 0)
+  bar:EnableMouse(true); close:SetFrameLevel(5); assert(#Layout.blocked({ win, bar, close }) == 0)
+  close.level = nil; bar:Hide(); assert(#Layout.blocked({ win, bar, close }) == 0)
+  local sf = W("ScrollFrame", win); sf:SetPoint("TOPLEFT", win, "TOPLEFT", 0, -50); sf:SetSize(200, 100)
+  local child = W("Frame", sf); child:SetSize(200, 500); sf:SetScrollChild(child)
+  local row = W("Button", child); row:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -300); row:SetSize(200, 20)
+  row:SetScript("OnClick", function() end)
+  assert(select(2, Layout.blocked({ win, sf, child, row })) == 0)                       -- below the list's foot: not on show
+  sf:SetVerticalScroll(250); assert(select(2, Layout.blocked({ win, sf, child, row })) == 1)
+  assert(#Layout.deafToWheel({ win, sf, child, row }) == 1)
+  row:EnableMouseWheel(true); row:SetScript("OnMouseWheel", function() end); assert(#Layout.deafToWheel({ win, sf, child, row }) == 0) end},
+{"nothing covers a control on any page of the settings window", function()
+  local bad, total = {}, 0
+  visit(function(page)
+    local lines, looked = Layout.blocked(made)
+    total = total + looked
+    for _, line in ipairs(lines) do bad[#bad + 1] = page .. ": " .. line end
+  end)
+  assert(total > 300, "controls looked at: " .. total)
+  assert(#bad == 0, #bad .. " covered controls, e.g.\n  " .. table.concat(bad, "\n  ", 1, math.min(#bad, 25))) end},
+{"with a dropdown open, its rows can be pressed and everything else is behind the click-catcher", function()
+  RagebornDB = nil; DB:Init("Bob-Realm"); O:Open(); O:Select("general")
+  local opened = 0
+  for _, d in ipairs(made) do
+    if d.kind == "Button" and rawget(d, "w") and d.scripts.OnClick and d.shown then
+      d.scripts.OnClick(d); opened = opened + 1
+      local rows, reach = 0, {}
+      for _, line in ipairs(Layout.blocked(made)) do reach[line:match("^(.-)  <%-")] = true end
+      for _, r in ipairs(made) do
+        if rawget(r, "item") and r.shown then rows = rows + 1; assert(not reach[Layout.name(r)], "popup row covered: " .. Layout.name(r)) end
+      end
+      assert(rows > 0, "no rows"); d.scripts.OnClick(d)      -- and shut again
+    end
+  end
+  assert(opened > 0) end},
+{"every handler of every frame on show runs without an error, with a client that answers where things are", function()
+  local HANDLERS = { "OnEnter", "OnLeave", "OnMouseDown", "OnUpdate", "OnMouseUp", "OnDragStart", "OnDragStop", "OnMouseWheel",
+                     "OnEditFocusGained", "OnTextChanged", "OnEnterPressed", "OnEscapePressed", "OnEditFocusLost", "OnValueChanged" }
+  local ARGS = { OnMouseDown = { "LeftButton" }, OnMouseUp = { "LeftButton" }, OnUpdate = { 0.02 }, OnMouseWheel = { -1 },
+                 OnTextChanged = { true }, OnValueChanged = { 80 } }
+  local bad, ran = {}, 0
+  visit(function(page)
+    for i = 1, #made do       -- by index: a handler may make more frames
+      local w = made[i]
+      local on, up = true, w
+      while up and up ~= UIParent do on = on and up.shown; up = rawget(up, "parent") end
+      for _, h in ipairs(on and HANDLERS or {}) do
+        local fn = w.scripts[h]
+        if fn then
+          ran = ran + 1
+          cursor[2] = cursor[2] - 7       -- the cursor moves between calls, as in a drag
+          local ok, err = pcall(fn, w, unpack(ARGS[h] or {}))
+          if not ok then bad[#bad + 1] = page .. ": " .. h .. " of " .. Layout.name(w) .. ": " .. tostring(err) end
+        end
+      end
+    end
+  end)
+  assert(ran > 1000, "handlers run: " .. ran)
+  assert(#bad == 0, #bad .. " handlers failed, e.g.\n  " .. table.concat(bad, "\n  ", 1, math.min(#bad, 20))) end},
+{"in every scrolled list, whatever takes the mouse passes the wheel on", function()
+  local bad = {}
+  visit(function(page)
+    for _, line in ipairs(Layout.deafToWheel(made)) do bad[#bad + 1] = page .. ": " .. line end
+  end)
+  assert(#bad == 0, #bad .. " frames stop the wheel, e.g.\n  " .. table.concat(bad, "\n  ", 1, math.min(#bad, 25))) end},
+}

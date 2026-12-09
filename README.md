@@ -28,7 +28,7 @@ Type `/rb` in game to open the settings. There's also a minimap button.
 
 ## What you get
 
-**Alerts.** Overpower, Revenge, Execute, Victory Rush, an interrupt reminder when your target is casting, Battle Shout, Enrage, your big cooldowns while they're running, low health, and a few for tanks: Sunder Armor stacks, a nudge when Rend or Thunder Clap has fallen off, Demoralizing Shout and Thunder Clap when you pull a pack, and Taunt when a mob runs off to someone else. It also knows Forever's own Gore Drinker, Bloodthrill and Reckless Swings.
+**Alerts.** Overpower, Revenge, Execute, Victory Rush, an interrupt reminder when your target is casting, Battle Shout, Enrage, your big cooldowns while they're running, low health, and a few for tanks: Sunder Armor stacks, a nudge when Rend, Thunder Clap or Demoralizing Shout has fallen off, Demoralizing Shout and Thunder Clap when you pull a pack, and Taunt when a mob runs off to someone else. It also knows Forever's own Gore Drinker, Bloodthrill and Reckless Swings.
 
 You only see alerts for abilities your character actually has.
 
@@ -70,8 +70,10 @@ The glow finds buttons on the default bars, EllesmereUI, Dominos, Bartender4 and
 
 ## Good to know
 
-- In a fight the game hides cooldowns and the target's debuffs from addons. Whether a spell is off cooldown is worked out from when you last cast it, so right after logging in an alert can show for something still on cooldown. Sunder Armor stacks are counted from your own casts: a miss still counts, another warrior's Sunder doesn't. The Rend and Thunder Clap "fallen off" reminders can't work during a fight for the same reason.
-- Cooldown timers count down from when you press the button. They aren't read from the buff, so a cooldown that ends early will still show until its time is up.
+- In a fight the game hides cooldowns and the target's debuffs from addons. Whether a spell is off cooldown is worked out from when you last cast it. Those casts are remembered through a `/reload` or a relog. Sunder Armor stacks, and whether Rend, Thunder Clap or Demoralizing Shout is still on your target, are counted from your own casts: one that was dodged, parried or missed isn't counted (in a raid it is: the game doesn't say whose attack the target avoided). In a group, other warriors' Sunder Armor, Thunder Clap and Demoralizing Shout are counted from their casts too, on the enemy they have targeted; where the game hides a group member's casts (it may in raids), theirs are not seen. They are remembered per enemy, so switching target and back keeps them. In a group, the hint to switch stance for Overpower is off: the game doesn't say whose attack the target dodged.
+- Cooldown timers follow the buff itself when the game shows it, so one that ends early goes away. When the game hides it, the timer counts down from when you pressed the button.
+- Low health in a fight is drawn by the game itself from your health, which addons can't read there. It has no sound and no button glow in a fight.
+- The macros are written in your game's language.
 - The crit sound plays on any crit against your target, including other people's. The game doesn't tell addons who landed it.
 - If you swap stance in the middle of a fight and your bar changes with it, the glow may not find the new buttons until combat ends.
 - Demoralizing Shout on a pull counts enemies by their nameplates, so enemy nameplates need to be on.
@@ -87,7 +89,9 @@ Plain Lua, no libraries. Tests run outside the game:
 lua5.1 tests/run.lua
 ```
 
-`docs/ingame-checklist.md` is the list of things that still need checking in a real client.
+`docs/ingame-checklist.md` is the list of things to check in a real client, and `docs/probe-results.md` is what the game lets an addon read in a fight.
+
+Pushing a tag `v<version>` that matches the TOC runs the tests, builds the zip, makes a GitHub release and uploads to CurseForge (`.github/workflows/release.yml`; it needs the repository secret `CF_API_TOKEN`).
 
 ## Licence
 

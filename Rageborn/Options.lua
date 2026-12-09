@@ -602,7 +602,10 @@ local function BuildGeneral()
     p.statusY = 466
     Rule(p, 200, 499, 640)
     p.Add(Button(p, 200, 511, 140, L.OPT_RESET_ALL, function()
-        Confirm(L.OPT_RESET_ASK:format(ns.DB:Current()), L.OPT_RESET, function() ns.DB:Reset() end)
+        Confirm(L.OPT_RESET_ASK:format(ns.DB:Current()), L.OPT_RESET, function()
+            if inCombat() then p.Say(L.ERR_IN_COMBAT, true) return end
+            ns.DB:Reset()
+        end)
     end))
     -- this window's two fonts (its size is on the title bar)
     local function windowSetting(x, w, labelX, label, name, items)

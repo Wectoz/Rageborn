@@ -1,0 +1,64 @@
+# Tests on every push. A tag v<version> also builds the zip, makes a GitHub release and
+# uploads it to CurseForge (repository secret CF_API_TOKEN, from
+# https://legacy.curseforge.com/account/api-tokens).
+name: release
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: write
+
+env:
+  CF_PROJECT: 1830313
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: sudo apt-get update -q && sudo apt-get install -y -q lua5.1
+      - run: lua5.1 tests/run.lua
+
+      - name: Build the zip
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version=$(sed -n 's/^## Version: *//p' Rageborn/Rageborn.toc | tr -d '\r')
+          [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "::error::tag $GITHUB_REF_NAME, but the TOC says $version"; exit 1; }
+          # 16001 -> 1.60.1, the name CurseForge gives the game version
+          iface=$(sed -n 's/^## Interface: *//p' Rageborn/Rageborn.toc | tr -d '\r')
+          game="$((iface / 10000)).$((iface / 100 % 100)).$((iface % 100))"
+          prev=$(git describe --tags --abbrev=0 "$GITHUB_REF_NAME^" 2>/dev/null || true)
+          git log --format='- %s' ${prev:+$prev..}"$GITHUB_REF_NAME" > changelog.md
+          zip -qr "Rageborn-$version.zip" Rageborn
+          { echo "VERSION=$version"; echo "GAME=$game"; } >> "$GITHUB_ENV"
+
+      - name: GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # a re-run after a failed upload: the release is there already
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" "Rageborn-$VERSION.zip" --title "$VERSION" --notes-file changelog.md \
+            $(case "$VERSION" in *beta*) echo --prerelease ;; esac)
+
+      - name: CurseForge upload
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          [ -n "$CF_API_TOKEN" ] || { echo "::warning::no CF_API_TOKEN secret: not uploaded to CurseForge"; exit 0; }
+          api=https://wow.curseforge.com/api
+          # shortcut: the game version is found by its name alone; if CurseForge ever has two
+          # with one name (or none), this stops and the type ID has to be named here.
+          ids=$(curl -fsS -H "X-Api-Token: $CF_API_TOKEN" "$api/game/versions" | jq -c --arg v "$GAME" '[.[] | select(.name == $v) | .id]')
+          [ "$(jq length <<<"$ids")" = 1 ] || { echo "::error::CurseForge game versions named $GAME: $ids"; exit 1; }
+          jq -n --rawfile log changelog.md --arg name "$VERSION" --argjson ids "$ids" \
+            --arg type "$(case "$VERSION" in *beta*) echo beta ;; *) echo release ;; esac)" \
+            '{changelog: $log, changelogType: "markdown", displayName: $name, gameVersions: $ids, releaseType: $type}' > meta.json
+          curl -fsS -H "X-Api-Token: $CF_API_TOKEN" -F "metadata=<meta.json" -F "file=@Rageborn-$VERSION.zip" \
+            "$api/projects/$CF_PROJECT/upload-file"
