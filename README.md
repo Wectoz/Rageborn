@@ -101,7 +101,7 @@ lua5.1 tests/run.lua
 
 `docs/ingame-checklist.md` is the list of things to check in a real client, and `docs/probe-results.md` is what the game lets an addon read in a fight.
 
-Pushing a tag `v<version>` that matches the TOC runs the tests, builds the zip, makes a GitHub release and uploads to CurseForge (`.github/workflows/release.yml`; it needs the repository secret `CF_API_TOKEN`).
+Write the version's player-facing notes as a `## <version>` section in `CHANGELOG.md` first: that section becomes the release notes on GitHub and CurseForge. Pushing a tag `v<version>` that matches the TOC runs the tests, builds the zip, makes a GitHub release and uploads to CurseForge (`.github/workflows/release.yml`; it needs the repository secret `CF_API_TOKEN`).
 
 ## Licence
 

@@ -51,7 +51,14 @@ jobs:
           iface=$(sed -n 's/^## Interface: *//p' Rageborn/Rageborn.toc | tr -d '\r')
           game="$((iface / 10000)).$((iface / 100 % 100)).$((iface % 100))"
           prev=$(git describe --tags --abbrev=0 "$GITHUB_REF_NAME^" 2>/dev/null || true)
-          git log --format='- %s' ${prev:+$prev..}"$GITHUB_REF_NAME" > changelog.md
+          # the notes are this version's section of CHANGELOG.md, written for players;
+          # without one, the subjects of the feat and fix commits since the last tag
+          awk -v v="$version" '/^## /{on = ($2 == v); next} on' CHANGELOG.md | sed '/./,$!d' > changelog.md
+          if ! grep -q . changelog.md; then
+            echo "::warning::CHANGELOG.md has no section for $version: notes from the commit subjects"
+            git log --no-merges --format='%s' ${prev:+$prev..}"$GITHUB_REF_NAME" \
+              | sed -n 's/^\(feat\|fix\)\(([^)]*)\)\?: */- /p' | grep -viE 'astra|brief|draft' > changelog.md || true
+          fi
           zip -qr "Rageborn-$version.zip" Rageborn
           { echo "VERSION=$version"; echo "GAME=$game"; } >> "$GITHUB_ENV"
 
