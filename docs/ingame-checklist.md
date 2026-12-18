@@ -19,7 +19,7 @@ Written and tested outside the game only. Check these first; `/rb status` in a f
 - [ ] Overpower's stance hint goes away when you switch target.
 - [ ] Die, get raised in the fight: Battle Shout's reminder shows. Take a shout from someone before the pull: no reminder on the pull.
 - [ ] Sunder on a mob: the bar drains. With another warrior: their Sunder on a second mob shows 1 there, not your first mob's count.
-- [ ] A new profile's target bars (Sunder, Rend, Demo Shout, Thunder Clap) are stacked and don't overlap.
+- [ ] A new profile's target bars (Sunder, Rend, Demo Shout, Thunder Clap) sit side by side in one row, don't overlap and are all on screen.
 - [ ] Crit sound: silent with the addon switched off, and when your target is a friend.
 - [ ] On a German, French or Russian client: a macro written with the client's own word for /cast glows; on Russian, Korean or Chinese the settings window shows spell names, not boxes.
 
