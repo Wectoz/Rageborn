@@ -67,10 +67,13 @@ local function where()
   end
 end
 -- a drag: the mouse takes the handle to where it sits when its alert is at x, y from the screen
--- centre (a handle that makes room for another sits h.dy lower), and lets go there
+-- centre (a handle that makes room for another sits h.dy lower), and lets go there. For a gems
+-- handle x, y is where the handle itself goes.
 local function hold(h, x, y)
   h.scripts.OnDragStart(h)
-  h:ClearAllPoints(); h:SetPoint("CENTER", UIParent, "CENTER", x, y - h.dy)
+  local ax, ay = 0, 0
+  if not h.gems then ax, ay = h.ax, h.ay end      -- on its piece, beside or above the alert's own place
+  h:ClearAllPoints(); h:SetPoint("CENTER", UIParent, "CENTER", x + ax, y + ay - h.dy)
   h.scripts.OnUpdate(h)
 end
 local function drag(h, x, y) hold(h, x, y); h.scripts.OnDragStop(h) end
@@ -155,20 +158,44 @@ return {
   M:ResetPosition("execute"); assert(o.x == 0 and o.y == 0) end},
 {"a handle sits where its alert is drawn: the alerts above the head make room, and close up when one is dragged away", function()
   reset(); M:Toggle(true); local h = handles()
-  local function lift(k) local _, y = centre(h[k]); return y + h[k].dy - DB:Alert(k).y end
+  -- these three are drawn above the head, 110 over the alert's own place at the alert's size
+  local function lift(k) local _, y = centre(h[k]); return math.floor(y + h[k].dy - 110 * DB:Alert(k).size - DB:Alert(k).y + 0.5) end
+  assert(h.interrupt.ay == 110 * DB:Alert("interrupt").size and h.interrupt.ax == 0)
   assert(lift("interrupt") == 0 and lift("victoryRush") == 96 and lift("battleShout") == 192)
-  assert(h.victoryRush.dy == 0 and h.battleShout.dy == 0)          -- up there each has room for its handle
+  assert(h.interrupt.dy == 0 and h.victoryRush.dy == 0 and h.battleShout.dy == 0)          -- up there each has room for its handle
   drag(h.interrupt, -400, 50)
   assert(lift("interrupt") == 0 and lift("victoryRush") == 0 and lift("battleShout") == 96) end},
+{"a handle is on its alert's piece: beside the character for a one-sided design, between the two of a pair", function()
+  reset(); M:Toggle(true); local h = handles()
+  local o, r = DB:Alert("overpower"), DB:Alert("revenge")
+  assert(o.side == "left" and r.side == "right" and DB:Alert("execute").side == "both")
+  local x, y = centre(h.overpower); assert(x == o.x - 150 * o.spread * o.size and y == o.y and h.overpower.dy == 0, x)
+  local x2 = centre(h.revenge); assert(x2 == r.x + 150 * r.spread * r.size)
+  assert(centre(h.execute) == 0 and h.execute.ax == 0)
+  drag(h.overpower, 300, 120); assert(o.x == 300 and o.y == 120, o.x .. " " .. o.y)     -- what is saved is the alert's own place
+  local x3, y3 = centre(h.overpower); assert(x3 == 300 - 150 * o.spread * o.size and y3 == 120)
+  o.side = "right"; ns.Alerts:Apply("overpower"); M:Nudge(0, 0); h.overpower.scripts.OnMouseDown(h.overpower); M:Nudge(0, 0)
+  assert(centre(h.overpower) == 300 + 150 * o.spread * o.size)                             -- the piece changed sides: so did the handle
+  DB:Alert("execute").style = "ring"; ns.Alerts:Apply("execute"); M:Nudge(0, 0); assert(h.execute.ax == 0 and h.execute.ay == 0) end},
+{"a handle is as wide as its name where the client can measure it, and narrow ones stand side by side", function()
+  reset(); M:Toggle(true); local h = handles()
+  assert(h.demoPull.w == 150 and h.clapPull.dy > 0)                -- unmeasured: full width, and the neighbour makes room
+  M:Finish()
+  for _, w in pairs(h) do w.text.GetStringWidth = function() return 40 end end
+  h.overpower.text.GetStringWidth = function() return 91.4 end
+  M:Toggle(true)
+  assert(h.demoPull.w == 70 and h.demoPull.width == 70 and h.overpower.w == 108)
+  assert(h.demoPull.dy == 0 and h.clapPull.dy == 0)                -- 70 apart, 70 wide
+  for _, w in pairs(h) do w.text.GetStringWidth = nil end end},
 {"no handle lies on another, however the alerts stand: each can be grabbed", function()
   reset(); M:Toggle(true); local h = handles()
   local function apart()
     local list = {}
-    for name, w in pairs(h) do if w.shown then local x, y = centre(w); list[#list + 1] = { name, x, y } end end
+    for name, w in pairs(h) do if w.shown then local x, y = centre(w); list[#list + 1] = { name, x, y, w.w } end end
     for i, a in ipairs(list) do
       for j = i + 1, #list do
         local b = list[j]
-        assert(math.abs(a[2] - b[2]) >= 150 or math.abs(a[3] - b[3]) >= 24, a[1] .. " on " .. b[1])
+        assert(math.abs(a[2] - b[2]) >= (a[4] + b[4]) / 2 or math.abs(a[3] - b[3]) >= 24, a[1] .. " on " .. b[1])
       end
     end
     return #list

@@ -256,6 +256,18 @@ function Alerts:At(key)
     return opt.x or 0, (opt.y or 0) + (alerts[key] and alerts[key].lift or 0)
 end
 
+-- How far from there its piece stands, for a design drawn beside or above the character (a
+-- pair around it: 0, 0, as for a design drawn around its own middle). Move mode's label for
+-- the alert goes on the piece, so the labels of alerts that share a place don't pile up.
+function Alerts:Anchor(key)
+    local opt = ns.DB:Alert(key)
+    if not opt then return 0, 0 end
+    self:Frame(key)
+    local x, y = Styles.Call(alerts[key].style, "Anchor")
+    local scale = math.max(0.1, (opt.size or 1) * (ns.DB:Profile().scale or 1))
+    return (x or 0) * scale, (y or 0) * scale
+end
+
 -- Where the alert's stack gems are, as an offset from the screen centre, for move mode; nil
 -- for an alert without charges to count or a design that draws no gems.
 function Alerts:GemsAt(key)

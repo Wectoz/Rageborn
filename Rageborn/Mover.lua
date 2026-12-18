@@ -14,7 +14,8 @@ local L = ns.L
 local Mover = {}
 ns.Mover = Mover
 
-local HANDLE_W, HANDLE_H = 150, 22
+local HANDLE_W, HANDLE_H = 150, 22     -- HANDLE_W: where the client can't measure the name
+local HANDLE_MIN = 70
 local GEM_DROP = 28         -- a gems handle sits this far under its gems, so they stay in view
 local SNAP = 8              -- a drag this near a centre line lands on it (Shift: wherever it is let go)
 local BIG_STEP = 10         -- an arrow key with Shift
@@ -60,10 +61,10 @@ local function showGuides(h)
     end
 end
 
--- Puts every handle on its alert, where the alert is drawn. No handle may lie on another, or
--- the one underneath can't be grabbed: a handle that would is put under the one in its way.
--- h.dy is how far a handle sits under its alert (a gems handle: under its GEM_DROP). The
--- handle being dragged is left to the mouse.
+-- Puts every handle on its alert: on the piece itself where the design stands beside or above
+-- the character (h.ax, h.ay: how far that is from the alert's own place). No handle may lie on
+-- another, or the one underneath can't be grabbed: a handle that would is put under the one
+-- in its way, h.dy lower. The handle being dragged is left to the mouse.
 local function place()
     local spots = {}
     local function put(h, x, y)
@@ -71,12 +72,12 @@ local function place()
         while again do
             again = false
             for _, s in ipairs(spots) do
-                if math.abs(s[1] - x) < HANDLE_W and math.abs(s[2] - y) < HANDLE_H + 2 then
+                if math.abs(s[1] - x) < (s[3] + h.w) / 2 and math.abs(s[2] - y) < HANDLE_H + 2 then
                     y, again = s[2] - (HANDLE_H + 2), true
                 end
             end
         end
-        spots[#spots + 1] = { x, y }
+        spots[#spots + 1] = { x, y, h.w }
         h.dy = top - y
         h:ClearAllPoints()
         h:SetPoint("CENTER", UIParent, "CENTER", x, y)
@@ -85,7 +86,11 @@ local function place()
         local h = handles[def.key]
         if h and not h.dragging then
             h:SetShown(on and movable(def.key))
-            if h:IsShown() then put(h, ns.Alerts:At(def.key)) end
+            if h:IsShown() then
+                local x, y = ns.Alerts:At(def.key)
+                h.ax, h.ay = ns.Alerts:Anchor(def.key)
+                put(h, x + h.ax, y + h.ay)
+            end
         end
     end
     for _, def in ipairs(ns.Data.ALERTS) do       -- after the alerts' own: those keep the better places
@@ -114,7 +119,7 @@ local function save(h)
         if not free and math.abs(dx) <= SNAP then dx = 0 end        -- back under the alert's middle
         opt.gemX, opt.gemY = round(dx), round(dy)
     else
-        y = y + h.dy
+        x, y = x - h.ax, y + h.dy - h.ay
         if not free then
             if math.abs(x) <= SNAP then x = 0 end
             if math.abs(y) <= SNAP then y = 0 end
@@ -139,7 +144,8 @@ end
 local function handle(key, gems)
     local UI = ns.Options.UI
     local h = CreateFrame("Frame", nil, UIParent)
-    h.key, h.dy, h.gems, h.dragging = key, 0, gems == true, false
+    h.key, h.dy, h.ax, h.ay, h.gems, h.dragging = key, 0, 0, 0, gems == true, false
+    h.w = HANDLE_W
     h:SetSize(HANDLE_W, HANDLE_H)
     h:SetFrameStrata("HIGH")
     h:SetClampedToScreen(true)
@@ -157,6 +163,15 @@ local function handle(key, gems)
     text:SetWordWrap(false)
     h.name = gems and L.MOVE_STACKS:format(ns.Alerts:Name(key)) or ns.Alerts:Name(key)
     text:SetText(h.name)
+    -- As wide as its name needs (the font is the player's choice, so measured every time move
+    -- mode begins): narrow labels leave more of the screen and each other alone.
+    function h.Fit()
+        -- the whole name's width where the client tells it, not what fits the label as it is
+        local wide = text.GetUnboundedStringWidth and text:GetUnboundedStringWidth()
+        if type(wide) ~= "number" then wide = text:GetStringWidth() end
+        h.w = type(wide) == "number" and wide > 0 and math.max(HANDLE_MIN, math.ceil(wide) + 16) or HANDLE_W
+        h:SetWidth(h.w)
+    end
     function h.Paint(hot) h.edge(picked == h and UI.C.ember or hot and UI.C.ink or UI.C.rule) end
     h:SetScript("OnEnter", function(self) self.Paint(true) end)
     h:SetScript("OnLeave", function(self) self.Paint(false) end)
@@ -312,6 +327,7 @@ local function build()
         handles[def.key] = handles[def.key] or handle(def.key)
         if def.maxStacks then gemHandles[def.key] = gemHandles[def.key] or handle(def.key, true) end
     end
+    each(function(h) h.Fit() end)
 end
 
 function Mover:IsOn() return on end
