@@ -61,7 +61,7 @@ Written and tested outside the game only. What a training dummy itself does on F
 - [ ] The last scenes show several alerts together: Interrupt, Victory Rush and Battle Shout stack above the head; Low health's arcs step outside Execute's.
 - [ ] `/rb dummy execute`: Execute alone, again and again; change its colour or size in `/rb` meanwhile. `/rb dummy` stops it.
 - [ ] Real alerts are away during a run and back right after it: cast Sunder Armor on the dummy before and during a run, and the real count is right when it ends.
-- [ ] Let a mob hit you during a run: it stops at once and says so. Inside a dungeon it refuses to start. `/rb test` or `/rb move` during a run ends it.
+- [ ] Let a mob hit you during a run: it stops at once and says so. Bloodrage or a fall during a run should not stop it (if it does, note it). Inside a dungeon it refuses to start. `/rb test` or `/rb move` during a run ends it.
 
 ## Part 1: it loads (2 minutes)
 

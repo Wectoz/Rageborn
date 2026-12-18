@@ -148,7 +148,7 @@ local function script(def, opt, isKnown)
         if lead > 0 then
             beat(0, L.DUMMY_RUNNING_OUT, function(w, now) set(spells, { expires = now + lead, duration = def.duration }, w.buffs) end)
         end
-        beat(lead, L.DUMMY_BUFF_GONE, function(w) w.buffs = {} end)
+        beat(lead, L.DUMMY_BUFF_GONE, function(w) set(spells, nil, w.buffs) end)
         len = lead + 3
     elseif def.kind == "lowHealth" then
         local hp = math.max(1, thr - 10)
@@ -180,7 +180,7 @@ local function script(def, opt, isKnown)
                 set(def.buffs, { expires = expires, duration = n * CHARGE + 2, stacks = i }, w.buffs)
             end)
         end
-        beat(n * CHARGE, L.DUMMY_CHARGES_GONE, function(w) w.buffs = {} end)
+        beat(n * CHARGE, L.DUMMY_CHARGES_GONE, function(w) set(def.buffs, nil, w.buffs) end)
         len = n * CHARGE + 0.7
     elseif def.kind == "buff" then
         beat(0, L.DUMMY_TRIGGERED:format(SHOWN), function(w, now) set(def.buffs, { expires = now + SHOWN, duration = SHOWN }, w.buffs) end)
@@ -252,7 +252,7 @@ end
 ----------------------------------------------------------------------
 -- The run
 ----------------------------------------------------------------------
-local run       -- { scenes, skipped, i, at, beat, gap, only, profile, played }
+local run       -- { scenes, skipped, i, at, beat, gap, only, profile }
 local panel     -- the caption: what is being staged, Next and Stop
 
 function Dummy:IsOn() return run ~= nil end
@@ -283,7 +283,7 @@ end
 
 local function build()
     local f = CreateFrame("Frame", nil, UIParent)
-    f:SetSize(400, 78)
+    f:SetSize(400, 92)
     -- up and to the left, clear of the alerts round the character; over the settings window when
     -- that is open, and it can be dragged out of the way
     f:SetPoint("TOP", UIParent, "TOP", -290, -130)
@@ -301,9 +301,9 @@ local function build()
     f.head:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -8)
     f.head:SetText(L.DUMMY_HEAD)
     f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    f.title:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -24)
+    f.title:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -30)       -- under the buttons: a set of alerts has a long name
     f.text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.text:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -42)
+    f.text:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -48)
     f.text:SetWidth(380)
     f.text:SetJustifyH("LEFT")
     f.text:SetWordWrap(true)
@@ -311,7 +311,14 @@ local function build()
     f.stop:SetPoint("TOPRIGHT", f, "TOPRIGHT", -8, -6)
     f.next = button(f, L.DUMMY_NEXT, function() Dummy:Next() end)
     f.next:SetPoint("RIGHT", f.stop, "LEFT", -6, 0)
-    f:SetScript("OnUpdate", function() Dummy:Update(GetTime()) end)
+    -- a scene that fails ends the run (and is reported once) instead of failing every frame
+    f:SetScript("OnUpdate", function()
+        local ok, err = pcall(Dummy.Update, Dummy, GetTime())
+        if ok then return end
+        Dummy:Stop()
+        local handler = geterrorhandler and geterrorhandler()
+        if handler then pcall(handler, "Rageborn: " .. tostring(err)) end
+    end)
     f:SetScript("OnEvent", onEvent)
     pcall(f.RegisterEvent, f, "PLAYER_DEAD")
     pcall(f.RegisterEvent, f, "PLAYER_ENTERING_WORLD")
@@ -338,10 +345,13 @@ local function open(now)
     local i = run.i + 1
     if i > #run.scenes then
         if not run.only then return false end
-        i = 1               -- one alert's scene plays until it is stopped
+        -- one alert's scene plays until it is stopped, each time from its settings as they are
+        -- now (a threshold, the stance hint); switched off meanwhile, the run is over
+        local scenes = Dummy:Scenes(run.only)
+        if #scenes == 0 then return false end
+        run.scenes, i = scenes, 1
     end
     run.i, run.at, run.beat, run.gap = i, now, 0, nil
-    run.played = math.max(run.played, i)
     world = fresh()
     ns.Engine:Stage({ keys = run.scenes[i].keys, detect = STAND_IN })
     -- as on a new target: an alert that was up a moment ago in another scene pops and sounds as new
@@ -396,9 +406,9 @@ function Dummy:Start(only)
         return L["DUMMY_SKIP_" .. why]:format(name(only))
     end
     local now = GetTime()
-    ns.Engine:Test(false)       -- the show of everything at once and the staged fight don't mix
-    run = { scenes = scenes, skipped = skipped, i = 0, played = 0, only = only, profile = ns.DB:Current() }
     panel = panel or build()
+    ns.Engine:Test(false)       -- the show of everything at once and the staged fight don't mix
+    run = { scenes = scenes, skipped = skipped, i = 0, only = only, profile = ns.DB:Current() }
     panel:Show()
     panel.title:SetText("")
     panel.text:SetText("")

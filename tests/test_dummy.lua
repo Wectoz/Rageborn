@@ -13,8 +13,12 @@ for _, f in ipairs({"Locale.lua", "Data.lua", "Database.lua", "ArtList.lua", "Pa
 local E, DB, A, D, Data, L, O = ns.Engine, ns.DB, ns.Alerts, ns.Dummy, ns.Data, ns.L, ns.Options
 
 local said, told, log = {}, {}, {}
+local refreshInside = false     -- a subscriber that asks the engine for a refresh while it is being told
 ns.Say = function(text) said[#said + 1] = text end
-E:Subscribe(function(key, shown, info) told[key] = shown and info or nil; log[#log + 1] = { key = key, shown = shown, info = info, at = Stub.now } end)
+E:Subscribe(function(key, shown, info)
+  told[key] = shown and info or nil; log[#log + 1] = { key = key, shown = shown, info = info, at = Stub.now }
+  if refreshInside and shown then refreshInside = false; E:Refresh() end
+end)
 E:Subscribe(function(key, shown, info) A:OnAlert(key, shown, info) end)
 
 -- The game as it is while the run plays: nothing usable, nothing on anyone, unless a test says so.
@@ -90,6 +94,19 @@ T("the stand-in answers everything the engine asks the game", function()
   local n = 0
   for fn in pairs(asked) do n = n + 1; assert(type(D.STAND_IN[fn]) == "function", "no stand-in for Detect." .. fn) end
   assert(n >= 18, n) end),
+
+T("every text the dummy run can say exists", function()
+  for line in io.lines("Rageborn/Dummy.lua") do
+    for key in line:gmatch("L%.([A-Z][A-Z_a-zA-Z]+)") do assert(rawget(L, key), key) end
+  end
+  for _, why in ipairs({ "stopped", "done", "attacked", "dead", "zone", "test", "profile" }) do assert(rawget(L, "DUMMY_OFF_" .. why), why) end
+  for _, why in ipairs({ "off", "unknown", "defensive" }) do assert(rawget(L, "DUMMY_LEFT_" .. why) and rawget(L, "DUMMY_SKIP_" .. why), why) end
+  for _, def in ipairs(Data.ALERTS) do
+    if def.kind == "usable" and def.window then assert(rawget(L, "DUMMY_PROC_" .. def.proc), def.key) end
+    for _, kinds in pairs(def.needs or {}) do
+      for _, kind in ipairs(kinds) do assert(rawget(L, "DUMMY_KIND_" .. kind), kind) end
+    end
+  end end),
 
 T("every alert has a scene in which the engine itself shows it, with a caption in plain words", function()
   local scenes, skipped = D:Scenes()
@@ -249,7 +266,10 @@ T("a scene of the same alert leaves what the engine really knew about it alone: 
   E:OnCast(11597, Stub.now); E:Tick(Stub.now); assert(told.sunder.stacks == 1)
   -- what can't be read is kept as it last really was, not as the scene had it
   reset(); fake.usable = nil; E:Tick(Stub.now); assert(told.execute == nil)
-  D:Start("execute"); play(2); assert(told.execute); D:Stop(); E:Tick(Stub.now); assert(told.execute == nil) end),
+  D:Start("execute"); play(2); assert(told.execute); D:Stop(); E:Tick(Stub.now); assert(told.execute == nil)
+  -- nor when a subscriber makes the engine look again in the middle of a scene
+  refreshInside = true; D:Start("execute"); play(2); assert(told.execute and not refreshInside)
+  D:Stop(); E:Tick(Stub.now); assert(told.execute == nil and ns.Detect.IsKnown ~= D.STAND_IN.IsKnown) end),
 
 T("the fight as it is goes on being read while a run plays: a shout seen then is known after it", function()
   DB:Alert("battleShout").threshold = 3
@@ -290,8 +310,12 @@ T("/rb dummy starts and stops; a word picks one alert, which repeats; next skips
   local from = #log
   play(12); for i = from + 1, #log do if log[i].key == "execute" and log[i].shown then shows = shows + 1 end end
   assert(shows >= 2 and D:IsOn())                                     -- round and round
-  D:Command("low health"); play(1.2); assert(told.lowHealth and told.execute == nil)   -- another one takes over
-  D:Command("nonsense"); assert(saidLike("No alert called 'nonsense'") and D:IsOn())
+  DB:Alert("execute").enabled = false; play(6); assert(not D:IsOn())  -- switched off while it repeats: over
+  D:Command("low health"); play(1.2); assert(told.lowHealth and told.execute == nil)
+  DB:Alert("lowHealth").threshold = 80; play(5.2)                     -- its settings as they are now, each time round
+  assert(told.lowHealth and told.lowHealth.health == 70, told.lowHealth and told.lowHealth.health)
+  D:Command("exec"); assert(not D:IsOn() and saidLike("switched off"))   -- another alert takes over, or says why it can't
+  D:Command("sunder"); D:Command("nonsense"); assert(saidLike("No alert called 'nonsense'") and D:IsOn())    -- a typo leaves the run alone
   D:Command("stop"); D:Command(""); play(1.2)
   local first = panel().title.calls.SetText[1]; assert(first:find("1 of"))
   D:Command("next"); play(0.2); assert(panel().title.calls.SetText[1]:find("2 of"), panel().title.calls.SetText[1])

@@ -453,12 +453,18 @@ end
 function Engine:IsStaged() return stage ~= nil end
 
 -- Runs fn inside the scene and always comes back out of it, whatever fn does.
+-- Already inside (a subscriber that asks for a refresh while it is told): fn simply runs there;
+-- swapping twice would put the scene's answers into the engine's own memory.
 local report
+local inside = false
 local function inScene(scene, fn, ...)
+    if inside then return fn(...) end
     local real = ns.Detect
+    inside = true
     swap(scene); ns.Detect = scene.detect
     local ok, err = pcall(fn, ...)
     ns.Detect = real; swap(scene)
+    inside = false
     if not ok then report(err) end
 end
 
@@ -507,6 +513,7 @@ end
 
 function Engine:Tick(now)
     if not stage then return tell(self, now) end
+    if inside then return tell(self, now, stage.keys) end
     -- the fight as it is: read, remembered and told to nobody
     local D = ns.Detect
     if D and D.Begin then D.Begin() end
