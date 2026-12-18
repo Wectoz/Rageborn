@@ -20,6 +20,8 @@ Checked outside the game on 2026-12-18: every spell, buff and sound the alerts u
 - [ ] Open the colour wheel on Execute, click Revenge in the list, pick a colour: Execute changes, Revenge doesn't. Cancel puts Execute back.
 - [ ] Leave a fight with health under the threshold and a sound set on Low health: it sounds once as the fight ends.
 - [ ] Stance hint is offered on Overpower and Revenge only.
+- [ ] `/rb test` with "Show the icon on every alert" ticked: the icons of the procs around the character stand side by side in the middle, none on another. Move one proc away with `/rb move`: the others close up.
+- [ ] Gore Drinker on its sigil with Icon, Name and Timer ticked, in a fight: the three gems stand above the icon, not on it.
 - [ ] Execute, Interrupt, Low health, Rend missing: the Timer box is greyed, and `/rb test` shows no countdown on them. Overpower, Revenge, Shield Wall and Sunder Armor still count down.
 - [ ] Gore Drinker on Arcs, on its game piece and on its sigil, with Icon, Name and Timer ticked: gems, icon, time and name each have their own line.
 - [ ] A painted or sigil design with Icon ticked, proc open in the wrong stance: the stance icon stands beside the spell icon, not on it.

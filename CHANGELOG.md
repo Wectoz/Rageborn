@@ -8,6 +8,7 @@ The release workflow takes the section for the version it builds as the release 
 - The screen-edge design can show icon, name and timer as well, under your character.
 - Alerts with no time to count (Execute, Interrupt, Low health, a missing debuff) no longer show a made-up timer in test mode and in previews, and their Timer box is greyed.
 - Icon, timer, name, stack gems and the stance hint no longer land on each other in the arcs, game art, painted and sigil designs.
+- When several procs are up at once, their icons, times and names now stand side by side instead of on top of each other. Gore Drinker's gems no longer cover them on a sigil, painted art or Screen edges.
 - Low health now plays its sound when you leave a fight with your health still low. In a fight it can't: the game hides your health from addons there.
 - The colour wheel always changes the alert you opened it on, also if you click another alert while it is open. The Stance hint box is gone from alerts that never show a hint (Execute, Shield Block, Berserker Rage: fear, Taunt).
 - An alert's page now says so when its sound is silent because Play sounds is off, when Low health can't sound in a fight, and when Tint shows no change because the alert's colour is the design's own.

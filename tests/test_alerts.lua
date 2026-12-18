@@ -145,7 +145,10 @@ return {
   reset(); local part, place = {}, nil
   local call = ns.Styles.Call
   ns.Styles.Call = function(s, method, a, b, ...)
-    if method == "SetPart" then part[a] = b elseif method == "SetPlace" then place = a end
+    -- Overpower's own: applying it lets the alerts up beside it make room, and they are applied too
+    if s == A:Style("overpower") then
+      if method == "SetPart" then part[a] = b elseif method == "SetPlace" then place = a end
+    end
     return call(s, method, a, b, ...)
   end
   local o, p = DB:Alert("overpower"), DB:Profile()
@@ -322,5 +325,32 @@ return {
   A:OnAlert("lowHealth", true, { threshold = 35 }); assert(#played == 1 and played[1] == 8960) -- the fight is over and health is low
   A:OnAlert("lowHealth", true, { threshold = 35, spellID = 871 }); assert(#played == 1)        -- still the same warning
   A:OnAlert("lowHealth", false); ns.Detect = nil end},
+{"icons, times and names of alerts that are up together at the screen's centre stand side by side, and under Gore Drinker's gems", function()
+  reset()
+  local function iconAt(key) local p = A:Style(key).icon.calls.SetPoint; return p[4], p[5] end
+  for _, k in ipairs({"overpower", "execute", "enrage"}) do DB:Alert(k).showIcon = true; A:Apply(k) end
+  A:OnAlert("overpower", true, { spellID = 7384 }); assert(iconAt("overpower") == 0)             -- alone: where the design puts it
+  A:OnAlert("execute", true, { spellID = 5308 }); A:OnAlert("enrage", true, { spellID = 12317 })
+  -- in the list's order, 110 px apart on screen whatever each alert's size
+  local so, se, sn = DB:Alert("overpower").size, DB:Alert("execute").size, DB:Alert("enrage").size
+  assert(math.abs(iconAt("overpower") * so + 110) < 1e-6 and math.abs(iconAt("execute") * se) < 1e-6 and math.abs(iconAt("enrage") * sn - 110) < 1e-6)
+  DB:Alert("revenge").enabled = true; A:OnAlert("revenge", true, { spellID = 6572 })              -- art only: it takes no place in the row
+  assert(math.abs(iconAt("execute") * se) < 1e-6)
+  DB:Alert("execute").x = 200; A:Apply("execute")                                                -- moved by the player: left alone, the others close up
+  assert(iconAt("execute") == 0 and math.abs(iconAt("overpower") * so + 55) < 1e-6 and math.abs(iconAt("enrage") * sn - 55) < 1e-6)
+  A:OnAlert("enrage", false); Stub.now = 101; A:Update(101, 0.02); A:OnAlert("execute", false); A:OnAlert("revenge", false)
+  assert(iconAt("overpower") == 0)
+  -- a ring is its icon: it never leaves its ring, and takes no place in the row
+  local r = DB:Alert("revenge"); r.style, r.showIcon = "ring", true; A:Apply("revenge"); Stub.now = 110; A:OnAlert("revenge", true, { spellID = 6572 })
+  assert(iconAt("revenge") == 0 and iconAt("overpower") == 0); A:OnAlert("revenge", false); A:OnAlert("overpower", false)
+  -- Gore Drinker on its sigil: small (65 %), its gems at their own size 37 px lower. The details go under them
+  local g = DB:Alert("goreDrinker"); g.style, g.showIcon = "sigil:goreDrinker", true; A:Apply("goreDrinker")
+  assert(g.size == 0.65 and g.gemY == -37)
+  local s = A:Style("goreDrinker"); local _, y = iconAt("goreDrinker")
+  local iconTop, gemFoot = (y + s.icon.calls.SetSize[2] / 2) * g.size, s.gems.y * g.size + g.gemY - 13      -- on screen
+  assert(iconTop <= gemFoot, iconTop .. " over " .. gemFoot)
+  assert(s.timer.calls.SetPoint[5] - s.icon.calls.SetPoint[5] == -30 and s.name.calls.SetPoint[5] - s.icon.calls.SetPoint[5] == -48)   -- as one block
+  -- Overpower has no gems: its sigil's details stay where the design puts them
+  local o = DB:Alert("overpower"); o.style = "sigil:overpower"; A:Apply("overpower"); _, y = iconAt("overpower"); assert(y == -128) end},
 
 }

@@ -18,6 +18,8 @@ local FADE_FLOOR = 0.4      -- how strong a lasting effect still is in its last 
 local AGAIN = 2             -- an alert back this soon after it went is the same one: no second pop or sound
 local STANCE_SPELL = { 2457, 71, 2458 }     -- battle, defensive, berserker
 local NO_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
+local GEM_HALF, GEM_COLUMN = 13, 60       -- half a stack gem's height; how far aside gems still stand over the details
+local DETAIL_STEP = 110                   -- between the icons of alerts up together, on screen
 
 local alerts, previews = {}, {}
 
@@ -125,6 +127,16 @@ local function apply(a)
             a.style.gems:SetScale(1 / scale)
             a.style.gems:SetOffset((opt.gemX or 0) / scale, (opt.gemY or 0) / scale)
         end
+        -- Icon, time and name as one block: beside those of the alerts up with it (a.shift, from
+        -- arrange), and where the design draws them under the stack gems, under the gems as they
+        -- stand on screen (their own size and place don't follow the alert's size).
+        local st, drop = a.style, 0
+        local counts = Data.BY_KEY[a.key].maxStacks or Data.BY_KEY[a.key].cap
+        if st.underGems and st.gems and counts and math.abs(opt.gemX or 0) < GEM_COLUMN then
+            local foot = st.gems.y + ((opt.gemY or 0) - GEM_HALF - 2) / scale
+            drop = math.min(0, foot - st.iconTop)
+        end
+        if st.freeDetails then Styles.Call(st, "SetDetails", (a.shift or 0) / scale, drop) end
     end
     local s, c, all = a.style, opt.color, ns.DB:Profile()
     -- a sigil piece wears its own colour until the player tints it: its own switch, so the
@@ -232,6 +244,17 @@ local function atHome(key)
     local opt, def = ns.DB:Alert(key), ns.DB.Defaults().alerts[key]
     return opt and def and opt.x == def.x and opt.y == def.y and artStyle(key) ~= nil
 end
+-- At the screen's centre now: a design that fills the screen, or an alert the player left in the
+-- middle that hasn't been lifted to make room above the head.
+local function centred(a)
+    local opt = ns.DB:Alert(a.key)
+    return a.style.fullScreen or (opt.x == 0 and opt.y == 0 and (a.lift or 0) == 0)
+end
+-- Whether the alert draws anything but its art: an icon, a name, or a time it has to count.
+local function detailed(def)
+    local opt, all = ns.DB:Alert(def.key), ns.DB:Profile()
+    return opt.showIcon or all.iconAll or opt.showName or ((opt.showTimer or all.timerAll) and Data.Timed(def)) or false
+end
 local function arrange()
     local n = 0
     for _, key in ipairs(ABOVE) do
@@ -247,6 +270,23 @@ local function arrange()
     if low then
         local wide = up(low) and up(alerts.execute) and atHome("lowHealth") and atHome("execute") and WIDE or 1
         if low.wide ~= wide then low.wide = wide; apply(low) end
+    end
+    -- Icons, times and names of alerts whose design stands at the screen's centre would be drawn
+    -- on each other: side by side instead, in the list's order. One row for the designs that
+    -- draw them at the centre, one for those that draw them under the character.
+    local rows, slot = { centre = {}, under = {} }, {}
+    for _, def in ipairs(Data.ALERTS) do
+        local a = alerts[def.key]
+        if up(a) and a.style and a.style.freeDetails and centred(a) and detailed(def) then
+            local row = rows[a.style.underGems and "under" or "centre"]
+            row[#row + 1] = a
+            slot[a] = { row, #row }
+        end
+    end
+    for _, a in pairs(alerts) do
+        local s = slot[a]
+        local shift = s and (s[2] - (#s[1] + 1) / 2) * DETAIL_STEP or 0
+        if (a.shift or 0) ~= shift then a.shift = shift; apply(a) end
     end
 end
 
@@ -321,6 +361,9 @@ function Alerts:OnSpells()
     for _, a in pairs(alerts) do a.shownInfo = nil end
     for _, a in ipairs(previews) do a.info = previewInfo(a.key, a.info.stacks) end
 end
+
+-- The design an alert is drawn in now (for the tests).
+function Alerts:Style(key) return alerts[key] and alerts[key].style end
 
 function Alerts:Frame(key)
     if not alerts[key] then

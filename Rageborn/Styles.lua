@@ -30,6 +30,10 @@ local ADDON, ns = ...
 --   SetPlace(place)               painted art: "auto" (as designed) | "sides" | "top"
 --   SetHint(texture | nil)        a small icon of the stance to switch to
 --   SetPart(part, shown)          part = "icon" | "timer" | "name"
+--   SetDetails(dx, dy)            icon, time and name as one block, moved from where the design
+--                                 puts them (alerts up together make room for each other). Used
+--                                 only where style.freeDetails says they stand free of the art;
+--                                 in a ring, a frame or a bar the icon is the design
 --   SetName(text)
 --   Animate(elapsed, t)           every frame while shown; t = seconds since shown
 -- Callers go through Styles.Call, so a style only implements what it draws.
@@ -371,6 +375,17 @@ local function Base(f, ctx, o)
     function s.SetPart(part, shown)
         for _, region in ipairs(s.parts[part] or {}) do region:SetShown(shown) end
     end
+    -- Icon, time and name as one block. iconTop: the block's top edge as built, for a design
+    -- that draws it under the stack gems (underGems).
+    local home = { icon = { o.iconX or 0, o.iconY or 0 }, timer = { o.timerX or 0, o.timerY or -52 }, name = { 0, o.nameY or -72 } }
+    s.iconTop = (o.iconY or 0) + (o.icon or 0) / 2
+    s.dx, s.dy = 0, 0
+    function s.SetDetails(dx, dy)
+        s.dx, s.dy = dx or 0, dy or 0
+        for part, at in pairs(home) do
+            if s[part] then s[part]:SetPoint("CENTER", f, "CENTER", at[1] + s.dx, at[2] + s.dy) end
+        end
+    end
     return s
 end
 
@@ -508,6 +523,7 @@ end
 -- position; icon, timer and name stand under the character, as with painted art.
 local function BuildVignette(f, ctx)
     local s = Base(f, ctx, { icon = 36, iconY = -120, timerY = -150, nameY = -168, stackY = -88 })
+    s.freeDetails, s.underGems = true, true
     local host = CreateFrame("Frame", nil, f)
     host:SetAllPoints(UIParent)
     host:SetFrameStrata("BACKGROUND")
@@ -592,6 +608,7 @@ local function BuildArt(file)
     return function(f, ctx)
         -- the gems sit under the character's feet, between the two pieces
         local s = Base(f, ctx, { icon = 40, nameY = -70, stackY = -88, gemSize = 26 })     -- the name clear of the gems
+        s.freeDetails = true
         -- The game draws these pieces solid (alpha), not as light: red stays red, steel stays grey.
         local top = TOP[file]
         local W, H = top and 256 or 128, top and 128 or 256
@@ -771,12 +788,15 @@ local function BuildPainted(entry)
         -- icon, timer and name under the character's feet, the icon off by default; the stack
         -- gems above them
         local s = Base(f, ctx, { icon = 36, iconY = -128, timerY = -158, nameY = -176, hintX = 0, hintY = -128, stackY = -96 })
+        s.freeDetails, s.underGems = true, true
         -- the stance hint stands where the icon would, and beside it once the icon is shown
-        local setPart = s.SetPart
+        local setPart, setDetails, iconShown = s.SetPart, s.SetDetails, false
+        local function placeHint() s.hint:SetPoint("CENTER", f, "CENTER", (iconShown and 34 or 0) + s.dx, -128 + s.dy) end
         function s.SetPart(part, shown)
             setPart(part, shown)
-            if part == "icon" then s.hint:SetPoint("CENTER", f, "CENTER", shown and 34 or 0, -128) end
+            if part == "icon" then iconShown = shown and true or false; placeHint() end
         end
+        function s.SetDetails(dx, dy) setDetails(dx, dy); placeHint() end
         -- two pieces: left and right of the character, or the first one alone above it
         local left, right = Tex(f, file, w, h, "ARTWORK"), Tex(f, file, w, h, "ARTWORK")
         local art = { left, right }
