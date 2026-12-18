@@ -270,6 +270,23 @@ return {
   local z = world.calls.SetScale[1]
   assert(math.abs(frame.calls.SetSize[1] * z - 300) < 0.01 and math.abs(frame.calls.SetSize[2] * z - 276) < 0.01)
   RagebornDB = nil; DB:Init("Bob-Realm") end},
+{"a stage shows the forest scene unstretched and the warrior figure, from textures the game can read", function()
+  RagebornDB = nil; DB:Init("Bob-Realm"); O:Open(); O:Select("alert", "overpower")
+  local frame, world = stagePreview("overpower")
+  local st = rawget(world, "parent")
+  local scene, figure = rawget(st, "scene"), rawget(st, "figure")
+  assert(scene.calls.SetTexture[1]:match("Textures\\stage$") and figure.calls.SetTexture[1]:match("Textures\\figure$"))
+  assert(figure.calls.SetPoint[2] == world and scene.calls.SetAllPoints[1] == st)   -- the figure zooms with the design, the scene does not
+  local c = scene.calls.SetTexCoord                               -- 300 x 276: the middle 92 % of the square scene's height
+  assert(c[1] == 0 and c[2] == 1 and math.abs(c[3] - 0.04) < 1e-9 and math.abs(c[4] - 0.96) < 1e-9)
+  local s = figure.calls.SetSize; assert(math.abs(s[1] / s[2] - 128 / 189) < 0.01)   -- drawn at the picture's own shape
+  for name, size in pairs({ stage = { 256, 256 }, figure = { 128, 256 } }) do
+    local f = assert(io.open("Rageborn/Media/Textures/" .. name .. ".tga", "rb"), name .. " missing")
+    local d = f:read(18); local len = f:seek("end"); f:close()
+    local w, h = d:byte(13) + d:byte(14) * 256, d:byte(15) + d:byte(16) * 256
+    assert(d:byte(3) == 2 and d:byte(17) == 32 and w == size[1] and h == size[2] and len == 18 + w * h * 4, name)
+  end
+  RagebornDB = nil; DB:Init("Bob-Realm") end},
 {"gallery tiles are 190 wide, three to a row, each on a stage of its own; the current design is marked", function()
   RagebornDB = nil; DB:Init("Bob-Realm"); O:Open(); O:Select("gallery", "overpower")
   local tiles, xs = {}, {}

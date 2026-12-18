@@ -445,12 +445,14 @@ local function Confirm(text, accept, fn)
 end
 
 ----------------------------------------------------------------------
--- The stage: a design at its true proportions around a dark figure
+-- The stage: a design at its true proportions around a warrior, in a dark forest
 ----------------------------------------------------------------------
+local TEX = "Interface\\AddOns\\Rageborn\\Media\\Textures\\"
 -- The figure, in the alert's own units around its centre (where the character stands on
--- screen): x, y, width, height. Head, neck, chest, arms, legs.
-local FIGURE = { { 0, 56, 26, 28 }, { 0, 39, 10, 6 }, { 0, 8, 54, 58 }, { -34, 2, 12, 62 }, { 34, 2, 12, 62 },
-                 { -14, -61, 22, 80 }, { 14, -61, 22, 80 } }
+-- screen): x, y, width, height. Its picture fills rows FIGURE_TOP to FIGURE_BOTTOM of a
+-- 128 x 256 texture (tools/gen_stage.py).
+local FIGURE = { 0, -15.5, 116, 171 }
+local FIGURE_TOP, FIGURE_BOTTOM = 33 / 256, 222 / 256
 -- How far a design reaches from its centre: side art stands SIDE_REACH away and top art
 -- TOP_REACH up, both times the spread, and is up to ART_HALF across from its own middle;
 -- icon, timer and name stay within CENTRE_W x CENTRE_H.
@@ -469,15 +471,23 @@ local function Stage(parent, x, y, w, h)
     local st = CreateFrame("Frame", nil, parent)
     At(st, parent, x, y, w, h)
     st:SetClipsChildren(true)       -- nothing is meant to reach the edge; a design that does stops there
+    -- The scene is square and does not zoom; a stage of another shape shows its middle band,
+    -- so it is never stretched.
+    local scene = st:CreateTexture(nil, "BACKGROUND")
+    scene:SetTexture(TEX .. "stage")
+    scene:SetAllPoints(st)
+    local cut = (1 - math.min(w / h, h / w)) / 2
+    if w >= h then scene:SetTexCoord(0, 1, cut, 1 - cut) else scene:SetTexCoord(cut, 1 - cut, 0, 1) end
+    st.scene = scene
     local world = CreateFrame("Frame", nil, st)
     world:SetSize(2, 2)
     world:SetPoint("CENTER", st, "CENTER", 0, 0)
-    for _, part in ipairs(FIGURE) do            -- on the world itself: the preview, its child, draws over it
-        local t = world:CreateTexture(nil, "BACKGROUND")
-        t:SetColorTexture(C.control[1], C.control[2], C.control[3], 1)
-        t:SetSize(part[3], part[4])
-        t:SetPoint("CENTER", world, "CENTER", part[1], part[2])
-    end
+    local figure = world:CreateTexture(nil, "BACKGROUND")   -- on the world itself: the preview, its child, draws over it
+    figure:SetTexture(TEX .. "figure")
+    figure:SetTexCoord(0, 1, FIGURE_TOP, FIGURE_BOTTOM)
+    figure:SetSize(FIGURE[3], FIGURE[4])
+    figure:SetPoint("CENTER", world, "CENTER", FIGURE[1], FIGURE[2])
+    st.figure = figure
     st.world = world
     local sideW, sideH = reach(true, 1)
     local closest = math.min(w / 2 / sideW, h / 2 / sideH)     -- every design at its defaults is seen from here
