@@ -45,6 +45,13 @@ return {
   DB:Profile().critChannel = "Dialog"; S.OnCombat("target", "WOUND", "CRITICAL", 12); assert(channel == "Dialog")   -- its volume: that channel's
   for _, k in ipairs(S.CHANNELS) do assert(rawget(ns.L, "OPT_CHANNEL_" .. k), k) end
   DB:Profile().critChannel = "Master" end},
+{"no crit sound while the addon is switched off, nor for a hit a friendly target took", function()
+  reset(); local S = ns.Sounds; DB:Profile().critSound = "bell"
+  DB:Profile().enabled = false; S.OnCombat("target", "WOUND", "CRITICAL", 30); assert(#played == 0)
+  DB:Profile().enabled = true
+  UnitCanAttack = function() return false end; S.OnCombat("target", "WOUND", "CRITICAL", 31); assert(#played == 0)
+  UnitCanAttack = function() return Stub.secret() end; S.OnCombat("target", "WOUND", "CRITICAL", 32); assert(#played == 1)   -- can't tell: plays
+  UnitCanAttack = nil end},
 {"every sound is off in a new profile; the sounds switch silences everything but a try-out", function()
   RagebornDB = nil; DB:Init("Bob-Realm")
   assert(DB:Profile().critSound == "none" and DB:Profile().sounds == false and DB:Alert("overpower").sound == "none")
@@ -66,7 +73,20 @@ return {
   Stub.now = 101.05; A:OnAlert("overpower", false)   -- told twice: the fade doesn't restart
   A:Update(101.1, 0.1); assert(f.shown == true and alpha("overpower") < 0.6)
   A:Update(101.3, 0.2); assert(f.shown == false)
-  Stub.now = 102; A:OnAlert("overpower", true, { spellID = 7384 }); assert(f.shown == true and #played == 2) end},
+  Stub.now = 102; A:OnAlert("overpower", true, { spellID = 7384 }); assert(f.shown == true and #played == 1)   -- back within 2 s: the same alert
+  Stub.now = 103; A:OnAlert("overpower", false); A:Update(103.3, 0.3); assert(f.shown == false)
+  Stub.now = 106; A:OnAlert("overpower", true, { spellID = 7384 }); assert(f.shown == true and #played == 2) end},
+{"an alert that flickers (gone and back within two seconds) neither sounds nor pops again", function()
+  reset(); DB:Alert("execute").sound = "readyCheck"
+  Stub.now = 200; A:OnAlert("execute", true, { spellID = 5308 }); assert(#played == 1)
+  A:Update(201, 0.05); local f = A:Frame("execute")
+  for t = 201, 205, 0.5 do                      -- rage dips under the cost and comes back, again and again
+    Stub.now = t; A:OnAlert("execute", false); Stub.now = t + 0.1; A:OnAlert("execute", true, { spellID = 5308 })
+  end
+  A:Update(205.2, 0.05); assert(#played == 1 and f.shown == true)
+  Stub.now = 206; A:OnAlert("execute", false); A:OnTarget()        -- another target: its alert is a new one
+  Stub.now = 206.5; A:OnAlert("execute", true, { spellID = 5308 }); assert(#played == 2)
+  Stub.now = 100 end},
 {"a lasting effect holds still and dims as its time runs out, down to 40%; it pulses only when asked; a proc pulses", function()
   reset(); A:OnAlert("shieldWall", true, { spellID = 871, expires = 112, duration = 12 })
   assert(DB:Alert("shieldWall").pulse == false and DB:Alert("overpower").pulse == true)
@@ -84,7 +104,7 @@ return {
   local made, real = {}, CreateFrame
   CreateFrame = function(...) local w = real(...); made[#made + 1] = w; return w end
   local answer = 0.25
-  ns.Detect = { HealthAlpha = function(_, threshold) assert(threshold == 35); return answer end }
+  ns.Detect = { HealthAlpha = function(_, threshold) assert(threshold == 35); return answer ~= nil, answer end }
   local function body() for _, w in ipairs(made) do if rawget(w, "veiled") then return w end end end
   A:OnAlert("lowHealth", true, { veiled = true, threshold = 35 }); assert(#played == 0)
   local first = body(); assert(first and first.calls.SetAlpha[1] == 0)                           -- unseen from the first frame
@@ -112,7 +132,7 @@ return {
   o.onScreen = false; A:Apply("racial"); assert(f.shown == false)
   local p = A:Preview("racial", widget()); A:Update(101, 0.02)             -- the settings preview still draws
   assert(p.shown == true and p.calls.SetAlpha[1] > 0.8)
-  tell("racial", false); A:Update(102, 0.02); tell("racial", true, { spellID = 20589 })
+  tell("racial", false); A:Update(102, 0.02); Stub.now = Stub.now + 5; tell("racial", true, { spellID = 20589 }); Stub.now = Stub.now - 5
   assert(f.shown == false and #played == 2) end},
 {"position is the saved offset from the screen centre whatever the size", function()
   reset(); local o = DB:Alert("execute"); o.x, o.y, o.size = 100, -50, 2; DB:Profile().scale = 1

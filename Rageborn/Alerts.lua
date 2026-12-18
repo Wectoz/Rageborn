@@ -12,6 +12,7 @@ ns.Alerts = Alerts
 
 local POP, FADE, BREATH, URGENT = 0.15, 0.2, 1.6, 0.5
 local FADE_FLOOR = 0.4      -- how strong a lasting effect still is in its last moment
+local AGAIN = 2             -- an alert back this soon after it went is the same one: no second pop or sound
 local STANCE_SPELL = { 2457, 71, 2458 }     -- battle, defensive, berserker
 local NO_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 
@@ -109,8 +110,9 @@ local function draw(a, info, now, elapsed, fade)
     -- Veiled (low health in a fight): the client sets the body's opacity from your health. If it
     -- won't, the alert stays unseen rather than showing through the whole fight.
     if info.veiled then
-        local seen = ns.Detect.HealthAlpha("player", info.threshold or 0)
-        if seen == nil or not pcall(a.body.SetAlpha, a.body, seen) then a.body:SetAlpha(0) end
+        -- the answer may be hidden: it goes to SetAlpha as it came, never looked at here
+        local ok, seen = ns.Detect.HealthAlpha("player", info.threshold or 0)
+        if not ok or not pcall(a.body.SetAlpha, a.body, seen) then a.body:SetAlpha(0) end
         a.body.veiled = true        -- on the body: each design the alert has used has its own
     elseif a.body.veiled then
         a.body:SetAlpha(1)
@@ -143,11 +145,16 @@ function Alerts:Update(now, elapsed)
     end
 end
 
+-- Another target: what appears now is about another enemy, so it pops and sounds as new.
+function Alerts:OnTarget()
+    for _, a in pairs(alerts) do a.wentAt = nil end
+end
+
 -- The engine's news about one alert.
 function Alerts:OnAlert(key, shown, info)
     local a = alerts[key]
     if not shown then
-        if a and a.info and not a.hiddenAt then a.hiddenAt = GetTime() end
+        if a and a.info and not a.hiddenAt then a.hiddenAt = GetTime(); a.wentAt = a.hiddenAt end
         return
     end
     if not a then
@@ -155,12 +162,17 @@ function Alerts:OnAlert(key, shown, info)
         a = alerts[key]
     end
     if not a.info or a.hiddenAt then          -- it appears: pop, and the sound once
-        a.since, a.hiddenAt = GetTime(), nil
+        -- Back within a moment (rage dipped under the cost, one read was refused): it never
+        -- really went, so it neither pops nor sounds again.
+        local now = GetTime()
+        local back = a.wentAt ~= nil and now - a.wentAt < AGAIN
+        a.hiddenAt = nil
+        if not back or not a.since then a.since = now end
         Styles.Call(a.style, "SetStacks", nil)    -- a new application counts its parts afresh
         a.shownInfo = nil
         a.frame:SetShown(not a.off)
         if info.veiled then a.body:SetAlpha(0); a.body.veiled = true     -- unseen until the client has had its say
-        else ns.Sounds.Play(ns.DB:Alert(key).sound) end
+        elseif not back then ns.Sounds.Play(ns.DB:Alert(key).sound) end
     end
     a.info = info
 end

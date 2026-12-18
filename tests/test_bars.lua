@@ -38,9 +38,22 @@ local function eq(body, ...)
 end
 return {
 {"plain cast", function() eq("/cast Overpower", "overpower") end},
+{"the client's own words for the cast commands are read too, and /castrandom as a list", function()
+  eq("/wirken Overpower")                                   -- not known yet
+  SLASH_CAST1, SLASH_CAST2, SLASH_CASTSEQUENCE1 = "/cast", "/WIRKEN", "/zauberfolge"
+  eq("/wirken [stance:1] Overpower; Battle Stance", "overpower", "battle stance")
+  eq("/zauberfolge reset=5 Rend, Overpower", "rend", "overpower")
+  eq("/castrandom Rend, Revenge", "rend", "revenge")
+  SLASH_CAST1, SLASH_CAST2, SLASH_CASTSEQUENCE1 = nil, nil, nil end},
+{"every bar button is listed, with a spell on it or not", function()
+  fresh({ [1] = { "spell", 7384 } })
+  local n, has = 0, {}
+  for _, b in ipairs(Bars:Buttons()) do n = n + 1; has[b] = true end
+  assert(n == 7 and has[b1] and has[b3] and has[DominosActionButton7]) end},
 {"use and ranks", function() eq("/use Execute(Rank 3)", "execute") end},
 {"conditions and alternatives", function()
-  eq("/cast [stance:1] Overpower; [stance:2] Revenge", "overpower", "revenge") end},
+  eq("/cast [stance:1] Overpower; [stance:2] Revenge", "overpower", "revenge")
+  eq("/cast[stance:1] Overpower; Revenge", "overpower", "revenge") end},
 {"several condition blocks before one spell", function()
   eq("/cast [@mouseover,harm][@target] Taunt", "taunt") end},
 {"showtooltip and blank lines are ignored", function() eq("#showtooltip Charge\n\n/cast Charge", "charge") end},

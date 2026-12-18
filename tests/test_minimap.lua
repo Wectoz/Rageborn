@@ -12,7 +12,7 @@ local ns = Stub.load("Util.lua", {})
 for _, f in ipairs({"Locale.lua", "Data.lua", "Database.lua", "Minimap.lua"}) do Stub.load(f, ns) end
 local M, DB = ns.Minimap, ns.DB
 local tested, toggled = nil, 0
-ns.Engine = { Test = function(_, on) tested = on end }
+ns.Engine = { Test = function(_, on) tested = on end, IsTesting = function() return tested == true end }
 ns.Options = { Toggle = function() toggled = toggled + 1 end }
 local function near(a, b) return math.abs(a - b) < 0.001 end
 RagebornDB = nil; DB:Init("Bob-Realm")
@@ -46,7 +46,7 @@ return {
   assert(near(DB:Profile().minimap.angle, 90)) end},
 {"left click toggles the settings, right click test mode; the tooltip opens", function()
   b.scripts.OnClick(b, "LeftButton"); assert(toggled == 1 and tested == nil)
-  b.scripts.OnClick(b, "RightButton"); assert(tested == true and ns.testing == true)
+  b.scripts.OnClick(b, "RightButton"); assert(tested == true)
   b.scripts.OnClick(b, "RightButton"); assert(tested == false and toggled == 1)
   b.scripts.OnEnter(b); assert(GameTooltip.calls.AddLine[1] == ns.L.MINIMAP_DRAG); b.scripts.OnLeave(b) end},
 }

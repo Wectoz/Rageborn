@@ -45,7 +45,14 @@ local function windowOpt()
     end
     return w
 end
+-- These four files have Latin letters only (two of them Cyrillic too). Where the game's
+-- language is written otherwise, its own font is used: it has every letter the spell names need.
+local OWN_FONT = { koKR = true, zhCN = true, zhTW = true, ruRU = true }
 local function fontFile(title)
+    if OWN_FONT[GetLocale and GetLocale() or ""] and GameFontNormal then
+        local own = GameFontNormal:GetFont()
+        if type(own) == "string" then return own end
+    end
     local w = windowOpt()
     return FONT_FILE[title and w.headFont or w.textFont] or FONT_FILE[title and "morpheus" or "arial"]
 end
@@ -139,7 +146,8 @@ end
 local function Button(parent, x, y, w, label, onClick)
     local b = wheel(CreateFrame("Button", nil, parent), parent)
     At(b, parent, x, y, w, 26)
-    local fill, edge = Fill(b, C.control), Border(b, C.rule)
+    local fill = Fill(b, C.control)
+    Border(b, C.rule)
     b.text = Text(b, 13, C.ink)
     b.text:SetPoint("CENTER", b, "CENTER", 0, 0)
     b.text:SetText(label)
@@ -535,8 +543,7 @@ local function critItems() return ns.Sounds.CritList() end
 local function inCombat() return ns.Detect.InCombat() == true end
 
 local function toggleTest()
-    ns.testing = not ns.testing
-    ns.Engine:Test(ns.testing)
+    ns.Engine:Test(not ns.Engine:IsTesting())
     ns.Engine:Refresh()
 end
 
@@ -1320,7 +1327,8 @@ local function BuildProfiles()
     p.statusY = 445
     Rule(p, 200, 499, 640)
     p.Add(Button(p, 200, 511, 158, L.OPT_PROFILE_RESET, function()
-        Confirm(L.OPT_RESET_ASK:format(DB:Current()), L.OPT_RESET, function() run(DB.Reset) end)
+        local name = DB:Current()       -- the profile the question names; another in use by then: nothing
+        Confirm(L.OPT_RESET_ASK:format(name), L.OPT_RESET, function() if DB:Current() == name then run(DB.Reset) end end)
     end))
 
     local refreshControls = p.Refresh

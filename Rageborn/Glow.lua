@@ -177,9 +177,11 @@ local function evaluate()
     end
 end
 
--- Out of combat, makes the frame of every button an alert could light, so a proc in a fight
--- finds it ready.
+-- Out of combat, makes the frame of every bar button, so a proc in a fight finds it ready: also
+-- on a button that only gets the spell when a stance swap turns the bar's page. (A bar addon we
+-- can't list the buttons of: those an alert could light now.)
 local function prepare()
+    for _, button in ipairs(ns.Bars.Buttons and ns.Bars:Buttons() or {}) do glowFor(button) end
     for _, def in ipairs(Data.ALERTS) do
         for _, id in ipairs(def.spells or {}) do
             for _, button in ipairs(ns.Bars:ButtonsFor(id)) do glowFor(button) end

@@ -5,6 +5,33 @@ written, but no line was ticked as it went, so the whole list is still open. Wha
 lets an addon read in a fight is in `docs/probe-results.md`. Tick a line when it works; write what you saw next to one that doesn't. Parts 1 and 2 need no
 fighting; do them first, because an error at load makes the rest pointless.
 
+## Changed after the code review of 2026-12-18 (unseen in the client)
+
+Written and tested outside the game only. Check these first; `/rb status` in a fight says what the game hides.
+
+- [ ] `/rb status` out of a fight and in one: prints a line per read and no errors.
+- [ ] **Interrupt** on a caster mob: shows while it casts, not on a cast the game marks as uninterruptible. After Pummel it stays away for the cooldown (it used to come straight back when you know two ranks).
+- [ ] **Low health** in a fight: no Lua error (the hidden health answer is no longer compared with anything).
+- [ ] **Execute** with rage going up and down around its cost: one pop and one sound, not one per rage tick.
+- [ ] The alerts still feel instant: they are now worked out once a frame instead of on every event.
+- [ ] Swap stance in a fight so a bar page turns: the glow finds the button on the new page.
+- [ ] `/rb test`, then pull: test mode ends by itself. `/rb move` in a fight is refused. `/rb reset` asks first.
+- [ ] Overpower's stance hint goes away when you switch target.
+- [ ] Die, get raised in the fight: Battle Shout's reminder shows. Take a shout from someone before the pull: no reminder on the pull.
+- [ ] Sunder on a mob: the bar drains. With another warrior: their Sunder on a second mob shows 1 there, not your first mob's count.
+- [ ] A new profile's target bars (Sunder, Rend, Demo Shout, Thunder Clap) sit side by side in one row, don't overlap and are all on screen.
+- [ ] **Macros** (create each, try it on a dummy; the old ones you already made keep their old text until you delete and create them again):
+  - [ ] RB Charge: out of a fight in Berserker Stance it goes to Battle Stance, then charges. In a fight it goes to Berserker Stance, then intercepts.
+  - [ ] RB Charge Mouse: the same on the enemy under the mouse, and it no longer starts attacking your target.
+  - [ ] RB Shield Wall, Shield Block, Shield Bash with a two-hander on: a one-hander and the shield go on in one press. Does the ability fire on that press or the next?
+  - [ ] RB Weapon Swap: one-hander and shield; with Shift the two-hander.
+  - [ ] RB Death Wish and RB Reck Burst: both trinkets fire, with no error text for a trinket that can't be used.
+  - [ ] RB Victory Rush: never picks a new enemy without Shift.
+  - [ ] RB Taunts (Shift, Ctrl), RB Clap/Demo (Shift), RB Intercept, RB Mortal Strike / Bloodthirst / Shield Slam: offered for your talents, and work.
+  - [ ] On a character under level 30: RB Charge Only is offered, RB Charge is not.
+- [ ] Crit sound: silent with the addon switched off, and when your target is a friend.
+- [ ] On a German, French or Russian client: a macro written with the client's own word for /cast glows; on Russian, Korean or Chinese the settings window shows spell names, not boxes.
+
 ## Before you start
 
 - [ ] Run `./deploy.sh --probe`, log in on the warrior, enable **Rageborn** and **Rageborn Probe (throwaway)**.

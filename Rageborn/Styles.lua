@@ -33,7 +33,7 @@ local ADDON, ns = ...
 -- A definition says what its style supports: def.sides (two-sided: side and spread apply)
 -- and def.canPlace (it honours SetPlace).
 -- Never ask a texture for "TRILINEAR" filtering: it crashes the Forever client.
-local U, L = ns.U, ns.L
+local L = ns.L
 
 local Styles = {}
 ns.Styles = Styles

@@ -12,9 +12,11 @@ local HANDLE_W, HANDLE_H = 130, 20
 local on, startedTest = false, false
 local handles, watcher = {}, nil
 
+-- An alert whose spell the character doesn't have is never drawn: no handle for it either.
 local function movable(key)
-    local opt = ns.DB:Alert(key)
-    return opt.enabled and opt.onScreen ~= false and ns.Styles.Resolve(opt.style) ~= "vignette"
+    local opt, def = ns.DB:Alert(key), ns.Data.BY_KEY[key]
+    local has = def.kind == "lowHealth" or ns.Data.Known(def, ns.Detect.IsKnown) ~= nil
+    return has and opt.enabled and opt.onScreen ~= false and ns.Styles.Resolve(opt.style) ~= "vignette"
 end
 
 -- Puts every handle on its alert. Alerts that share a position get their handles stacked,

@@ -90,14 +90,15 @@ T("low health hidden in a fight: up but veiled while a defensive is ready; out o
   fake.cd = 30; assert(E:Evaluate("lowHealth", 2) == false)
   fake.cd = 0; fake.combat = false; assert(E:Evaluate("lowHealth", 3) == false)
   fake.hp.player = 20; s, i = E:Evaluate("lowHealth", 4); assert(s == true and not i.veiled) end),
-D("HealthAlpha hands back the client's own answer for a step curve at the threshold, or nil without the call", function(Detect)
-  assert(Detect.HealthAlpha("player", 35) == nil)
+D("HealthAlpha hands back the client's own answer for a step curve at the threshold, or false without the call", function(Detect)
+  assert(Detect.HealthAlpha("player", 35) == false)
   local points, made = {}, 0
   C_CurveUtil = { CreateCurve = function() made = made + 1
     return { SetType = function(_, t) points.type = t end, AddPoint = function(_, x, y) points[#points + 1] = { x, y } end } end }
   Enum = { LuaCurveType = { Step = "step" } }
   UnitHealthPercent = function(unit, predicted, curve) return unit == "player" and predicted == true and curve and Stub.secret() end
-  assert(Detect.HealthAlpha("player", 35) == Stub.secret() and Detect.HealthAlpha("player", 35) == Stub.secret() and made == 1)
+  local ok, alpha = Detect.HealthAlpha("player", 35); assert(ok == true and alpha == Stub.secret())
+  ok, alpha = Detect.HealthAlpha("player", 35); assert(ok == true and alpha == Stub.secret() and made == 1)
   assert(points.type == "step" and points[1][1] == 0 and points[1][2] == 1 and points[2][1] == 0.35 and points[2][2] == 0)
   C_CurveUtil, Enum, UnitHealthPercent = nil, nil, nil end),
 T("usable alert shows when usable", function() fake.usable = true; assert(E:Evaluate("execute", 1) == true) end),
@@ -252,6 +253,28 @@ T("shield block: needs a shield, combat, off cooldown", function()
 T("debuff: shows stacks and time left on the target", function()
   assert(E:Evaluate("sunder", 1) == false); fake.debuff = {stacks = 3, expires = 40}
   local s, i = E:Evaluate("sunder", 10); assert(s == true and i.stacks == 3 and i.remaining == 30) end),
+T("sunder: stacks read without an end are not counted on once their time is over, nor after it was read as gone", function()
+  fake.debuff = {stacks = 4, expires = nil}; assert(E:Evaluate("sunder", 10) == true)
+  fake.debuff = nil; E:Evaluate("sunder", 11)
+  E:OnCast(11597, 45); local _, i = E:Evaluate("sunder", 46); assert(i.stacks == 1)       -- 35 s later: from one
+  fake.debuff = {stacks = 4, expires = nil}; E:Evaluate("sunder", 50)
+  fake.debuff = false; assert(E:Evaluate("sunder", 51) == false)                          -- read: gone
+  fake.debuff = nil; E:OnCast(11597, 52); _, i = E:Evaluate("sunder", 53); assert(i.stacks == 1) end),
+T("battle shout: a hidden read out of a fight does not erase the shout you cast", function()
+  E:OnCast(6673, 100); fake.combat = false
+  ns.Detect.PlayerBuff = function() return false end                                      -- hidden, not "not there"
+  DB:Alert("battleShout").combatOnly = true; E:Evaluate("battleShout", 101)
+  fake.combat = true; assert(E:Evaluate("battleShout", 110) == false)
+  fake.combat = false; ns.Detect.PlayerBuff = function() return nil end; E:Evaluate("battleShout", 111)
+  fake.combat = true; assert(E:Evaluate("battleShout", 112) == true) end),                -- read and not there: ask
+T("an alert whose evaluation fails is reported once and the others are still worked out", function()
+  local ended, seen = 0, {}
+  ns.Detect.End = function() ended = ended + 1 end
+  ns.Detect.TargetCasting = function() error("refused field") end
+  fake.usable = true; E:Subscribe(function(key, shown) seen[key] = shown end)
+  E:Tick(5); E:Tick(6)
+  local n = 0; for err in pairs(E.errors) do if err:find("refused field") then n = n + 1 end end
+  assert(n == 1 and ended == 2 and seen.interrupt ~= true and seen.overpower == true) end),
 T("sunder: urgent in the last seconds, by the setting; never without a readable end", function()
   assert(DB:Alert("sunder").threshold == 5)
   fake.debuff = {stacks = 5, expires = 40}
@@ -380,6 +403,48 @@ T("Test mode shows every enabled alert the character has, and nothing disabled",
     if s then assert(i.duration == 10 and i.remaining > 0 and i.remaining <= 10, d.key) end
   end
   E:Test(false); assert(E:Evaluate("execute", 3) == false) end),
+T("the Overpower window opened by a dodge closes when the target changes", function()
+  fake.stance = 2; IsInGroup = nil
+  E:OnMiss("target", "DODGE", 10); local s, i = E:Evaluate("overpower", 11); assert(s == true and i.hintStance == 1)
+  E:OnTarget("other", 11.5); assert(E:Evaluate("overpower", 12) == false) end),
+T("a group member's Sunder on another enemy starts from one, not from the stacks read on your target", function()
+  E:OnTarget("A", 1); fake.debuff = { stacks = 4, expires = 30 }; local s, i = E:Evaluate("sunder", 2); assert(i.stacks == 4)
+  E:OnGroupCast(11597, 3, "B", false)
+  fake.debuff = nil; E:OnTarget("B", 4); s, i = E:Evaluate("sunder", 5); assert(s == true and i.stacks == 1, i and i.stacks)
+  E:OnTarget("A", 6); E:OnGroupCast(11597, 7, "A", true)                         -- on your own target the read count is the start
+  fake.debuff = { stacks = 4, expires = 30 }; E:Evaluate("sunder", 8); fake.debuff = nil
+  E:OnGroupCast(11597, 9, "A", true); s, i = E:Evaluate("sunder", 10); assert(i.stacks == 5, i.stacks) end),
+T("a debuff read without its end is kept for one duration, no longer; one with an end keeps its urgency true", function()
+  DB:Alert("sunder").threshold = 5
+  fake.debuff = { stacks = 0 }; local s, i = E:Evaluate("sunder", 10); assert(s == true and i.duration == 30)
+  fake.debuff = nil; assert(E:Evaluate("sunder", 30) == true); assert(E:Evaluate("sunder", 41) == false)
+  E:OnTarget("x", 50); fake.debuff = { stacks = 3, expires = 80 }; s, i = E:Evaluate("sunder", 51); assert(not i.urgent)
+  fake.debuff = nil; s, i = E:Evaluate("sunder", 60); assert(s == true and not i.urgent)
+  s, i = E:Evaluate("sunder", 76); assert(s == true and i.urgent == true and math.abs(i.remaining - 4) < 0.01) end),
+T("a shout given before the pull is known in the fight, though the reminder shows in fights only; death clears it", function()
+  DB:Alert("battleShout").combatOnly = true; DB:Alert("battleShout").threshold = 3
+  fake.combat = false; fake.buff = { expires = 150, duration = 180 }
+  assert(E:Evaluate("battleShout", 10) == false)                                 -- out of a fight: not shown, but read
+  fake.combat = true; fake.buff = nil; ns.Detect.PlayerBuff = function() return false end      -- the fight hides it
+  assert(E:Evaluate("battleShout", 20) == false)                                 -- still 130 s left
+  assert(E:Evaluate("battleShout", 148) == true)
+  ns.Detect.Dead = function() return true end; fake.quiet = true; E:Evaluate("battleShout", 21)
+  ns.Detect.Dead = function() return false end; fake.quiet = false
+  assert(E:Evaluate("battleShout", 22) == true) end),                            -- raised in the fight: it is gone
+T("a subscriber that fails is reported once and the others are still told", function()
+  local seen, told = {}, 0
+  geterrorhandler = function() return function(err) seen[#seen + 1] = err end end
+  E:Subscribe(function(key) if key == "execute" then error("boom") end end)
+  E:Subscribe(function(key) if key == "execute" then told = told + 1 end end)
+  fake.usable = true; E:Tick(1); fake.usable = false; E:Tick(2)
+  geterrorhandler = nil
+  local booms = 0
+  for _, err in ipairs(seen) do if err:find("boom") then booms = booms + 1; assert(err:find("^Rageborn: ")) end end
+  assert(booms == 1 and told == 2, booms .. " " .. told) end),
+T("a tick opens and closes the shared reads", function()
+  local opened, closed = 0, 0
+  ns.Detect.Begin = function() opened = opened + 1 end; ns.Detect.End = function() closed = closed + 1 end
+  E:Tick(1); assert(opened == 1 and closed == 1) end),
 T("subscribers are told only on change", function()
   local calls = {}; E:Subscribe(function(key, shown) if key == "execute" then calls[#calls + 1] = shown end end)
   fake.usable = true; E:Tick(1); E:Tick(2); fake.usable = false; E:Tick(3); E:Tick(4)

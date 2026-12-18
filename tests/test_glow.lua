@@ -9,7 +9,9 @@ local ns = Stub.load("Util.lua", {})
 for _, f in ipairs({"Locale.lua", "Data.lua", "Database.lua"}) do Stub.load(f, ns) end
 local alert, rescan, on = nil, nil, {}        -- on: spell ID -> the buttons that cast it
 ns.Engine = { Subscribe = function(_, fn) alert = fn end }
-ns.Bars = { OnRescan = function(_, fn) rescan = fn end, ButtonsFor = function(_, id) return on[id] or {} end }
+local bare = nil       -- a bar button with no alert spell on it (set below)
+ns.Bars = { OnRescan = function(_, fn) rescan = fn end, ButtonsFor = function(_, id) return on[id] or {} end,
+            Buttons = function() return { bare } end }
 Stub.load("Glow.lua", ns)
 local G, DB = ns.Glow, ns.DB
 RagebornDB = nil; DB:Init("Bob-Realm")
@@ -18,6 +20,7 @@ local function glowOf(b) for _, w in ipairs(made) do if w.parent == b then retur
 local function lit(b) local f = glowOf(b); return f ~= nil and f.shown == true end
 local function regen() for _, w in ipairs(made) do if w.calls.RegisterEvent then w.scripts.OnEvent() end end end
 local a, b, c = button(true), button(true), button(false)
+bare = button(true)
 on[11585], on[6572] = { a, b }, { b }
 G:Start()
 
@@ -36,6 +39,10 @@ return {
   assert(math.abs(f.calls.SetSize[1] - 56) < 0.01 and math.abs(f.calls.SetSize[2] - 50.4) < 0.01) end},
 {"frames are made ahead for every button an alert could light", function()
   assert(glowOf(a) and glowOf(b) and not lit(a)) end},
+{"and for every other bar button: a stance swap in a fight may put the spell there", function()
+  assert(glowOf(bare) and not lit(bare))
+  inCombat = true; on[5308] = { bare }; alert("execute", true, { spellID = 5308 }); assert(lit(bare))
+  alert("execute", false); inCombat = false; on[5308] = nil; assert(not lit(bare)) end},
 {"an alert lights its buttons and puts them out; a second alert keeps a shared button lit", function()
   alert("overpower", true, { spellID = 11585 }); assert(lit(a) and lit(b))
   alert("revenge", true, { spellID = 6572 })

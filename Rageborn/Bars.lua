@@ -25,10 +25,15 @@ Bars.PATTERNS = {
 }
 
 local found = {}            -- { button, spell = name shown, macro = { [name] = true } }
+local allButtons = {}       -- every bar button there is, whatever it holds
 local listeners = {}
 local pending, queued = false, false
 
-local CASTS = { ["/cast"] = true, ["/use"] = true, ["/castsequence"] = true }
+-- The commands that cast: true, or "list" where spells come separated by commas. The English
+-- ones always work; the client's own words for them (/wirken, /lancer ...) are read from the game.
+local CASTS = { ["/cast"] = true, ["/use"] = true, ["/castsequence"] = "list", ["/castrandom"] = "list", ["/userandom"] = "list" }
+local OWN_WORDS = { CAST = true, USE = true, CASTSEQUENCE = "list", CASTRANDOM = "list", USERANDOM = "list" }
+local translated = false
 
 -- ASCII letters to lower case; other bytes (accented letters) are left as they are.
 local function lower(s) return (s:gsub("%u", string.lower)) end
@@ -37,22 +42,32 @@ local function lower(s) return (s:gsub("%u", string.lower)) end
 -- Handles [conditions], alternatives split by ";", "(Rank N)", the "!" prefix and
 -- /castsequence lists with their reset= part. Slot numbers ("/use 13") are not spells.
 function Bars.MacroSpells(body)
-    local found, seen = {}, {}
-    if type(body) ~= "string" then return found end
+    local names, seen = {}, {}
+    if type(body) ~= "string" then return names end
     local function add(name)
         name = name:gsub("%b[]", "")            -- any conditions
         name = name:gsub("%(.-%)%s*$", "")      -- (Rank 3)
         name = name:match("^%s*!?%s*(.-)%s*$")  -- "!" toggle prefix, outer spaces
         if name == "" or name:match("^%d+$") or lower(name) == "null" then return end
         name = lower(name)
-        if not seen[name] then seen[name] = true; found[#found + 1] = name end
+        if not seen[name] then seen[name] = true; names[#names + 1] = name end
+    end
+    if not translated and SLASH_CAST1 then
+        translated = true
+        for word, kind in pairs(OWN_WORDS) do
+            local i = 1
+            while type(_G["SLASH_" .. word .. i]) == "string" do
+                CASTS[lower(_G["SLASH_" .. word .. i])] = kind
+                i = i + 1
+            end
+        end
     end
     for line in body:gmatch("[^\r\n]+") do
-        local cmd, rest = line:match("^%s*(/%a+)%s*(.*)$")
+        local cmd, rest = line:match("^%s*(/[^%s%[]+)%s*(.*)$")      -- "/cast[stance:1] X" too
         cmd = cmd and lower(cmd)
         if CASTS[cmd] then
             for part in rest:gmatch("[^;]+") do
-                if cmd == "/castsequence" then
+                if CASTS[cmd] == "list" then
                     part = part:gsub("%b[]", ""):gsub("reset=%S+", "")
                     for name in part:gmatch("[^,]+") do add(name) end
                 else
@@ -61,7 +76,7 @@ function Bars.MacroSpells(body)
             end
         end
     end
-    return found
+    return names
 end
 
 ----------------------------------------------------------------------
@@ -88,7 +103,7 @@ local function read(slot)
     if kind ~= "macro" then return nil end
     -- A macro that shows a spell is reported as that spell, not as the macro: the macro is
     -- then found by the name on the button.
-    local macro, shown = id, nil
+    local macro, shown = id
     if subType == "spell" then
         macro, shown = U.Call(GetActionText, slot), id
     else
@@ -100,11 +115,12 @@ local function read(slot)
 end
 
 local function scan()
-    found = {}
+    found, allButtons = {}, {}
     for _, p in ipairs(Bars.PATTERNS) do
         for bar = 1, p[4] or 1 do
             for i = 1, p[3] do
                 local button = _G[p[4] and p[2]:format(bar, i) or p[2]:format(i)]
+                if type(button) == "table" then allButtons[#allButtons + 1] = button end
                 local slot = type(button) == "table" and slotOf(button)
                 if slot then
                     local spell, macro = read(slot)
@@ -126,15 +142,18 @@ function Bars:ButtonsFor(spellID)
     return list
 end
 
+-- Every bar button, with a spell on it or not: a stance swap in a fight can put one there.
+function Bars:Buttons() return allButtons end
+
 function Bars:OnRescan(fn) listeners[#listeners + 1] = fn end
 
 -- In a fight too (a stance swap turns the bar's page), and once more after it. Should the game
 -- refuse the reads there, the scan comes back empty and the map from before the fight stands.
 function Bars:Rescan()
-    local was = found
+    local was, wasAll = found, allButtons
     pending = InCombatLockdown() and true or false
     scan()
-    if pending and #found == 0 then found = was return end
+    if pending and #found == 0 then found, allButtons = was, wasAll return end
     for _, fn in ipairs(listeners) do fn() end
 end
 

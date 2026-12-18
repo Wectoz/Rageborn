@@ -78,8 +78,7 @@ function Button:Start()
     button:RegisterForDrag("LeftButton")
     button:SetScript("OnClick", function(_, which)
         if which == "RightButton" then
-            ns.testing = not ns.testing
-            ns.Engine:Test(ns.testing)
+            ns.Engine:Test(not ns.Engine:IsTesting())
         else
             ns.Options:Toggle()
         end
