@@ -12,7 +12,7 @@ local Engine = {}
 ns.Engine = Engine
 
 local subscribers = {}
-local windows, actives, last, told, recast, held, counted, known
+local windows, actives, last, told, recast, held, counted, known, picked
 local shoutExpiry      -- nil = missing
 local target           -- its GUID; nil when there is none or the client hides it
 local testing = false
@@ -27,7 +27,7 @@ local SAME_MOMENT = 0.15
 local landed, failedAt      -- the last single-target debuff counted { list, key, was, at }; the last avoid
 
 function Engine:Reset()
-    windows, actives, last, told, recast, held, counted, known = {}, {}, {}, {}, {}, {}, {}, {}
+    windows, actives, last, told, recast, held, counted, known, picked = {}, {}, {}, {}, {}, {}, {}, {}, {}
     shoutExpiry, target, landed, failedAt = nil, nil, nil, nil
     testing = false
 end
@@ -125,7 +125,10 @@ local function evalUsable(def, opt, spells, now)
     local needReady = def.proc == "targetCasting" or def.needsShield or def.ready
 
     local usable, id = gameUsable(spells, procOpen, needReady)
-    local info = { spellID = id or spells[1] }
+    -- kept through a moment the game can't be read: the spell it showed, not the first in the list
+    if usable and id then picked[def.key] = id end
+    local was = usable == nil and has(spells, picked[def.key]) and picked[def.key] or nil
+    local info = { spellID = id or was or spells[1] }
     if left then info.remaining, info.expires, info.duration, info.estimated = left, closes, def.window, true end
 
     if usable == nil then usable = last[def.key] == true end   -- can't tell right now: keep

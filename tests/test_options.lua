@@ -367,6 +367,9 @@ return {
   local tint = shownBox(L.OPT_TINT); tint.scripts.OnClick(tint)
   assert(r.tintSigil == true and r.recolor == true and says(L.OPT_TINT_SAME))              -- the sigil's own switch (the game piece's grey is left alone), and the hint
   r.color.r, r.color.g, r.color.b = 0.2, 0.4, 0.9; O:Select("alert", "revenge"); assert(not says(L.OPT_TINT_SAME))
+  -- Overpower's sigil and its alert colour are two ambers: close, but ticking Tint does change it, so no note
+  local ov = DB:Alert("overpower"); ov.style, ov.tintSigil = "sigil:overpower", true; O:Select("alert", "overpower")
+  assert(not says(L.OPT_TINT_SAME)); ov.tintSigil = false; ov.style = "gameArt"; O:Select("alert", "revenge")
   tint.scripts.OnClick(tint); assert(r.tintSigil == false)
   -- Tint on painted art is the other switch
   r.style, r.recolor = "paint:legacy_overpower_side1", false; O:Select("alert", "revenge")
@@ -377,4 +380,23 @@ return {
   O:Select("alert", "execute"); assert(rawget(box(ns.L.OPT_TIMER), "on") == false)
   O:Select("alert", "overpower"); assert(rawget(box(ns.L.OPT_TIMER), "on") == true)
   O:Select("alert", "lowHealth"); assert(rawget(box(ns.L.OPT_TIMER), "on") == false and rawget(box(ns.L.OPT_ICON), "on") == true) end},
+{"no box that does nothing: Timer unticked where there is no time even with timers everywhere, Stance hint only where a proc window can open", function()
+  RagebornDB = nil; DB:Init("Bob-Realm"); O:Open(); DB:Profile().timerAll = true
+  O:Select("alert", "execute"); assert(not ticked(ns.L.OPT_TIMER) and box(ns.L.OPT_STANCE_HINT).shown == false)
+  O:Select("alert", "overpower"); assert(ticked(ns.L.OPT_TIMER) and box(ns.L.OPT_STANCE_HINT).shown == true)
+  O:Select("alert", "revenge"); assert(box(ns.L.OPT_STANCE_HINT).shown == true)
+  RagebornDB = nil; DB:Init("Bob-Realm") end},
+{"the colour wheel changes the alert it was opened on, also when another alert's page is opened meanwhile", function()
+  RagebornDB = nil; DB:Init("Bob-Realm"); O:Open()
+  local e, r = DB:Alert("execute"), DB:Alert("revenge")
+  e.style, r.style = "sigil:execute", "sigil:revenge"; O:Select("alert", "execute")
+  local eg, rr = e.color.g, r.color.r
+  for _, w in ipairs(made) do                   -- the first colour swatch made is the alert's colour
+    local size = w.calls.SetSize
+    if w.kind == "Button" and size and size[1] == 80 and size[2] == 26 then w.scripts.OnClick(w); break end
+  end
+  O:Select("alert", "revenge")
+  wheel.swatchFunc(); assert(e.color.r == 0.2 and e.tintSigil == true and r.color.r == rr and r.tintSigil == false)
+  wheel.cancelFunc(); assert(e.color.g == eg and e.tintSigil == false and r.color.r == rr and r.tintSigil == false)
+  RagebornDB = nil; DB:Init("Bob-Realm") end},
 }

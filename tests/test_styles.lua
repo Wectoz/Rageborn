@@ -416,22 +416,26 @@ return {
   -- the screen's edge has them too, under the character (it had no icon at all)
   local v = build("vignette", "lowHealth")
   assert(v.icon and #v.parts.icon == 1 and v.icon.calls.SetPoint[5] == -120 and v.timer.calls.SetPoint[5] == -150)
-  -- top and bottom of each part, as placed; the hint's place is its last SetPoint
-  local function span(region, h) local y = region.calls.SetPoint[5]; return y + h / 2, y - h / 2 end
-  for _, key in ipairs({"ring", "square", "arcs", "frame", "vignette", "gameArt", "paint:legacy_overpower_side1", "sigil:goreDrinker"}) do
+  -- top and bottom of each part, as placed, in the design's own units (an alert's size scales
+  -- them together; what the gems' own size and place add on screen is not covered here)
+  local function span(region, h) local p = region.calls.SetPoint; return p[5] + h / 2, p[5] - h / 2, p[4] end
+  for _, key in ipairs({"ring", "square", "arcs", "frame", "bar", "vignette", "gameArt", "paint:legacy_overpower_side1", "sigil:goreDrinker"}) do
     local s = build(key, "goreDrinker")
     s.SetPart("icon", true); s.SetStacks(3, 3)
     local parts = {}
-    local iconTop, iconFoot = span(s.icon, s.icon.calls.SetSize[2])
-    local onIcon = s.timer.calls.SetPoint[5] == s.icon.calls.SetPoint[5]       -- the time is written over the icon
-    if not onIcon then parts[#parts + 1] = { "timer", span(s.timer, 16) } end
-    parts[#parts + 1] = { "icon", iconTop, iconFoot }
+    local iconTop, iconFoot, iconX = span(s.icon, s.icon.calls.SetSize[2])
+    -- meant to be on the icon: the time in Ring, Square and Frame (written over it)
+    local onIcon = s.timer.calls.SetPoint[5] == s.icon.calls.SetPoint[5] and s.timer.calls.SetPoint[4] == iconX
+    if not onIcon then parts[#parts + 1] = { "timer", span(s.timer, s.timer.calls.SetFont[2]) } end
+    parts[#parts + 1] = { "icon", iconTop, iconFoot, iconX }
     parts[#parts + 1] = { "name", span(s.name, 12) }
-    parts[#parts + 1] = { "gems", s.gems.y + 11, s.gems.y - 11 }              -- the lit gem; the socket's rim may touch
+    -- the lit gem (the socket's rim may touch). Not in Bar: its stacks are one count on the icon
+    if key ~= "bar" then parts[#parts + 1] = { "gems", s.gems.y + 11, s.gems.y - 11, s.gems.x } end
     for i = 1, #parts do
       for j = i + 1, #parts do
         local a, b = parts[i], parts[j]
-        assert(a[3] >= b[2] or b[3] >= a[2], key .. ": " .. a[1] .. " over " .. b[1])
+        local beside = math.abs(a[4] - b[4]) >= 60                              -- Bar: icon left, name over the bar, time at its right end
+        assert(beside or a[3] >= b[2] or b[3] >= a[2], key .. ": " .. a[1] .. " over " .. b[1])
       end
     end
     -- the stance hint stands beside the icon, never on it

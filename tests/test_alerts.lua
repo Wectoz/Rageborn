@@ -294,5 +294,33 @@ return {
   assert(f.calls.SetPoint[4] == 0 and f.calls.SetPoint[5] == 0 and f.calls.SetScale[1] == 1)
   assert(o.y == -330 and o.size == 1.5)                         -- kept for the design it goes back to
   o.style = "bar"; A:Apply("sunder"); assert(f.calls.SetPoint[5] == -330 / 1.5 and f.calls.SetScale[1] == 1.5) end},
+{"low health points at the defensive that is ready; a rank the client has no art for gives way to one it has; a new spellbook is seen", function()
+  reset()
+  local gone = { [6554] = true }
+  C_Spell = { GetSpellName = function(id) if not gone[id] then return "spell" .. id end end,
+              GetSpellTexture = function(id) if not gone[id] then return "icon" .. id end end }
+  local cd, knows = { [871] = 300, [12975] = 0 }, { [871] = true, [12975] = true, [6552] = true, [6554] = true }
+  ns.Detect = { IsKnown = function(id) return knows[id] == true end, CooldownLeft = function(id) return cd[id] end }
+  local seen, call = {}, ns.Styles.Call
+  ns.Styles.Call = function(st, m, ...) seen[m] = { ... }; return call(st, m, ...) end
+  local function preview(key) seen = {}; local p = A:Preview(key, widget(), "ring"); A:Update(100.5, 0.02); return seen.SetIcon[1], seen.SetName[1], p end
+  local icon, name = preview("lowHealth"); assert(icon == "icon12975" and name == "spell12975")      -- Shield Wall is first, but on cooldown
+  cd[12975] = 60; assert(preview("lowHealth") == "icon871")                                           -- none ready: the first you have
+  icon, name = preview("interrupt"); assert(icon == "icon6552" and name == "spell6552")               -- the known rank 2 has no art here
+  -- icon and name are always the same spell's
+  seen = {}; A:OnAlert("interrupt", true, { spellID = 6554 }); A:Update(100.6, 0.02)
+  assert(seen.SetIcon[1] == "icon6552" and seen.SetName[1] == "spell6552"); A:OnAlert("interrupt", false)
+  -- Shield Bash learned and Pummel gone: the preview that is already there follows
+  local _, _, p = preview("interrupt")
+  knows = { [1672] = true }; A:OnSpells(); seen = {}; A:Update(100.7, 0.02)
+  assert(p.alert.info.spellID == 1672)
+  ns.Styles.Call = call; C_Spell, ns.Detect = nil, nil end},
+{"low health that was hidden by the fight sounds once the game shows it", function()
+  reset(); DB:Alert("lowHealth").sound = "readyCheck"; Stub.now = 200       -- long after any earlier warning
+  ns.Detect = { HealthAlpha = function() return true, 1 end }
+  A:OnAlert("lowHealth", true, { veiled = true, threshold = 35 }); assert(#played == 0)       -- can't tell yet: silent
+  A:OnAlert("lowHealth", true, { threshold = 35 }); assert(#played == 1 and played[1] == 8960) -- the fight is over and health is low
+  A:OnAlert("lowHealth", true, { threshold = 35, spellID = 871 }); assert(#played == 1)        -- still the same warning
+  A:OnAlert("lowHealth", false); ns.Detect = nil end},
 
 }

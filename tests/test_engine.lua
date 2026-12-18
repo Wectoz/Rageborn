@@ -510,4 +510,13 @@ T("test mode counts down only where the alert has time to count in a fight", fun
   s, i = E:Evaluate("execute", 3); assert(s and i.test and i.expires == nil and i.duration == nil)
   s, i = E:Evaluate("lowHealth", 3); assert(s and i.expires == nil)
   s, i = E:Evaluate("sunder", 3); assert(s and i.expires == 10 and i.stacks == 2) end),
+T("an alert kept through a moment the game can't be read keeps the spell it showed", function()
+  fake.known = { [6552] = true, [72] = true }; fake.casting = true
+  ns.Detect.Usable = function(id) return id == 6552 end                          -- Pummel can be pressed, Shield Bash can't
+  local s, i = E:Evaluate("interrupt", 1); assert(s and i.spellID == 6552)
+  ns.Detect.Usable = function() return nil end                                   -- hidden for a moment
+  s, i = E:Evaluate("interrupt", 2); assert(s and i.spellID == 6552) end),       -- not Shield Bash, the first in the list
+D("a buff whose fields the client refuses to hand over is 'can't tell', not an error", function(Detect)
+  C_UnitAuras = { GetPlayerAuraBySpellID = function() return setmetatable({}, { __index = function() error("refused") end }) end }
+  assert(Detect.PlayerBuff({ 12880 }) == false) end),
 }

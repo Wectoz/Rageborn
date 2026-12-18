@@ -29,35 +29,47 @@ local function spellIcon(id)
 end
 
 -- The spell an alert stands for when the engine names none (a settings preview, test mode): the
--- rank this character knows, else the highest one the client has (a list may hold ranks or other
--- races' spells that this client or character lacks). Low health: the defensive it points at.
+-- highest rank this character knows that the client has art for, else the highest one it has
+-- art for at all (a list may hold ranks or other races' spells that this client or character
+-- lacks). Low health: the defensive it points at, as the engine picks it: the first that is
+-- ready, and with none ready the first the character has.
 local function ownSpell(key)
     local def = Data.BY_KEY[key]
-    local isKnown = ns.Detect and ns.Detect.IsKnown
+    local D = ns.Detect
+    local isKnown = D and D.IsKnown
     if def.defensives then
+        local first
         for _, other in ipairs(def.defensives) do
             local id = isKnown and Data.Known(Data.BY_KEY[other], isKnown)
-            if id then return id end
+            if id and U.SpellTexture(id) then
+                if D.CooldownLeft and D.CooldownLeft(id) == 0 then return id end
+                first = first or id
+            end
         end
-        return nil
+        return first
     end
     local spells = def.spells or {}
-    local id = isKnown and Data.Known(def, isKnown)
-    if id then return id end
+    local any
     for i = #spells, 1, -1 do
-        if U.SpellTexture(spells[i]) then return spells[i] end
+        local id = spells[i]
+        if U.SpellTexture(id) then
+            if isKnown and U.Clean(isKnown(id)) == true then return id end
+            any = any or id
+        end
     end
-    return spells[#spells]
+    return any or isKnown and Data.Known(def, isKnown) or spells[#spells]
 end
 
--- What an alert shows for a spell: that spell's icon and name, else its own. Never a question
--- mark where there is something to show, never an empty name.
-local function iconOf(key, id)
-    return U.SpellTexture(id) or U.SpellTexture(ownSpell(key)) or OWN_ICON[key] or NO_ICON
+-- What an alert shows for a spell: icon and name, always of one and the same spell. That spell's
+-- when the client has it, else the alert's own spell's, else the alert's own icon and text.
+-- Never a question mark where there is something to show, never an empty name.
+local function shownAs(key, id)
+    if id == nil or not U.SpellTexture(id) then id = ownSpell(key) end
+    local icon = U.SpellTexture(id)
+    if icon then return icon, U.SpellName(id) or Alerts:Name(key) end
+    return OWN_ICON[key] or NO_ICON, Alerts:Name(key)
 end
-local function nameOf(key, id)
-    return U.SpellName(id) or U.SpellName(ownSpell(key)) or Alerts:Name(key)
-end
+local function iconOf(key, id) return (shownAs(key, id)) end
 
 -- What a preview tells its design: the alert's spell, and a 10 s loop where it has time to count.
 local function previewInfo(key, stacks)
@@ -137,8 +149,9 @@ local function showInfo(a, info)
     if a.shownInfo == info then return end
     a.shownInfo = info
     local s = a.style
-    Styles.Call(s, "SetIcon", iconOf(a.key, info.spellID))
-    Styles.Call(s, "SetName", nameOf(a.key, info.spellID))
+    local icon, name = shownAs(a.key, info.spellID)
+    Styles.Call(s, "SetIcon", icon)
+    Styles.Call(s, "SetName", name)
     local def = Data.BY_KEY[a.key]
     local most = def.maxStacks or def.cap         -- what the effect can hold: Gore Drinker 3, Sunder 5
     Styles.Call(s, "SetStacks", info.stacks, most, def.cap ~= nil and (info.stacks or 0) >= def.cap)
@@ -260,11 +273,18 @@ function Alerts:OnAlert(key, shown, info)
         local back = a.wentAt ~= nil and now - a.wentAt < AGAIN
         a.hiddenAt, a.appeared = nil, true
         if not back or not a.since then a.since = now end
+        if not back then a.sounded = false end
         Styles.Call(a.style, "SetStacks", nil)    -- a new application counts its parts afresh
         a.shownInfo = nil
         a.frame:SetShown(not a.off)
-        if info.veiled then a.body:SetAlpha(0); a.body.veiled = true     -- unseen until the client has had its say
-        elseif not back then ns.Sounds.Play(ns.DB:Alert(key).sound) end
+        if info.veiled then a.body:SetAlpha(0); a.body.veiled = true end     -- unseen until the client has had its say
+    end
+    -- Its sound, once each time it appears. A veiled alert (low health in a fight) can't know
+    -- whether it is seen, so it stays silent until the game shows the answer: leaving the fight
+    -- with health still low sounds then.
+    if not info.veiled and not a.sounded then
+        a.sounded = true
+        ns.Sounds.Play(ns.DB:Alert(key).sound)
     end
     local came = a.info == nil or a.appeared
     a.info, a.appeared = info, nil
@@ -293,6 +313,13 @@ function Alerts:GemsAt(key)
     if not gems then return nil end
     local scale = math.max(0.1, (opt.size or 1) * (ns.DB:Profile().scale or 1))
     return (opt.x or 0) + gems.x * scale + (opt.gemX or 0), (opt.y or 0) + gems.y * scale + (opt.gemY or 0)
+end
+
+-- The spellbook changed (a rank learned, a talent swapped): what is on screen and every settings
+-- preview work out their spell again.
+function Alerts:OnSpells()
+    for _, a in pairs(alerts) do a.shownInfo = nil end
+    for _, a in ipairs(previews) do a.info = previewInfo(a.key, a.info.stacks) end
 end
 
 function Alerts:Frame(key)
@@ -342,4 +369,6 @@ function Alerts:Start()
     end)
     local driver = CreateFrame("Frame")
     driver:SetScript("OnUpdate", function(_, elapsed) Alerts:Update(GetTime(), elapsed) end)
+    pcall(driver.RegisterEvent, driver, "SPELLS_CHANGED")
+    driver:SetScript("OnEvent", function() Alerts:OnSpells() end)
 end

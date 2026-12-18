@@ -16,7 +16,10 @@ Checked outside the game on 2026-12-18: every spell, buff and sound the alerts u
 
 - [ ] `/rb test` with Icon and Name ticked on **Low health**: the icon and name of your ready defensive (Shield Wall or Last Stand), not a question mark and an empty line. On a warrior with neither: a skull and "Low health".
 - [ ] Each alert's page, Icon and Name ticked: the preview shows the spell's icon and name. Enrage has its icon, Racial ability shows your own race's, Interrupt the one you know.
-- [ ] Low health on the **Screen edge** design: Icon, Name and Timer show under the character.
+- [ ] Low health on the **Screen edges** design: Icon and Name show under the character. Sunder Armor on Screen edges: icon, count, time and name stand under the character too, not down at the target row.
+- [ ] Open the colour wheel on Execute, click Revenge in the list, pick a colour: Execute changes, Revenge doesn't. Cancel puts Execute back.
+- [ ] Leave a fight with health under the threshold and a sound set on Low health: it sounds once as the fight ends.
+- [ ] Stance hint is offered on Overpower and Revenge only.
 - [ ] Execute, Interrupt, Low health, Rend missing: the Timer box is greyed, and `/rb test` shows no countdown on them. Overpower, Revenge, Shield Wall and Sunder Armor still count down.
 - [ ] Gore Drinker on Arcs, on its game piece and on its sigil, with Icon, Name and Timer ticked: gems, icon, time and name each have their own line.
 - [ ] A painted or sigil design with Icon ticked, proc open in the wrong stance: the stance icon stands beside the spell icon, not on it.
@@ -68,7 +71,7 @@ Written and tested outside the game only. Check these first; `/rb status` in a f
 
 - [ ] No Lua error at login.
 - [ ] `/rb` opens the settings window; `/rb` again closes it.
-- [ ] `/rb test` shows every enabled alert with a running timer; again hides them.
+- [ ] `/rb test` shows every enabled alert, with a running timer on those that have time to count (not Execute, Interrupt or Low health); again hides them.
 - [ ] The minimap button is there, with the ring centred on the icon. Left click opens the settings, right click toggles test mode, the tooltip shows.
 - [ ] Options > AddOns lists Rageborn with a button that opens the window.
 
