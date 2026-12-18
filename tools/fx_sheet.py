@@ -6,10 +6,10 @@ by numbers before they go into the addon.
   python3 -I tools/fx_sheet.py check MODULE                the numbers per effect; exit code 1 when one fails
   python3 -I tools/fx_sheet.py sheet MODULE CACHE OUT.png  every effect on a button: close up and at game size
   python3 -I tools/fx_sheet.py gif MODULE CACHE OUT.gif    all of them playing on a mock action bar
-  python3 -I tools/fx_sheet.py pack MODULE                 write Rageborn/Media/Fx/*.tga and Rageborn/FxList.lua
+  python3 -I tools/fx_sheet.py pack MODULE [MODULE ...]    write Rageborn/Media/Fx/*.tga and Rageborn/FxList.lua
 
-MODULE is a Python file (docs/fx/fx_astra.py is what the addon ships; docs/fx/fx_example.py shows
-the form) with
+MODULE is a Python file (the addon ships the sets in docs/fx; docs/fx/fx_example.py shows the
+form) with
 
   EFFECTS = { "flames": {
       "label": "Flames",          the name in the settings
@@ -270,12 +270,12 @@ def sheet(effects, cache, out, only=None):
     print("wrote %s  %dx%d" % (out, full.size[0], full.size[1]))
 
 
-def gif(effects, cache, out, fps=20, seconds=4.0, px=64, per_row=3):
+def gif(effects, cache, out, fps=20, seconds=4.0, px=72, per_row=3):
     keys = list(effects)
-    tw, th, label = int(px * 4.6), int(px * 3.1), 22
+    tw, th, label = int(px * 4.2), int(px * 2.3), 24
     cols = min(per_row, len(keys))
     rows = (len(keys) + cols - 1) // cols
-    backs = {k: scene(cache, effects[k]["icon"], px, tw, th, tw / 2, th * 0.62) for k in keys}
+    backs = {k: scene(cache, effects[k]["icon"], px, tw, th, tw / 2, th * 0.64) for k in keys}
     frames = []
     for n in range(int(fps * seconds)):
         t = n / fps
@@ -284,7 +284,7 @@ def gif(effects, cache, out, fps=20, seconds=4.0, px=64, per_row=3):
         for i, k in enumerate(keys):
             e = effects[k]
             img = backs[k].copy()
-            draw(img, e, e["frames"][int(t / e["seconds"] * FRAMES) % FRAMES], px, tw / 2, th * 0.62)
+            draw(img, e, e["frames"][int(t / e["seconds"] * FRAMES) % FRAMES], px, tw / 2, th * 0.64)
             x, y = (i % cols) * tw, (i // cols) * (th + label)
             full.paste(to_image(img), (x, y))
             d.text((x + 8, y + th + 3), e["label"], fill=(235, 225, 200), font=font(14))
@@ -314,8 +314,8 @@ def pack(effects):
     media = os.path.join(ROOT, "Rageborn", "Media", "Fx")
     os.makedirs(media, exist_ok=True)
     lines = ["local ADDON, ns = ...", "",
-             "-- Rageborn: the animated button effects. Written by tools/fx_sheet.py pack from",
-             "-- docs/fx/fx_astra.py: do not edit by hand.",
+             "-- Rageborn: the animated button effects. Written by tools/fx_sheet.py pack from the",
+             "-- modules in docs/fx: do not edit by hand.",
              "--   size     the flipbook's cell against the button",
              "--   x, y     where the cell's centre sits from the button's, in button sides (y up)",
              "--   seconds  one loop",
@@ -352,7 +352,12 @@ if __name__ == "__main__":
     elif cmd == "gif":
         gif(load(args[0]), args[1], args[2])
     elif cmd == "pack":
-        pack(load(args[0]))
+        effects = {}
+        for path in args:                               # several modules: one list, in the order given
+            for key, e in load(path).items():
+                assert key not in effects, "two effects are called " + key
+                effects[key] = e
+        pack(effects)
     else:
         print(__doc__)
         sys.exit(2)

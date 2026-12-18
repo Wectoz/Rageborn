@@ -6,6 +6,9 @@ local ADDON, ns = ...
 --   glow   one frame per button, made once and kept
 --   part   the textures and animation of one style on that frame (textures can't be
 --          destroyed, so a style the player switches away from is hidden and kept)
+-- A style is a plain glow in the alert's colour (the first four) or an effect: a flipbook of
+-- our own drawn in its own colours (FxList.lua: flames on Execute), which takes the alert's
+-- colour only when the player ticks Tint.
 local U, Data = ns.U, ns.Data
 
 local Glow = {}
@@ -14,6 +17,7 @@ ns.Glow = Glow
 Glow.STYLES = { "procLoop", "ants", "pulse", "corners" }
 
 local TEX = "Interface\\AddOns\\Rageborn\\Media\\Textures\\"
+local FX = "Interface\\AddOns\\Rageborn\\Media\\Fx\\"
 
 local glows = {}        -- button -> { frame, parts by style, part and asked: the style in use }
 local up = {}           -- alert key -> the spells to press, for the alerts that are up
@@ -23,20 +27,36 @@ local waiting = false   -- a frame could not be made during the fight
 -- One of the game's two glow flipbooks. Both are 30 pictures in 6 rows of 5 and loop in a
 -- second (Blizzard's ActionButtonSpellAlertTemplate and
 -- ActionBarButtonAssistedCombatHighlightTemplate). Gray, so the tint is the colour chosen.
+local function loop(group, tex, rows, columns, frames, seconds)
+    group:SetLooping("REPEAT")
+    local a = group:CreateAnimation("FlipBook")
+    a:SetTarget(tex)
+    a:SetFlipBookRows(rows)
+    a:SetFlipBookColumns(columns)
+    a:SetFlipBookFrames(frames)
+    a:SetFlipBookFrameWidth(0)
+    a:SetFlipBookFrameHeight(0)
+    a:SetDuration(seconds)
+end
+
 local function flipbook(f, group, atlas)
     local tex = f:CreateTexture(nil, "OVERLAY")
     tex:SetAllPoints(f)
     tex:SetAtlas(atlas)
     tex:SetDesaturated(true)
-    group:SetLooping("REPEAT")
-    local a = group:CreateAnimation("FlipBook")
-    a:SetTarget(tex)
-    a:SetFlipBookRows(6)
-    a:SetFlipBookColumns(5)
-    a:SetFlipBookFrames(30)
-    a:SetFlipBookFrameWidth(0)
-    a:SetFlipBookFrameHeight(0)
-    a:SetDuration(1)
+    loop(group, tex, 6, 5, 30, 1)
+    return { tex }
+end
+
+-- One of our own effects: a flipbook file, drawn as light or solid as its artist chose. Its
+-- cell is larger than the button and need not be centred on it (flames rise above), so the
+-- texture is placed when shown, from the button's size.
+local function effect(f, group, fx)
+    local list = ns.FxList
+    local tex = f:CreateTexture(nil, "OVERLAY")
+    tex:SetTexture(FX .. fx.key)
+    tex:SetBlendMode(fx.blend == "ADD" and "ADD" or "BLEND")
+    loop(group, tex, list.ROWS, list.COLS, list.FRAMES, fx.seconds)
     return { tex }
 end
 
@@ -88,6 +108,18 @@ local LOOK = {
     end },
 }
 
+-- The effects join the list of styles, each under its key.
+for _, fx in ipairs(ns.FxList or {}) do
+    if not LOOK[fx.key] then
+        Glow.STYLES[#Glow.STYLES + 1] = fx.key
+        LOOK[fx.key] = { size = fx.size, fx = fx }
+        ns.L["GLOW_" .. fx.key] = fx.label
+    end
+end
+
+-- An effect has colours of its own, and a Tint box in the settings.
+function Glow.IsEffect(style) return LOOK[style] ~= nil and LOOK[style].fx ~= nil end
+
 -- The style to draw: the first one for a name we don't have, "pulse" when the client lacks
 -- the flipbook.
 local function resolve(style)
@@ -119,7 +151,9 @@ local function play(part, on)
     if on then part.group:Play() else part.group:Stop() end
 end
 
-function Glow:Show(button, style, r, g, b, a)
+-- tint: an effect greyed and coloured r, g, b instead of in its own colours (a plain glow is
+-- always in that colour).
+function Glow:Show(button, style, r, g, b, a, tint)
     local glow = glowFor(button)
     if not glow then return end
     local f = glow.frame
@@ -129,15 +163,26 @@ function Glow:Show(button, style, r, g, b, a)
         glow.asked = style
         local key = resolve(style)
         local look = LOOK[key]
-        f:SetSize((U.Call(button.GetWidth, button) or 36) * look.size, (U.Call(button.GetHeight, button) or 36) * look.size)
+        local w, h = U.Call(button.GetWidth, button) or 36, U.Call(button.GetHeight, button) or 36
+        f:SetSize(w * look.size, h * look.size)
         if not glow.parts[key] then
             local group = f:CreateAnimationGroup()
-            local textures = look.atlas and flipbook(f, group, look.atlas) or look.build(f, group)
-            glow.parts[key] = { textures = textures, group = group }
+            local textures = look.fx and effect(f, group, look.fx) or look.atlas and flipbook(f, group, look.atlas) or look.build(f, group)
+            glow.parts[key] = { textures = textures, group = group, fx = look.fx }
         end
         glow.part = glow.parts[key]
+        if look.fx then
+            local tex = glow.part.textures[1]
+            tex:ClearAllPoints()
+            tex:SetPoint("CENTER", f, "CENTER", look.fx.x * w, look.fx.y * h)
+            tex:SetSize(w * look.size, h * look.size)
+        end
     end
-    for _, tex in ipairs(glow.part.textures) do tex:SetVertexColor(r, g, b) end
+    local own = glow.part.fx and not tint
+    for _, tex in ipairs(glow.part.textures) do
+        if glow.part.fx then tex:SetDesaturated(not own) end
+        if own then tex:SetVertexColor(1, 1, 1) else tex:SetVertexColor(r, g, b) end
+    end
     f:SetAlpha(a or 1)
     if changed or not f:IsShown() then
         f:Show()
@@ -173,7 +218,7 @@ local function evaluate()
     for button, opt in pairs(want) do
         lit[button] = true
         local c = opt.glowColor
-        Glow:Show(button, opt.glowStyle, c.r, c.g, c.b, opt.glowOpacity)
+        Glow:Show(button, opt.glowStyle, c.r, c.g, c.b, opt.glowOpacity, opt.glowTint)
     end
 end
 

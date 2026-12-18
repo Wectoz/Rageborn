@@ -1,0 +1,85 @@
+-- The alert page with the animated effects in the build: the Tint box of the button glow.
+local made = {}
+Stub.regions = {}
+CreateFrame = function(kind, _, parent) local w = Stub.widget(); w.kind, w.parent = kind, parent; made[#made + 1] = w; return w end
+InCombatLockdown = function() return false end
+UIParent, GameFontNormal, ChatFontNormal = Stub.widget(), Stub.widget(), Stub.widget()
+StaticPopupDialogs = {}
+StaticPopup_Show = function() end
+ACCEPT, CANCEL = "Accept", "Cancel"
+C_Texture = { GetAtlasInfo = function() return {} end }
+local wheel
+ColorPickerFrame = { SetupColorPickerAndShow = function(_, info) wheel = info end,
+                     GetColorRGB = function() return 0.2, 0.4, 0.6 end }
+
+local ns = Stub.load("Util.lua", {})
+for _, f in ipairs({"Locale.lua", "Data.lua", "Database.lua", "ArtList.lua", "PaintedList.lua", "SigilList.lua", "FxList.lua", "Styles.lua",
+                    "Sounds.lua", "Engine.lua", "Alerts.lua", "Glow.lua", "Mover.lua", "Macros.lua", "Consumables.lua", "Options.lua"}) do Stub.load(f, ns) end
+ns.Say = function() end
+ns.Detect = setmetatable({ IsKnown = function() return true end, InCombat = function() return false end },
+  { __index = function() return function() end end })
+local O, DB = ns.Options, ns.DB
+RagebornDB = nil; DB:Init("Bob-Realm")
+
+-- the last tick box and the last colour chip made with these labels: the button glow's own
+local function glowTint()
+  local found
+  for _, w in ipairs(made) do
+    if rawget(w, "tick") and w.text.calls.SetText[1] == ns.L.OPT_TINT then found = w end
+  end
+  return found
+end
+local function glowSwatch()
+  local found
+  for _, w in ipairs(made) do if rawget(w, "onOpen") then found = w end end
+  return found
+end
+-- the glow on the alert page's sample button, and the textures it drew
+local function sampleGlow()
+  for _, w in ipairs(made) do
+    local parent = rawget(w, "parent")
+    local size = parent and parent.kind == "Frame" and parent.calls.SetSize
+    if size and size[1] == 36 and size[2] == 36 then return w end
+  end
+end
+
+return {
+{"the glow list offers the four plain styles and every effect by name", function()
+  O:Open(); O:Select("alert", "execute")
+  local labels = {}
+  for _, k in ipairs(ns.Glow.STYLES) do labels[#labels + 1] = ns.L["GLOW_" .. k] end
+  assert(#labels == 4 + #ns.FxList and labels[1] == "Proc loop" and labels[5] == ns.FxList[1].label)
+  for _, l in ipairs(labels) do assert(not l:find("^GLOW_"), l) end end},
+{"Tint shows for an effect only, and follows Glow being ticked", function()
+  local e = DB:Alert("execute"); assert(e.glowStyle == "flames")
+  O:Select("alert", "execute"); local tint = glowTint()
+  assert(tint.shown == true and tint.on == true and tint.tick.calls.SetShown[1] == false)
+  tint.scripts.OnClick(tint); assert(e.glowTint == true and tint.tick.calls.SetShown[1] == true)
+  e.glow = false; O:Refresh(); assert(tint.on == false)
+  tint.scripts.OnClick(tint); assert(e.glowTint == true)                  -- greyed out: a click does nothing
+  e.glow, e.glowTint = true, false
+  e.glowStyle = "ants"; O:Refresh(); assert(tint.shown == false)
+  O:Select("alert", "enrage"); assert(tint.shown == false)               -- a buff has no button
+  e.glowStyle = "flames" end},
+{"picking a colour for an effect ticks Tint; Cancel on the wheel puts it back; a plain glow never ticks it", function()
+  local e = DB:Alert("execute"); e.glowTint = false
+  O:Select("alert", "execute"); local chip = glowSwatch()
+  chip.scripts.OnClick(chip); wheel.swatchFunc()
+  assert(e.glowTint == true and e.glowColor.g == 0.4)
+  wheel.cancelFunc(); assert(e.glowTint == false and e.glowColor.g ~= 0.4)
+  e.glowStyle = "pulse"; O:Refresh()
+  chip.scripts.OnClick(chip); wheel.swatchFunc(); assert(e.glowTint == false and e.glowColor.g == 0.4)
+  e.glowStyle = "flames" end},
+{"the sample button plays the effect, in its own colours or tinted as the page says", function()
+  local e = DB:Alert("execute"); e.glow, e.glowTint, e.glowStyle = true, false, "flames"
+  O:Select("alert", "execute")
+  local glow = sampleGlow(); assert(glow and glow.shown == true)
+  local fx = ns.FxList[1]; assert(fx.key == "flames")
+  assert(math.abs(glow.calls.SetSize[1] - 36 * fx.size) < 0.001)
+  local tex
+  for _, r in ipairs(Stub.regions) do
+    if r.calls.SetTexture and r.calls.SetTexture[1] == "Interface\\AddOns\\Rageborn\\Media\\Fx\\flames" then tex = r end
+  end
+  assert(tex and tex.calls.SetDesaturated[1] == false and tex.calls.SetVertexColor[1] == 1)
+  e.glowTint = true; O:Refresh(); assert(tex.calls.SetDesaturated[1] == true and tex.calls.SetVertexColor[1] == e.glowColor.r) end},
+}

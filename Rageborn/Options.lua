@@ -793,8 +793,20 @@ local function BuildAlert()
     sampleIcon:SetPoint("TOPLEFT", sample, "TOPLEFT", 1, -1); sampleIcon:SetPoint("BOTTOMRIGHT", sample, "BOTTOMRIGHT", -1, 1)
     sampleIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     only[sample] = hasButton
-    local glowColour = when(Swatch(p, 748, 416, L.OPT_COLOUR, colour("glowColor")), hasButton)
-    local glowOpacity = when(Slider(p, 530, 444, 310, L.OPT_OPACITY, 10, 100, 5, "%d%%", percent("glowOpacity")), hasButton)
+    -- An effect (flames, ...) keeps its own colours until one is picked on the wheel: picking
+    -- turns Tint on, cancelling the wheel puts Tint back as it was. A plain glow always takes
+    -- the colour and has no Tint box.
+    local isEffect = function() return hasButton() and ns.Glow ~= nil and ns.Glow.IsEffect(opt().glowStyle) end
+    local getGlowColour, setGlowColour = colour("glowColor")
+    local glowTintBefore
+    local glowColour = when(Swatch(p, 748, 416, L.OPT_COLOUR, getGlowColour, function(r, g, b, cancelled)
+        if cancelled then opt().glowTint = glowTintBefore
+        elseif isEffect() then opt().glowTint = true end
+        setGlowColour(r, g, b)
+    end), hasButton)
+    function glowColour.onOpen() glowTintBefore = opt().glowTint end
+    local glowOpacity = when(Slider(p, 530, 444, 236, L.OPT_OPACITY, 10, 100, 5, "%d%%", percent("glowOpacity")), hasButton)
+    local glowTint = when(Check(p, 776, 446, 64, L.OPT_TINT, field("glowTint")), isEffect)
     p:SetScript("OnHide", function() if ns.Glow then ns.Glow:Hide(sample) end end)     -- nothing animates unseen
 
     p.statusY = 478
@@ -818,6 +830,7 @@ local function BuildAlert()
         for control, test in pairs(only) do control:SetShown(test() and true or false) end
         refreshControls()
         kind.Able(o.glow); glowColour.Able(o.glow); glowOpacity.Able(o.glow); colourAll.Able(o.glow); opacityAll.Able(o.glow)
+        glowTint.Able(o.glow)
         for i = firstLook, lastLook do p.controls[i].Able(o.onScreen) end
         icon.Able(o.onScreen and not everywhere("iconAll"))
         timer.Able(o.onScreen and not everywhere("timerAll"))
@@ -839,7 +852,7 @@ local function BuildAlert()
         sampleIcon:SetAlpha(lit and 1 or 0.45)
         if ns.Glow then
             local c = o.glowColor
-            if lit and p:IsVisible() then ns.Glow:Show(sample, o.glowStyle, c.r, c.g, c.b, o.glowOpacity) else ns.Glow:Hide(sample) end
+            if lit and p:IsVisible() then ns.Glow:Show(sample, o.glowStyle, c.r, c.g, c.b, o.glowOpacity, o.glowTint) else ns.Glow:Hide(sample) end
         end
     end
     return p

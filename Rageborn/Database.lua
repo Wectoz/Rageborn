@@ -76,6 +76,14 @@ local OLD15 = {
              bloodrage = { 0.9, 0.15, 0.15 }, sunder = { 0.9, 0.6, 0.3 }, rend = { 0.9, 0.2, 0.2 }, thunderClap = { 0.6, 0.8, 1 }, clapPull = { 0.6, 0.8, 1 } },
 }
 local GLOW_GOLD = { 1, 0.85, 0.3 }      -- what every glow once was (repair)
+-- The animated effect a spell's button wears by default (FxList.lua): Execute is on fire,
+-- Overpower and Thunder Clap crackle, Revenge and Shield Block are steel, Victory Rush and
+-- Rend bleed, the shouts shout, and rage about to spill smoulders. An alert not named here,
+-- and every alert on a build without the effect, keeps the proc loop.
+local GLOW_FX = { execute = "flames", overpower = "storm", clapPull = "storm", thunderClap = "storm",
+                  revenge = "steel", shieldBlock = "steel", victoryRush = "blood", rend = "blood",
+                  battleShout = "warcry", demoPull = "warcry", demoShout = "warcry", rageDump = "embers" }
+local GLOW_FX_V = 1         -- the newest "once" step for the effects in repair
 -- game pieces greyed before the tint: their own colours would fight it
 local ART_GREY = { overpower = true, shieldWall = true, revenge = true, execute = true,
                    victoryRush = true, interrupt = true, battleShout = true }
@@ -91,6 +99,13 @@ local function defaultStyle(def) return ns.Styles and ns.Styles.DefaultFor(def) 
 local function inRow(def)
     local style = defaultStyle(def)
     return style ~= "gameArt" and style ~= "vignette" and def.defaultOpacity ~= 0
+end
+
+local function glowStyle(key)
+    for _, fx in ipairs(ns.FxList or {}) do
+        if fx.key == GLOW_FX[key] then return fx.key end
+    end
+    return "procLoop"
 end
 
 -- x: its place in the row (profileDefaults); without one, the middle.
@@ -121,8 +136,9 @@ local function alertDefaults(def, x)
         fadeOut = lasting(def) and not art,       -- and dims as its time runs out; art holds steady
         pulse = def.kind == "usable",             -- what you can press pulses; buffs, shields and reminders hold still
         sound = "none", combatOnly = def.combatOnly or false,
-        glow = not running, glowStyle = "procLoop", glowColor = { r = rc[1], g = rc[2], b = rc[3] },
+        glow = not running, glowStyle = glowStyle(def.key), glowColor = { r = rc[1], g = rc[2], b = rc[3] },
         glowOpacity = rc == SCARLET and 0.85 or 0.65,
+        glowTint = false,                 -- an effect: wear the glow colour instead of its own colours
         stanceHint = true, threshold = def.defaultThreshold or 0,
     }
 end
@@ -147,6 +163,7 @@ local function profileDefaults()
         end
     end
     for _, def in ipairs(Data.ALERTS) do p.alerts[def.key] = alertDefaults(def, place[def.key]) end
+    p.glowFx = GLOW_FX_V
     return p
 end
 DB.Defaults = profileDefaults
@@ -354,6 +371,16 @@ local function repair(name)
         end
     end
     db.profiles[name].defaultsV = math.max(DEFAULTS_V, db.profiles[name].defaultsV or 0)    -- a newer version's marker stays
+    -- The effects are new. Once, a button glow still on the proc loop every alert began with
+    -- takes its spell's effect; a style the player picked stays. (A marker of its own: the
+    -- effects came after version 16's look and have nothing to do with it.)
+    local fxV = db.profiles[name].glowFx
+    if type(saved) == "table" and (type(fxV) ~= "number" or fxV < GLOW_FX_V) then
+        for _, a in pairs(saved) do
+            if type(a) == "table" and a.glowStyle == "procLoop" then a.glowStyle = nil end       -- the merge below fills in the new default
+        end
+    end
+    db.profiles[name].glowFx = math.max(GLOW_FX_V, type(fxV) == "number" and fxV or 0)
     for key, a in pairs(type(saved) == "table" and saved or {}) do
         local def = Data.BY_KEY[key]
         if type(a) == "table" and def then
