@@ -128,7 +128,7 @@ local function alertDefaults(def, x)
 end
 
 local function profileDefaults()
-    local p = { preset = "standard", enabled = true, scale = 1, iconAll = false, timerAll = false, defaultsV = DEFAULTS_V, sounds = false, critSound = "none", critChannel = "Master", glowEveryMacroSpell = false, consPatch = "now", window = { x = 0, y = 0, scale = 1, headFont = "friz", textFont = "arial" }, minimap = { angle = 200, hide = false }, alerts = {} }
+    local p = { preset = "standard", enabled = true, scale = 1, iconAll = false, timerAll = false, defaultsV = DEFAULTS_V, sounds = false, critSound = "none", critChannel = "Master", glowEveryMacroSpell = false, knownOnly = false, consPatch = "now", window = { x = 0, y = 0, scale = 1, headFont = "friz", textFont = "arial" }, minimap = { angle = 200, hide = false }, alerts = {} }
     -- A row fills from the middle outwards, the alerts that start switched on first, so what
     -- most players see sits together. Reminders and the target's row go left and right in turn.
     local index, place = {}, {}

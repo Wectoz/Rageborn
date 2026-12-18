@@ -166,3 +166,10 @@ function Data.Known(def, isKnown)
     end
     return nil
 end
+
+-- Whether the alert is listed in the settings, shown by test mode and movable: every alert, or
+-- with knownOnly ("Only spells I know") just those whose spell the character has. Low health
+-- has no spell of its own. In a fight an alert for a spell the character lacks never shows.
+function Data.Listed(def, isKnown, knownOnly)
+    return not knownOnly or def.kind == "lowHealth" or Data.Known(def, isKnown) ~= nil
+end

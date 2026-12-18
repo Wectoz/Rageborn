@@ -22,6 +22,12 @@ return {
   local listed = {}
   for _, g in ipairs(Data.GROUPS) do assert(GROUPS[g], g); listed[g] = true end
   for _, d in ipairs(Data.ALERTS) do assert(listed[d.group], d.key) end end},
+{"Listed: every alert, or with knownOnly just those whose spell the character has (and low health)", function()
+  local function knows(id) return id == 7384 end       -- Overpower rank 1 and nothing else
+  for _, d in ipairs(Data.ALERTS) do
+    assert(Data.Listed(d, knows) == true and Data.Listed(d, knows, false) == true, d.key)
+    assert(Data.Listed(d, knows, true) == (d.key == "overpower" or d.key == "lowHealth"), d.key)
+  end end},
 {"every non-lowHealth alert lists spells", function()
   for _, d in ipairs(Data.ALERTS) do
     if d.kind ~= "lowHealth" then assert(type(d.spells) == "table" and #d.spells > 0, d.key) end

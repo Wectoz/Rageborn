@@ -530,15 +530,17 @@ local function Page(kicker, title)
     return p
 end
 
-local function known(def)
-    return def.kind == "lowHealth" or Data.Known(def, ns.Detect.IsKnown) ~= nil
-end
+-- Whether the character has the alert's spell (low health has none of its own).
+local function known(def) return Data.Listed(def, ns.Detect.IsKnown, true) end
 
--- The alerts this character has, as dropdown items.
+-- Whether the alert is listed: every alert, or with "Only spells I know" the character's own.
+local function listed(def) return Data.Listed(def, ns.Detect.IsKnown, ns.DB:Profile().knownOnly) end
+
+-- The alerts that are listed, as dropdown items.
 local function alertItems()
     local items = {}
     for _, def in ipairs(Data.ALERTS) do
-        if known(def) then items[#items + 1] = { key = def.key, label = ns.Alerts:Name(def.key) } end
+        if listed(def) then items[#items + 1] = { key = def.key, label = ns.Alerts:Name(def.key) } end
     end
     return items
 end
@@ -564,6 +566,17 @@ local function applyAll()
 end
 
 local function moveLabel() return ns.Mover:IsOn() and L.OPT_MOVE_DONE or L.OPT_MOVE end
+
+-- "Only spells I know": off, the alerts and macros for spells the character hasn't learned are
+-- listed too (and test and move mode show those alerts). One setting, ticked in the list of
+-- alerts and on the Macros page.
+local function KnownOnly(parent, x, y, w)
+    return Check(parent, x, y, w, L.OPT_KNOWN_ONLY, function() return ns.DB:Profile().knownOnly end, function(v)
+        ns.DB:Profile().knownOnly = v
+        applyAll()
+        Options:Select(selected.page, selected.key, selected.picking)       -- an alert no longer listed gives way to the first that is
+    end)
+end
 
 ---------------------------------------------------------------- General
 local function BuildGeneral()
@@ -812,7 +825,7 @@ local function BuildAlert()
     function p.Refresh()
         local d, o = def(), opt()
         if not (d and o) then return end
-        p.kicker:SetText((L["GROUP_" .. d.group] .. "  /  " .. L.OPT_ALERT):upper())
+        p.kicker:SetText((L["GROUP_" .. d.group] .. "  /  " .. L.OPT_ALERT .. (known(d) and "" or "  /  " .. L.OPT_UNLEARNED)):upper())
         p.title:SetText(ns.Alerts:Name(d.key))
         about:SetText(L["DESC_" .. d.key])
         for control, test in pairs(only) do control:SetShown(test() and true or false) end
@@ -979,7 +992,7 @@ end
 local function BuildMacros()
     local p = Page(L.OPT_LIBRARY, L.OPT_MACROS)
     local M = ns.Macros
-    Label(p, 200, 103, 13, C.ink, L.MACRO_SUBTITLE)
+    p.Add(KnownOnly(p, 200, 98, 280))
     -- tabs: every macro, or one spec's; opens on the spec the character has
     local spec, tabs = ns.Detect.Spec(), {}
     for i, key in ipairs({ "all", "arms", "fury", "prot" }) do
@@ -994,7 +1007,7 @@ local function BuildMacros()
     end
     local none = Label(p, 200, 140, 13, C.secondary, L.MACRO_NONE, 624)
     local sf, child = Scroller(p, 200, 140, 624, 403)
-    local rows = {}
+    local rows, told = {}, {}       -- told: what the last click on a macro's Create said, until the page closes
     local measure = Text(p, 12, C.ink)              -- the macro text, wrapped as the box wraps it
     measure:SetWidth(588); measure:SetWordWrap(true); measure:Hide()
     -- the page follows the bags, the macro list and the end of a fight while it is open
@@ -1003,7 +1016,7 @@ local function BuildMacros()
         pcall(watch.RegisterEvent, watch, event)
     end
     watch:SetScript("OnEvent", function() if p:IsVisible() then p.Refresh() end end)
-    p:SetScript("OnHide", function() for _, r in pairs(rows) do r.said = nil end end)
+    p:SetScript("OnHide", function() told = {} end)
 
     local function row(m)
         local r = sf.Wheel(CreateFrame("Frame", nil, child))
@@ -1029,7 +1042,7 @@ local function BuildMacros()
         r.create = Button(r, 540, 10, 76, L.MACRO_CREATE, function()
             local ok, err = M.Create(m.key)       -- eligibility is checked again here, at the click
             r.created = r.created or ok
-            r.said = ok and L.OPT_INFO .. " " .. L.MACRO_ADDED:format(M.Name(m)) or L.OPT_ERROR .. " " .. L[err]
+            told[m.key] = ok and L.OPT_INFO .. " " .. L.MACRO_ADDED:format(M.Name(m)) or L.OPT_ERROR .. " " .. L[err]
             p.Refresh()
         end)
         return r
@@ -1041,12 +1054,18 @@ local function BuildMacros()
         for _, r in pairs(rows) do r:Hide() end
         local y = 0
         for key, line in pairs(tabs) do line:SetShown(key == (spec or "all")) end
-        for _, m in ipairs(M.Available(ns.Detect.IsKnown, spec)) do
+        for _, m in ipairs(M.Available(ns.Detect.IsKnown, spec, not ns.DB:Profile().knownOnly)) do
             local r = rows[m.key] or row(m)
             rows[m.key] = r
             local body, why = M.Body(m)           -- the same text Create writes
             local exists = M.Exists(m)
+            -- a spell not learned yet: named under the text, the icon greyed. Create stays on;
+            -- the macro works from the day the spell is learned.
+            local missing = M.Missing(m, ns.Detect.IsKnown)
+            for i, key in ipairs(missing) do missing[i] = M.SpellName(key) end
             r.icon:SetTexture(U.SpellTexture(M.IconSpell(m, ns.Detect.IsKnown)))
+            r.icon:SetDesaturated(#missing > 0)
+            r.icon:SetAlpha(#missing > 0 and 0.45 or 1)
             r.body = body
             if r.box:GetText() ~= body then r.box:SetText(body) end     -- keeps a selection being copied
             measure:SetText(body)
@@ -1055,8 +1074,12 @@ local function BuildMacros()
             At(r.box, r, 8, 58, 608, boxH)
             r.create.text:SetText(not exists and L.MACRO_CREATE or r.created and L.MACRO_CREATED or L.MACRO_EXISTS)
             r.create.Able(not exists and not why)
-            -- one line under the text: what the last click did, else why Create is off
-            local said = r.said or why and L[why] or exists and not r.created and L.ERR_MACRO_EXISTS or ""
+            -- one line under the text: what the last click did, else why Create is off and
+            -- which spells are still to learn
+            local said = told[m.key] or why and L[why] or exists and not r.created and L.ERR_MACRO_EXISTS or ""
+            if not told[m.key] and #missing > 0 then
+                said = (said ~= "" and said .. "  " or "") .. L.MACRO_UNLEARNED:format(table.concat(missing, ", "))
+            end
             r.note:SetText(said)
             At(r.note, r, 8, 62 + boxH)
             local h = 79 + boxH + (said ~= "" and 21 or 0)
@@ -1445,6 +1468,7 @@ local function RailRow(parent, x, y, w, label, inset, page, key)
     text:SetPoint("RIGHT", b, "RIGHT", -2, 0)
     text:SetWordWrap(false)
     text:SetText(label)
+    b.name = text
     b.page, b.key = page, key
     function b.Paint(hot)
         -- an alert row is lit on its own page only; Gallery keeps its own row lit
@@ -1463,7 +1487,8 @@ end
 
 local railScroll, railChild, railItems, railHeads = nil, nil, {}, {}
 
--- Lists the alerts the character knows, group by group. Returns the first one.
+-- Lists the alerts group by group: all of them, those for spells the character hasn't learned
+-- greyed, or with "Only spells I know" just its own. Returns the first one.
 local function layoutRail()
     local y, first = 0, nil
     for _, group in ipairs(Data.GROUPS) do
@@ -1472,10 +1497,15 @@ local function layoutRail()
         for _, def in ipairs(Data.ALERTS) do
             if def.group == group then
                 local row = railItems[def.key]
-                local show = known(def)
+                local show = listed(def)
                 row:SetShown(show)
                 if show then
+                    local has = known(def)
+                    local c = has and C.ink or C.quiet
+                    row.name:SetTextColor(c[1], c[2], c[3])
                     row.icon:SetTexture(ns.Alerts:Icon(def.key))
+                    row.icon:SetDesaturated(not has)
+                    row.icon:SetAlpha(has and 1 or 0.45)
                     if not any then any = true; At(head, railChild, 8, y + 5); y = y + 22 end
                     At(row, railChild, 0, y, 159, 24)
                     y = y + 24
@@ -1570,7 +1600,8 @@ local function BuildWindow()
 
     RailRow(win, 8, 48, 159, L.OPT_GENERAL, 8, "general")
     Rule(win, 12, 79, 152)
-    railScroll, railChild = Scroller(win, 8, 84, 159, 304)
+    win.knownOnly = KnownOnly(win, 16, 80, 151)
+    railScroll, railChild = Scroller(win, 8, 108, 159, 280)
     for _, group in ipairs(Data.GROUPS) do
         railHeads[group] = Label(railChild, 8, 0, 11, C.secondary, L["GROUP_" .. group]:upper())
     end
@@ -1595,7 +1626,7 @@ function Options:Select(page, key, picking)
     selected.picking = page == "gallery" and picking == true
     if page == "alert" or page == "gallery" then
         local def = Data.BY_KEY[key]
-        if not (def and known(def)) then key = layoutRail() end
+        if not (def and listed(def)) then key = layoutRail() end
         if not key then page = "general" end
     end
     selected.page, selected.key = page, key or selected.key
@@ -1610,6 +1641,7 @@ function Options:Refresh()
     for name, p in pairs(pages) do p:SetShown(name == page) end
     for _, row in ipairs(railRows) do row.Paint(false) end
     win.size.Refresh()
+    win.knownOnly.Refresh()
     pages[page].Refresh()
 end
 

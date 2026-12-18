@@ -73,7 +73,7 @@ Written and tested outside the game only. Check these first; `/rb status` in a f
 ### An alert page (use Overpower)
 
 - [ ] Each alert in the left list has its spell or talent icon (your racial's own icon, a skull for Low health); no question marks, and no name runs into the edge.
-- [ ] The left list shows only alerts the warrior knows, grouped. Every page has one line under its name starting "Press now", "Active effect", "Reminder", "On the target" or "Warning".
+- [ ] The left list shows every alert, grouped; the ones for a spell or talent the warrior hasn't learned are greyed (name and icon), and their page says "NOT LEARNED YET" after "ALERT" above the name. Ticking "Only spells I know" above the list leaves only the warrior's own, and on a greyed alert's page it moves to the first alert left. Every page has one line under its name starting "Press now", "Active effect", "Reminder", "On the target" or "Warning".
 - [ ] With `/rb test` on, change every control: enabled, show on screen, colour, tint, size, opacity, spread, side, icon, name, timer, sound + Play, combat only, stance hint, glow, glow kind, glow colour. The preview follows, and so does the real alert.
 - [ ] **Colour** opens the game's colour wheel; picking recolours the art live and ticks Tint; Cancel puts it back; unticking Tint returns the art's own colours.
 - [ ] The design's category shows after its name, e.g. "Overpower: sides 1 (Painted)" or "Execute (Sigilism)".
@@ -109,7 +109,9 @@ Written and tested outside the game only. Check these first; `/rb status` in a f
 
 - [ ] Tabs All / Arms / Fury / Protection filter the list; the page opens on your own spec's tab.
 - [ ] Each macro row shows its main spell's icon (Death Wish for RB Death Wish, Battle Shout for RB Rage Shout).
-- [ ] The page lists only macros whose spells the warrior knows. Each text box fits its text exactly, and the text can be selected and copied but not edited.
+- [ ] The page lists every macro. One with a spell the warrior hasn't learned has a greyed icon and a line "Not learned yet: ..." naming the spells; Create still works on it. "Only spells I know" (the same tick box as above the alert list: ticking one ticks the other) leaves only the macros the warrior can use. RB Charge Only is listed only until Intercept is learned, either way.
+- [ ] On a low-level warrior with "Only spells I know" off: enable an alert for a spell not learned yet, `/rb test` shows it and `/rb move` gives it a handle; in a fight it never shows. With the tick box on, neither test nor move shows it.
+- [ ] Each text box fits its text exactly, and the text can be selected and copied but not edited.
 - [ ] Create adds `RB <name>` to the character macros; the button turns to Created, and to Exists after `/reload`.
 - [ ] With the page open, deleting that macro in the game's macro window turns the row back by itself.
 - [ ] With no shield carried, the shield macros say "Needs a shield" and Create is off; putting a shield in the bags turns them on by itself.

@@ -14,10 +14,11 @@ local GEM_DROP = 28         -- a gems handle sits this far under its gems, so th
 local on, startedTest = false, false
 local handles, gemHandles, watcher = {}, {}, nil
 
--- An alert whose spell the character doesn't have is never drawn: no handle for it either.
+-- An alert test mode doesn't draw gets no handle either: with "Only spells I know", one whose
+-- spell the character doesn't have.
 local function movable(key)
     local opt, def = ns.DB:Alert(key), ns.Data.BY_KEY[key]
-    local has = def.kind == "lowHealth" or ns.Data.Known(def, ns.Detect.IsKnown) ~= nil
+    local has = ns.Data.Listed(def, ns.Detect.IsKnown, ns.DB:Profile().knownOnly)
     return has and opt.enabled and opt.onScreen ~= false and ns.Styles.Resolve(opt.style) ~= "vignette"
 end
 

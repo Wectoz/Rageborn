@@ -9,7 +9,7 @@ local ADDON, ns = ...
 --             <onehand> and <twohand> a one-handed and a two-handed weapon (a line with <onehand>
 --             is left out when there is none, except in a gear macro)
 --             <charge> the stances Charge works in: 1, or 1/2 with the Vanguard talent
---   requires  SPELLS keys; the macro is offered when one rank of each is known
+--   requires  SPELLS keys; one rank of each is known when the character can use the macro
 --   icon      SPELLS key of the spell whose icon stands for the macro; none = the first required
 --   without   SPELLS keys; the macro is offered only while none of these is known
 --   gear      true: it only changes equipment (no spell in it), and needs every item it names
@@ -236,8 +236,33 @@ function Macros.IconSpell(m, isKnown)
     return ranks[#ranks]
 end
 
+local function knows(key, isKnown)
+    for _, id in ipairs(Macros.SPELLS[key]) do
+        if U.Clean(isKnown(id)) == true then return true end
+    end
+    return false
+end
+
+-- The spells the macro needs that the character hasn't learned, as SPELLS keys in the macro's
+-- own order; empty when it knows them all.
+function Macros.Missing(m, isKnown)
+    local missing = {}
+    for _, key in ipairs(m.requires) do
+        if not knows(key, isKnown) then missing[#missing + 1] = key end
+    end
+    return missing
+end
+
+-- What the player calls a SPELLS key: the client's name for the spell, else the English one.
+function Macros.SpellName(key)
+    local own = U.SpellName(Macros.SPELLS[key][1])
+    return type(own) == "string" and own ~= "" and own or ENGLISH[key]
+end
+
 -- The macros whose spells the character knows, in LIST order; with a spec, only that spec's.
-function Macros.Available(isKnown, spec)
+-- unlearned = true: those for spells it hasn't learned as well. A macro made for the time
+-- before a spell is learned (without) goes once that spell is known, either way.
+function Macros.Available(isKnown, spec, unlearned)
     local list = {}
     for _, m in ipairs(Macros.LIST) do
         local all = true
@@ -245,15 +270,8 @@ function Macros.Available(isKnown, spec)
             all = false
             for _, s in ipairs(m.spec) do all = all or s == spec end
         end
-        for _, key in ipairs(m.without or {}) do
-            for _, id in ipairs(Macros.SPELLS[key]) do all = all and U.Clean(isKnown(id)) ~= true end
-        end
-        for _, key in ipairs(m.requires) do
-            local any = false
-            for _, id in ipairs(Macros.SPELLS[key]) do any = any or U.Clean(isKnown(id)) == true end
-            all = all and any
-        end
-        if all then list[#list + 1] = m end
+        for _, key in ipairs(m.without or {}) do all = all and not knows(key, isKnown) end
+        if all and (unlearned or #Macros.Missing(m, isKnown) == 0) then list[#list + 1] = m end
     end
     return list
 end

@@ -86,11 +86,54 @@ return {
     O:Select("alert", d.key); O:Select("gallery", d.key)
   end
   O:Select("macros"); O:Select("consumables"); O:Select("enchanting"); O:Select("profiles"); O:Select("nonsense"); O:Select("general") end},
-{"the macros page lists what the character knows and Create reports instead of failing", function()
-  O:Select("macros")
-  assert(press(ns.L.MACRO_CREATE) == #ns.Macros.Available(ns.Detect.IsKnown) and press(ns.L.MACRO_CREATE) > 0) end},
-{"an alert the character doesn't know can't be selected", function()
+{"the macros page lists every macro, names the spells not learned, and Create reports instead of failing", function()
+  O:Select("macros"); press(ns.L.MACRO_ALL)
+  local M = ns.Macros
+  assert(#M.Available(ns.Detect.IsKnown, nil, true) > #M.Available(ns.Detect.IsKnown))     -- spell 871 is unknown in this test
+  local named = 0
+  for _, w in ipairs(Stub.regions) do
+    local said = w.calls.SetText and w.calls.SetText[1]
+    if type(said) == "string" and said:find(ns.L.MACRO_UNLEARNED:format(M.SpellName("shieldWall")), 1, true) then named = named + 1 end
+  end
+  assert(named == 3, named)             -- RB Shield Wall, RB Big Cooldown, RB Last Stand
+  assert(press(ns.L.MACRO_CREATE) == #M.Available(ns.Detect.IsKnown, nil, true)) end},
+{"Only spells I know, on the macros page: just the macros the character can use; the same tick box as the rail's", function()
+  O:Select("macros"); press(ns.L.MACRO_ALL)
+  assert(not ticked(ns.L.OPT_KNOWN_ONLY))
+  local boxes = 0
+  for _, w in ipairs(made) do
+    if rawget(w, "tick") and w.text.calls.SetText[1] == ns.L.OPT_KNOWN_ONLY then boxes = boxes + 1 end
+  end
+  assert(boxes == 2, boxes)
+  box(ns.L.OPT_KNOWN_ONLY).scripts.OnClick()
+  assert(DB:Profile().knownOnly == true and ticked(ns.L.OPT_KNOWN_ONLY))
+  local shown = 0
+  for _, w in ipairs(made) do
+    if w.kind == "Button" and w.shown and rawget(w, "text") and w.text.calls.SetText and w.text.calls.SetText[1] == ns.L.MACRO_CREATE
+       and rawget(w.parent, "box") and w.parent.shown then shown = shown + 1 end
+  end
+  assert(shown == #ns.Macros.Available(ns.Detect.IsKnown), shown)
+  box(ns.L.OPT_KNOWN_ONLY).scripts.OnClick(); assert(DB:Profile().knownOnly == false) end},
+{"an alert for a spell not learned is listed greyed and has its page, which says so; Only spells I know takes it away", function()
+  local function row(key)
+    for _, w in ipairs(made) do if rawget(w, "page") == "alert" and w.key == key then return w end end
+  end
+  local function kicker()
+    for _, w in ipairs(Stub.regions) do
+      local said = w.calls.SetText and w.calls.SetText[1]
+      if type(said) == "string" and said:find("  /  " .. ns.L.OPT_ALERT:upper(), 1, true) then return said end
+    end
+  end
   O:Select("alert", "shieldWall")     -- spell 871 is unknown in this test
+  local wall, over = row("shieldWall"), row("overpower")
+  assert(wall.shown and wall.icon.calls.SetDesaturated[1] == true and over.icon.calls.SetDesaturated[1] == false)
+  assert(wall.name.calls.SetTextColor[1] ~= over.name.calls.SetTextColor[1])
+  assert(kicker():find(ns.L.OPT_UNLEARNED:upper(), 1, true), kicker())
+  press(ns.L.OPT_ENABLED)
+  box(ns.L.OPT_KNOWN_ONLY).scripts.OnClick()        -- on the alert's own page: the list moves to its first alert
+  assert(not wall.shown and over.shown and not kicker():find(ns.L.OPT_UNLEARNED:upper(), 1, true), kicker())
+  O:Select("alert", "shieldWall"); assert(not kicker():find(ns.L.OPT_UNLEARNED:upper(), 1, true))    -- can't be selected now
+  box(ns.L.OPT_KNOWN_ONLY).scripts.OnClick(); assert(wall.shown)
   O:Select("alert", "overpower"); press(ns.L.OPT_ENABLED) end},
 {"every control on every page survives being used", function()
   for _, d in ipairs({"overpower", "battleShout", "lowHealth", "sunder"}) do

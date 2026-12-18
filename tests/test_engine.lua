@@ -149,10 +149,24 @@ T("a hidden buff or debuff keeps what was showing, until its time is up or the t
   local s, i = E:Evaluate("enrage", 12); assert(s == true and i.expires == 16)
   assert(E:Evaluate("enrage", 17) == false)
   assert(E:Evaluate("goreDrinker", 12) == false) end),                     -- never seen: stays hidden
-T("test mode shows only alerts this character has (no talent it lacks)", function()
-  fake.known = {[7384] = true, [6673] = true}; E:Test(true)
+T("with Only spells I know, test mode shows only alerts this character has (no talent it lacks)", function()
+  fake.known = {[7384] = true, [6673] = true}; E:Test(true); DB:Profile().knownOnly = true
   assert(E:Evaluate("overpower", 1) == true and E:Evaluate("lowHealth", 1) == true)
   for _, key in ipairs({"victoryRush", "goreDrinker", "recklessSwings", "racial"}) do assert(E:Evaluate(key, 1) == false, key) end end),
+T("test mode shows the alerts for spells not learned too, with the spell's last rank; a fight never does", function()
+  fake.known = {[7384] = true, [6673] = true}; fake.usable = true
+  assert(DB:Profile().knownOnly == false)                                  -- every alert is listed unless asked otherwise
+  assert(E:Evaluate("execute", 1) == false)                                -- not in test mode: the spell isn't known
+  E:Test(true)
+  for _, d in ipairs(ns.Data.ALERTS) do
+    local shown, info = E:Evaluate(d.key, 1)
+    assert(shown == true and info.test == true, d.key)
+    assert(d.kind == "lowHealth" or info.spellID ~= nil, d.key)
+  end
+  local _, i = E:Evaluate("execute", 1); assert(i.spellID == 20662, i.spellID)
+  _, i = E:Evaluate("overpower", 1); assert(i.spellID == 7384, i.spellID)   -- a known rank still wins
+  DB:Alert("execute").enabled = false; assert(E:Evaluate("execute", 1) == false)
+  E:Test(false); DB:Alert("execute").enabled = true; assert(E:Evaluate("execute", 1) == false) end),
 T("unknown spell never shows", function()
   fake.known = false; fake.usable = true; local s, i = E:Evaluate("execute", 1); assert(s == false and i == nil) end),
 T("the highest known rank is reported", function()

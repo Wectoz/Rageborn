@@ -2,6 +2,11 @@
 
 The release workflow takes the section for the version it builds as the release notes on GitHub and CurseForge. Write it for players.
 
+## 0.4.3
+
+- The settings now list every alert and every macro, also the ones for spells you haven't learned yet. Those are greyed out, and a macro says which spells it is waiting for. You can set an alert up, look at it with `/rb test` and place it with `/rb move` before you have the spell; in a fight it only shows once you do.
+- New tick box "Only spells I know", above the list of alerts and on the Macros page, for the short list as it was before.
+
 ## 0.4.2
 
 - Button glow now works on ConsolePort's controller bar, and on any other action bar addon built on LibActionButton.
