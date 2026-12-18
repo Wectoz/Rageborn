@@ -6,8 +6,9 @@ local ADDON, ns = ...
 -- A row: { item, name (shown until the game has sent the item), note,
 --          prof = profession, skill = level its recipe needs (nil = not in the data),
 --          mats = { { item, count, name } }, extra / from = where else it comes from }
---   or   { spell = enchant, prof, skill, mats }: the game's tooltip says what it gives.
 -- patch = the content a row waits for (Consumables.PATCHES); without one it is in the game now.
+-- An enchant: { spell, slot (Consumables.SLOTS), name (shown until the game has the spell's
+--          own), effect, prof, skill, mats, from }.
 local L = ns.L
 
 local Consumables = {}
@@ -21,22 +22,53 @@ local LISTS = {
 }
 Consumables.LISTS = LISTS
 
+@ENCHANTS@Consumables.ENCHANTS = ENCHANTS
+
 -- Content in the order it is expected; "now" is what Forever has today. Update when a patch
 -- lands: drop its key from the rows' patch (tools/consumables/gen.py, PATCH_F).
 Consumables.PATCHES = { "now", "mc", "zg", "hyjal" }
 
--- The sections for a role: { { section key, rows }, ... }. upTo: a key of PATCHES; rows that
--- wait for later content are left out ("now" when it is nil or unknown).
-function Consumables.List(role, upTo)
+-- The short list: how many of the best rows each section shows until "Show all" is ticked,
+-- and the rows it always shows (a healing potion and a way out of a stun next to the role's
+-- own potion, so "In the fight" never turns into three damage potions).
+Consumables.SHORT = { flask = 1, elixir = 2, food = 1, weapon = 3, combat = 1, extra = 0 }
+Consumables.KEEP = { [13446] = true, [5634] = true }
+
+-- The sections for a role: { { section key, rows, hidden }, ... }. upTo: a key of PATCHES;
+-- rows that wait for later content are left out ("now" when it is nil or unknown). Without
+-- all, only the short list; hidden counts the rows it leaves out.
+function Consumables.List(role, upTo, all)
     local rank = {}
     for i, key in ipairs(Consumables.PATCHES) do rank[key] = i end
     local limit, out = rank[upTo] or 1, {}
     for _, section in ipairs(LISTS.forever[role] or {}) do
-        local rows = {}
+        local rows, hidden, short = {}, 0, Consumables.SHORT[section[1]]
         for _, row in ipairs(section[2]) do
-            if (rank[row.patch] or 1) <= limit then rows[#rows + 1] = row end
+            if (rank[row.patch] or 1) <= limit then
+                if all or short == nil or #rows < short or Consumables.KEEP[row[1]] then
+                    rows[#rows + 1] = row
+                else
+                    hidden = hidden + 1
+                end
+            end
         end
-        out[#out + 1] = { section[1], rows }
+        if #rows > 0 or hidden > 0 then out[#out + 1] = { section[1], rows, hidden } end
+    end
+    return out
+end
+
+-- Gear slots in the order the Enchanting page shows them.
+Consumables.SLOTS = { "weapon", "twohand", "shield", "chest", "cloak", "bracer", "gloves", "boots", "necklace" }
+
+-- The enchants for a role by slot: { { slot, rows }, ... }, empty slots left out.
+function Consumables.Enchants(role)
+    local out = {}
+    for _, slot in ipairs(Consumables.SLOTS) do
+        local rows = {}
+        for _, row in ipairs(ENCHANTS[role] or {}) do
+            if row.slot == slot then rows[#rows + 1] = row end
+        end
+        if #rows > 0 then out[#out + 1] = { slot, rows } end
     end
     return out
 end

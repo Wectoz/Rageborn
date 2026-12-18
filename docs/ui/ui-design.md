@@ -39,9 +39,10 @@ Use the client's Friz Quadrata for brand/page titles (18) and macro names/dialog
 | Icon / title / close | 12,8,24,24 / 46,7,300,26 / 817,4,36,32 | `Media/icon.tga`; “Rageborn”; centred ×, plain until hover |
 | Rail / divider | 1,40,178,519 / 179,40,1,519 | Well / Rule |
 | General / separator | 8,48,159,24 / 12,79,152,1 | Fixed |
-| Alert list / scroll track | 8,84,159,356 / 171,84,4,356 | Clip both labels and hit regions; headings 22 high, rows 24 |
-| Library separator / heading | 12,443,152,1 / 16,451,140,16 | Fixed |
-| Gallery / Macros / Profiles | 8,473,159,24 / 8,499,159,24 / 8,525,159,24 | Fixed; one selection across whole rail |
+| Alert list / scroll track | 8,84,159,304 / 171,84,4,304 | Clip both labels and hit regions; headings 22 high, rows 24 |
+| Library separator / heading | 12,391,152,1 / 16,400,140,16 | Fixed |
+| Gallery / Macros / Consumables / Enchanting / Profiles | 8,421 / 8,447 / 8,473 / 8,499 / 8,525, each 159,24 | Fixed; one selection across whole rail |
+| Consumables / Enchanting content | tabs 200,100 and 302,100 (98×26); Show all 416,100; Content 570 / 640,100,200; list 200,140,624,380; hint 200,530 | One look for both: rows 28 high (icon 4, name 32, effect 266, bags or skill right-aligned to 596, +/− 606); a click opens source and materials under the row |
 | Content | 180,40,679,519 | Body. Safe area 200,53,640,490 |
 | Page kicker / title | 200,53,408,15 / 200,69,408,25 | Alert: `GROUP  /  ALERT`; General: `SETTINGS`; tools: `LIBRARY` |
 

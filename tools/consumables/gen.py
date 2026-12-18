@@ -48,6 +48,18 @@ ENCH={"wowera":{"dps":[20034,23799,20030,20025,20010,20013,25080,13890,20023,138
  # Forever: its new enchants in; Gloves - Threat, Superior Agility and Cloak - Dodge out (no source in the game yet)
  "wowf":{"dps":[20034,1248668,23799,20025,20010,20013,20023,1328948,13882,1249019],
       "tank":[20034,1248760,23800,20026,20011,1248665,20020,1328948,20015,20017,1249060]}}
+# Forever enchants: gear slot, short name (shown until the game has the spell's own) and effect.
+# Effects are the enchantment's numbers from SpellItemEnchantment (build 1.60.1.71091).
+SLOTS=["weapon","twohand","shield","chest","cloak","bracer","gloves","boots","necklace"]
+ENCH_INFO={20034:("weapon","Crusader","Chance on hit: heals you and +100 Strength for 15 sec"),
+ 23799:("weapon","Strength","+15 Strength"),23800:("weapon","Agility","+15 Agility"),1248760:("weapon","Recovery","@1248760"),
+ 1248668:("twohand","Strength","@1248668"),20017:("shield","Greater Stamina","+9 Stamina"),
+ 20025:("chest","Greater Stats","+4 to all stats"),20026:("chest","Major Stamina","@20026"),
+ 13882:("cloak","Lesser Agility","+3 Agility"),20015:("cloak","Superior Defense","@20015"),
+ 20010:("bracer","Superior Strength","+9 Strength"),20011:("bracer","Superior Stamina","+9 Stamina"),1248665:("bracer","Superior Deflection","@1248665"),
+ 20013:("gloves","Greater Strength","@20013"),
+ 20023:("boots","Greater Agility","+7 Agility"),20020:("boots","Greater Stamina","+7 Stamina"),1328948:("boots","Speed","@1328948"),
+ 1249019:("necklace","Strength","+5 Strength"),1249060:("necklace","Deflection","+5 Defense")}
 ENCH_FROM={1248760:"favor45",1249019:"favor120F",1249060:"favor120F",1328948:"favor180H",1248665:"favor240H"}
 
 PREF=["Alchemy","Cooking","Blacksmithing","Engineering","First Aid"]
@@ -120,23 +132,31 @@ def block(data,tag,src):
                 if src=='wowf' and i in PATCH_F: extra+=f', patch = "{PATCH_F[i]}"'
                 out+=f'                {{ {i}, "{n}", L.{key}{extra} }},\n'
             out+="            } },\n"
-        t=tables(src); rows=[]
-        for s in ENCH[src][role]:
+        out+="        },\n"
+    return out
+# The enchants, by slot and then best first: Consumables.ENCHANTS
+def enchants(src):
+    t=tables(src); out="local ENCHANTS = {\n"
+    for role in ("dps","tank"):
+        rows=[]
+        for n,s in enumerate(ENCH[src][role]):
+            slot,short,effect=ENCH_INFO[s]
             nm=t['sn'][str(s)].replace('Formula: ','')
             skill=t['rec'].get(nm) or (int(t['sla'][str(s)]['TrivialSkillLineRankLow'])-20)
             fr=f', from = L.CONS_FROM_{ENCH_FROM[s]}' if s in ENCH_FROM else ''
-            rows.append(f'                {{ spell = {s}, prof = "enchanting", skill = {skill}, mats = {mats(src,t["rg"].get(str(s),[]))}{fr} }},\n')
-        out+='            { "enchant", {\n'+''.join(rows)+'            } },\n'
-        out+="        },\n"
-    return out
+            key=f"ENCH_E_{s}"; assert notes.get(key,effect)==effect,(key,effect); notes[key]=effect
+            rows.append((SLOTS.index(slot),n,f'        {{ spell = {s}, slot = "{slot}", name = "{short}", effect = L.{key}, prof = "enchanting", skill = {skill}, mats = {mats(src,t["rg"].get(str(s),[]))}{fr} }},\n'))
+        out+=f"    {role} = {{\n"+''.join(r[2] for r in sorted(rows))+"    },\n"
+    return out+"}\n\n"
 # Only Forever's list is written. The Era tables are still read: Forever borrows the skill
 # levels of the trainer recipes it left unchanged.
-lua=open('tools/consumables/head.lua').read().replace('@FOREVER@',block(F,"F","wowf"))
+lua=open('tools/consumables/head.lua').read().replace('@FOREVER@',block(F,"F","wowf")).replace('@ENCHANTS@',enchants("wowf"))
 open('Rageborn/Consumables.lua','w').write(lua)
 loc=open('tools/consumables/loc.txt').read()+''.join('L.CONS_FROM_%s = "%s"\n'%kv for kv in FROM_TEXT.items())+''.join('L.%s = "%s"\n'%kv for kv in sorted(notes.items()))
-p='Rageborn/Locale.lua'; s=open(p).read(); mark='\n-- Consumables page\n'
-if mark in s: s=s[:s.index(mark)]
-open(p,'w').write(s+loc)
+# only the block between the two marks is replaced; the strings after it stay
+p='Rageborn/Locale.lua'; s=open(p).read(); mark,end='\n-- Consumables page\n','-- End of the consumables page\n'
+head,tail=(s[:s.index(mark)],s[s.index(end):]) if mark in s and end in s else (s,end)
+open(p,'w').write(head+loc+tail)
 for t in ('Rageborn.toc',):
     s=open('Rageborn/'+t).read()
     if 'Consumables.lua' not in s: open('Rageborn/'+t,'w').write(s.replace('Macros.lua\n','Macros.lua\nConsumables.lua\n'))

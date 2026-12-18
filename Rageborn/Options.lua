@@ -2,7 +2,7 @@ local ADDON, ns = ...
 
 -- Rageborn: the settings window (docs/ui/ui-design.md). 860 x 560, drawn from plain frames,
 -- solid textures and font strings; coordinates are x, y from the window's top left.
---   rail   General, the alerts the character knows by group, Gallery, Macros, Profiles
+--   rail   General, the alerts the character knows by group, Gallery, Macros, Consumables, Enchanting, Profiles
 --   pages  one frame each over the whole window, built on first use
 -- A page lists its controls; Refresh() makes every control re-read its setting, so a
 -- control never has to know who else changed it.
@@ -1071,23 +1071,32 @@ local function itemTip(owner, id, spell)
     GameTooltip:Show()
 end
 
-local function BuildConsumables()
-    local p = Page(L.OPT_LIBRARY, L.OPT_CONSUMABLES)
-    local D = ns.Detect
-    Label(p, 200, 100, 12, C.ink, L.CONS_SUBTITLE, 450)
-    Label(p, 200, 132, 12, C.secondary, L.CONS_DISCLAIMER, 636)
-    Label(p, 200, 164, 12, C.secondary, L.CONS_STACK_forever, 636)
-    -- what is listed: only what the game has now, or also what later content brings
-    Label(p, 600, 134, 12, C.secondary, L.CONS_PATCH)
-    p.Add(Dropdown(p, 640, 128, 200, function()
-            local items = {}
-            for _, k in ipairs(ns.Consumables.PATCHES) do items[#items + 1] = { key = k, label = L["CONS_PATCH_" .. k] } end
-            return items
-        end, function() return ns.DB:Profile().consPatch end, function(v) ns.DB:Profile().consPatch = v; p.Refresh() end))
-    -- tabs: damage or tank; opens on tank for a Protection warrior
-    local role, tabs = D.Spec() == "prot" and "tank" or "dps", {}
-    for i, key in ipairs(ns.Consumables.ROLES) do
-        local tab = p.Add(Button(p, 640 + (i - 1) * 102, 98, 98, L["CONS_ROLE_" .. key], function() role = key; p.Refresh() end))
+-- Consumables and Enchanting: one look. Damage / Tank tabs, then sections best first, one line
+-- a row (icon, name, what it gives, how many are in your bags or the skill it needs); a click
+-- opens the recipe under it, shift-click links the item.
+local libRole      -- shared by both pages; opens on tank for a Protection warrior
+
+local function source(entry)
+    local parts = {}
+    if entry.prof then parts[1] = L["PROF_" .. entry.prof] .. (entry.skill and (" (" .. entry.skill .. ")") or "") end
+    if entry.extra then parts[#parts + 1] = entry.extra end
+    if entry.from then parts[#parts + 1] = entry.from end
+    return table.concat(parts, ", ")
+end
+
+local function BuildLibraryList(title, enchanting)
+    local p = Page(L.OPT_LIBRARY, title)
+    local D, Cons = ns.Detect, ns.Consumables
+    libRole = libRole or (D.Spec() == "prot" and "tank" or "dps")
+    local showAll, open = false, {}
+    local sf, child = Scroller(p, 200, 140, 624, 380)
+    Label(p, 200, 530, 12, C.secondary, enchanting and L.ENCH_HINT or L.CONS_HINT, 640)
+
+    local tabs = {}
+    for i, key in ipairs(Cons.ROLES) do
+        local tab = p.Add(Button(p, 200 + (i - 1) * 102, 100, 98, L["CONS_ROLE_" .. key], function()
+            libRole = key; sf.pos = 0; p.Refresh()
+        end))
         local stance = tab:CreateTexture(nil, "ARTWORK")       -- Berserker Stance for damage, Defensive for tank
         stance:SetSize(16, 16); stance:SetPoint("LEFT", tab, "LEFT", 8, 0)
         stance:SetTexCoord(0.07, 0.93, 0.07, 0.93)
@@ -1099,9 +1108,22 @@ local function BuildConsumables()
         line:SetHeight(2)
         tabs[key] = line
     end
-    local sf, child = Scroller(p, 200, 202, 624, 341)
+    if not enchanting then
+        p.Add(Check(p, 416, 100, 140, L.CONS_ALL, function() return showAll end,
+            function(v) showAll = v; sf.pos = 0; p.Refresh() end))
+        -- what is listed: only what the game has now, or also what later content brings
+        Label(p, 570, 106, 12, C.secondary, L.CONS_PATCH)
+        p.Add(Dropdown(p, 640, 100, 200, function()
+                local items = {}
+                for _, k in ipairs(Cons.PATCHES) do items[#items + 1] = { key = k, label = L["CONS_PATCH_" .. k] } end
+                return items
+            end, function() return ns.DB:Profile().consPatch end,
+            function(v) ns.DB:Profile().consPatch = v; sf.pos = 0; p.Refresh() end))
+    end
+
     local heads, rows = {}, {}
-    local flaskCost = Label(child, 0, 0, 12, C.ember, L.CONS_FLASK_COST, 620)
+    local stack = Label(child, 0, 0, 12, C.secondary, L.CONS_STACK_forever, 620)
+    local more = Label(child, 0, 0, 12, C.secondary, "", 620)
     -- names and icons arrive from the game a moment after they are first asked for
     local watch = CreateFrame("Frame", nil, p)
     for _, event in ipairs({ "GET_ITEM_INFO_RECEIVED", "BAG_UPDATE_DELAYED" }) do pcall(watch.RegisterEvent, watch, event) end
@@ -1114,7 +1136,7 @@ local function BuildConsumables()
         m.icon:SetSize(16, 16); m.icon:SetPoint("LEFT", m, "LEFT", 0, 0)
         m.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
         m.text = Text(m, 12, C.ink); m.text:SetPoint("LEFT", m, "LEFT", 20, 0)
-        m:SetScript("OnEnter", function() m.text:SetTextColor(C.ember[1], C.ember[2], C.ember[3]); itemTip(m, m.itemID) end)
+        m:SetScript("OnEnter", function() m.text:SetTextColor(C.secondary[1], C.secondary[2], C.secondary[3]); itemTip(m, m.itemID) end)
         m:SetScript("OnLeave", function()
             m.text:SetTextColor(C.ink[1], C.ink[2], C.ink[3])
             if GameTooltip then GameTooltip:Hide() end
@@ -1127,99 +1149,130 @@ local function BuildConsumables()
     local function row(i)
         local r = sf.Wheel(CreateFrame("Button", nil, child))
         r.mats = {}
-        local top = CreateFrame("Frame", nil, r)        -- the first line; the lines under it belong to it
-        top:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0); top:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, 0); top:SetHeight(22)
-        r.rank = Text(top, 12, C.secondary); r.rank:SetPoint("LEFT", top, "LEFT", 2, 0)
-        r.icon = top:CreateTexture(nil, "ARTWORK")
-        r.icon:SetSize(18, 18); r.icon:SetPoint("LEFT", top, "LEFT", 24, 0)
-        r.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-        r.name = Text(top, 13, C.ink); r.name:SetPoint("LEFT", top, "LEFT", 50, 0)
-        r.name:SetWidth(212); r.name:SetWordWrap(false)
-        r.note = Text(top, 12, C.secondary); r.note:SetPoint("LEFT", top, "LEFT", 268, 0)
-        r.note:SetWidth(232); r.note:SetWordWrap(false)
-        r.have = Text(top, 12, C.ink); r.have:SetPoint("LEFT", top, "LEFT", 508, 0)
-        r.source = Label(r, 50, 23, 12, C.secondary, "")              -- "Alchemy (300)"
-        r.needs = Label(r, 50, 42, 12, C.secondary, L.CONS_MATS)
         local fill = Fill(r, C.body)
+        r.icon = r:CreateTexture(nil, "ARTWORK")
+        r.icon:SetSize(20, 20); r.icon:SetPoint("TOPLEFT", r, "TOPLEFT", 4, -4)
+        r.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+        local function cell(x, w, size, c)
+            local fs = Text(r, size, c)
+            fs:SetPoint("LEFT", r, "TOPLEFT", x, -14)
+            fs:SetWidth(w); fs:SetWordWrap(false)
+            return fs
+        end
+        r.name = cell(32, 226, 13, C.ink)
+        r.note = cell(266, 244, 13, C.secondary)
+        r.right = cell(518, 78, 12, C.ink); r.right:SetJustifyH("RIGHT")
+        r.arrow = cell(606, 14, 12, C.secondary)
+        r.source = Label(r, 32, 32, 12, C.secondary, "", 580)
+        r.needs = Label(r, 32, 0, 12, C.secondary, L.CONS_MATS)
         r:SetScript("OnEnter", function()
-            fill:SetColorTexture(C.cap[1], C.cap[2], C.cap[3], 1)
+            fill:SetColorTexture(C.hover[1], C.hover[2], C.hover[3], 1)
             itemTip(r, r.itemID, r.spell)
         end)
         r:SetScript("OnLeave", function()
             fill:SetColorTexture(C.body[1], C.body[2], C.body[3], 1)
             if GameTooltip then GameTooltip:Hide() end
         end)
-        r:SetScript("OnClick", function() if r.itemID then linkItem(r.itemID) end end)
+        r:SetScript("OnClick", function()
+            if IsShiftKeyDown and IsShiftKeyDown() then
+                if r.itemID then linkItem(r.itemID) end
+            elseif r.more then
+                open[r.key] = not open[r.key] or nil
+                p.Refresh()
+            end
+        end)
         rows[i] = r
         return r
     end
 
-    local function source(entry)
-        local parts = {}
-        if entry.prof then parts[1] = L["PROF_" .. entry.prof] .. (entry.skill and (" (" .. entry.skill .. ")") or "") end
-        if entry.extra then parts[#parts + 1] = entry.extra end
-        if entry.from then parts[#parts + 1] = entry.from end
-        return table.concat(parts, ", ")
+    -- fills row r with entry; returns its height
+    local function show(r, entry)
+        r.itemID, r.spell, r.key = entry[1], entry.spell, entry[1] or ("s" .. tostring(entry.spell))
+        local count
+        if entry.spell then
+            local full = U.SpellName(entry.spell)
+            r.name:SetText(full and full:match(" %- (.+)$") or entry.name or full or "")
+            r.icon:SetTexture(U.SpellTexture(entry.spell))
+            r.note:SetText(entry.effect or "")
+            r.right:SetText(entry.skill and L.CONS_SKILL:format(entry.skill) or "")
+        else
+            local name, icon
+            name, icon, count = D.Item(entry[1])
+            r.name:SetText(name or entry[2])
+            r.icon:SetTexture(icon)
+            r.note:SetText(entry[3])
+            r.right:SetText(L.CONS_BAGS:format(count or 0))
+        end
+        local c = (count or 0) > 0 and C.ink or C.secondary
+        r.right:SetTextColor(c[1], c[2], c[3])
+        local from, mats = source(entry), entry.mats or {}
+        r.more = from ~= "" or #mats > 0
+        local isOpen = r.more and open[r.key]
+        r.arrow:SetText(r.more and (isOpen and "-" or "+") or "")
+        for _, m in ipairs(r.mats) do m:Hide() end
+        r.source:SetShown(isOpen and from ~= "")
+        r.needs:SetShown(isOpen and #mats > 0)
+        if not isOpen then return 28 end
+        r.source:SetText(from)
+        local y = from ~= "" and 50 or 30
+        -- the materials, in a line (more when it is long)
+        At(r.needs, r, 32, y + 3)
+        local x, line = 80, 0
+        for i, need in ipairs(mats) do
+            local m = r.mats[i] or mat(r, i)
+            m.itemID = need[1]
+            local name, icon = D.Item(need[1])
+            local label = need[2] .. "x " .. (name or need[3])
+            m.text:SetText(label)
+            m.icon:SetTexture(icon)
+            local w = (m.text.GetStringWidth and m.text:GetStringWidth() or #label * 6.5) + 24
+            if x + w > 610 and x > 80 then x, line = 80, line + 1 end
+            At(m, r, x, y + line * 20, w, 18):Show()
+            x = x + w + 14         -- a clear gap: where one material ends and the next begins
+        end
+        return #mats > 0 and (y + 24 + line * 20) or (y + 2)
     end
 
     local refreshControls = p.Refresh
     function p.Refresh()
         refreshControls()
-        for key, line in pairs(tabs) do line:SetShown(key == role) end
+        for key, line in pairs(tabs) do line:SetShown(key == libRole) end
         for _, h in pairs(heads) do h:Hide() end
         for _, r in ipairs(rows) do r:Hide() end
-        local y, n = 0, 0
-        for _, section in ipairs(ns.Consumables.List(role, ns.DB:Profile().consPatch)) do
-            local key = role .. section[1]
-            heads[key] = heads[key] or Heading(child, 0, 0, 624, L["CONS_SEC_" .. section[1]])
-            At(heads[key], child, 0, y + 6, 624, 18):Show()
-            y = y + 30
-            if section[1] == "flask" then At(flaskCost, child, 0, y - 2); y = y + 20 end
-            for rank, entry in ipairs(section[2]) do
-                n = n + 1
-                local r = rows[n] or row(n)
-                r.itemID, r.spell = entry[1], entry.spell
-                r.rank:SetText(rank .. ".")
-                if entry.spell then
-                    r.name:SetText(U.SpellName(entry.spell) or "")
-                    r.icon:SetTexture(U.SpellTexture(entry.spell))
-                    r.note:SetText(""); r.have:SetText("")
-                else
-                    local name, icon, count = D.Item(entry[1])
-                    r.name:SetText(name or entry[2])
-                    r.icon:SetTexture(icon)
-                    r.note:SetText(entry[3])
-                    r.have:SetText((count or 0) > 0 and ("x" .. count) or "")
+        stack:Hide(); more:Hide()
+        local sections = enchanting and Cons.Enchants(libRole) or Cons.List(libRole, ns.DB:Profile().consPatch, showAll)
+        local y, n, hidden = 0, 0, 0
+        for _, section in ipairs(sections) do
+            hidden = hidden + (section[3] or 0)
+            if #section[2] > 0 then
+                local key = (enchanting and "ENCH_SLOT_" or "CONS_SEC_") .. section[1]
+                heads[key] = heads[key] or Heading(child, 0, 0, 624, L[key])
+                At(heads[key], child, 0, y + 4, 624, 18):Show()
+                y = y + 26
+                if section[1] == "elixir" then At(stack, child, 0, y):Show(); y = y + 20 end
+                for _, entry in ipairs(section[2]) do
+                    n = n + 1
+                    local r = rows[n] or row(n)
+                    local h = show(r, entry)
+                    At(r, child, 0, y, 624, h):Show()
+                    y = y + h + 2
                 end
-                local from = source(entry)
-                r.source:SetText(from)
-                local h = from ~= "" and 40 or 24
-                -- the materials, in a line (two when it is long), with what they cost together
-                local mats, x, line = entry.mats or {}, 96, 0
-                for _, m in ipairs(r.mats) do m:Hide() end
-                r.needs:SetShown(#mats > 0)
-                for i, need in ipairs(mats) do
-                    local m = r.mats[i] or mat(r, i)
-                    m.itemID = need[1]
-                    local name, icon = D.Item(need[1])
-                    local label = need[2] .. "x " .. (name or need[3])
-                    m.text:SetText(label)
-                    m.icon:SetTexture(icon)
-                    local w = #label * 6.5 + 24
-                    if x + w > 610 then x, line = 96, line + 1 end
-                    At(m, r, x, 40 + line * 20, w, 18):Show()
-                    x = x + w + 14         -- a clear gap: where one material ends and the next begins
-                end
-                if #mats > 0 then h = 64 + line * 20 end
-                At(r, child, 0, y, 624, h):Show()
-                y = y + h + 2
+                y = y + 6
             end
+        end
+        if hidden > 0 then
+            more:SetText(L.CONS_MORE:format(hidden))
+            At(more, child, 0, y + 2):Show()
+            y = y + 22
         end
         child.h = y + 8
         sf.Sync()
     end
     return p
 end
+
+local function BuildConsumables() return BuildLibraryList(L.OPT_CONSUMABLES, false) end
+local function BuildEnchanting() return BuildLibraryList(L.OPT_ENCHANTING, true) end
 
 ---------------------------------------------------------------- Profiles
 local function BuildProfiles()
@@ -1345,7 +1398,7 @@ local function BuildProfiles()
 end
 
 local BUILD = { general = BuildGeneral, alert = BuildAlert, gallery = BuildGallery, macros = BuildMacros, consumables = BuildConsumables,
-                profiles = BuildProfiles }
+                enchanting = BuildEnchanting, profiles = BuildProfiles }
 
 ----------------------------------------------------------------------
 -- The window and its rail
@@ -1496,18 +1549,19 @@ local function BuildWindow()
 
     RailRow(win, 8, 48, 159, L.OPT_GENERAL, 8, "general")
     Rule(win, 12, 79, 152)
-    railScroll, railChild = Scroller(win, 8, 84, 159, 330)
+    railScroll, railChild = Scroller(win, 8, 84, 159, 304)
     for _, group in ipairs(Data.GROUPS) do
         railHeads[group] = Label(railChild, 8, 0, 11, C.secondary, L["GROUP_" .. group]:upper())
     end
     for _, def in ipairs(Data.ALERTS) do
         railItems[def.key] = RailRow(railChild, 0, 0, 159, ns.Alerts:Name(def.key), 17, "alert", def.key)
     end
-    Rule(win, 12, 417, 152)
-    Label(win, 16, 426, 11, C.secondary, L.OPT_LIBRARY:upper())
-    RailRow(win, 8, 447, 159, L.OPT_GALLERY, 8, "gallery")
-    RailRow(win, 8, 473, 159, L.OPT_MACROS, 8, "macros")
-    RailRow(win, 8, 499, 159, L.OPT_CONSUMABLES, 8, "consumables")
+    Rule(win, 12, 391, 152)
+    Label(win, 16, 400, 11, C.secondary, L.OPT_LIBRARY:upper())
+    RailRow(win, 8, 421, 159, L.OPT_GALLERY, 8, "gallery")
+    RailRow(win, 8, 447, 159, L.OPT_MACROS, 8, "macros")
+    RailRow(win, 8, 473, 159, L.OPT_CONSUMABLES, 8, "consumables")
+    RailRow(win, 8, 499, 159, L.OPT_ENCHANTING, 8, "enchanting")
     RailRow(win, 8, 525, 159, L.OPT_PROFILES, 8, "profiles")
 
     ns.DB:OnChange(function() if win:IsShown() then applyWindow(); Options:Refresh() end end)
