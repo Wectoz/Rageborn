@@ -16,9 +16,11 @@ local watcher, waiting   -- the frame that hears talent changes; a switch waitin
 -- Where the alerts drawn as buttons go: reminders in a row under the character; under them one
 -- row with the defensives filling leftwards from the middle and the offensives rightwards; the
 -- target's debuffs at the foot. PITCH apart; the rows leave room for the timer under an icon.
+local DEFAULTS_V = 15       -- the newest "once" step in repair
 local GROUP_Y = { procs = 0, reminders = -150, defensives = -240, offensives = -240, lowHealth = 0, target = -330 }
 local OLD_GROUP_Y = { reminders = -140, defensives = -200, offensives = -260, target = -320 }
 local PITCH = 70
+local BAR_PITCH = 44        -- the target's bars are wider than the pitch: one under the other
 local COLOR = { vignette = { 1, 0.1, 0.1 } }
 -- game art keeps its own colours (white tint) except where the piece is pale or the wrong hue
 local ART_COLOR = { overpower = { 0.78, 0.84, 0.95 }, shieldWall = { 0.78, 0.84, 0.95 },   -- steel
@@ -61,8 +63,9 @@ local function inRow(def)
     return style ~= "gameArt" and style ~= "vignette" and def.defaultOpacity ~= 0
 end
 
--- x: its place in the row (profileDefaults); without one, the middle.
-local function alertDefaults(def, x)
+-- x: its place in the row (profileDefaults); without one, the middle. down: how far under its
+-- group's row (the target's bars, stacked).
+local function alertDefaults(def, x, down)
     local style = defaultStyle(def)
     local art = style == "gameArt"
     local c = art and (ART_COLOR[def.key] or { 1, 1, 1 }) or COLOR[style] or { 1, 0.82, 0.2 }
@@ -74,7 +77,7 @@ local function alertDefaults(def, x)
         enabled = def.defaultOn, style = style,
         color = { r = c[1], g = c[2], b = c[3] }, size = ART_SIZE[def.key] or 1, opacity = 1,
         onScreen = def.defaultOpacity ~= 0,   -- false: sound and button glow only
-        x = x, y = centred and 0 or GROUP_Y[def.group] or 0, spread = 1,
+        x = x, y = centred and 0 or (GROUP_Y[def.group] or 0) - (down or 0), spread = 1,
         side = ART_SIDE[def.key] or "both", recolor = art and ART_GREY[def.key] or false,   -- two-sided art: which side; painted art: tint it
         place = "auto",                   -- painted art: "auto" (as designed) | "sides" | "top"
         -- only the effect; profile.iconAll / timerAll switch the icon / timer on everywhere
@@ -89,10 +92,10 @@ local function alertDefaults(def, x)
 end
 
 local function profileDefaults()
-    local p = { enabled = true, scale = 1, iconAll = false, timerAll = false, defaultsV = 15, sounds = false, critSound = "none", critChannel = "Master", glowEveryMacroSpell = false, consPatch = "now", window = { x = 0, y = 0, scale = 1, headFont = "friz", textFont = "arial" }, minimap = { angle = 200, hide = false }, alerts = {} }
+    local p = { preset = "standard", enabled = true, scale = 1, iconAll = false, timerAll = false, defaultsV = DEFAULTS_V, sounds = false, critSound = "none", critChannel = "Master", glowEveryMacroSpell = false, consPatch = "now", window = { x = 0, y = 0, scale = 1, headFont = "friz", textFont = "arial" }, minimap = { angle = 200, hide = false }, alerts = {} }
     -- A row fills from the middle outwards, the alerts that start switched on first, so what
     -- most players see sits together. Reminders and the target's row go left and right in turn.
-    local index, place = {}, {}
+    local index, place, down = {}, {}, {}
     for pass = 1, 2 do
         for _, def in ipairs(Data.ALERTS) do
             if inRow(def) and (def.defaultOn == true) == (pass == 1) then
@@ -100,11 +103,12 @@ local function profileDefaults()
                 index[def.group] = i
                 if def.group == "defensives" then place[def.key] = -PITCH * (i - 0.5)
                 elseif def.group == "offensives" then place[def.key] = PITCH * (i - 0.5)
+                elseif def.group == "target" and defaultStyle(def) == "bar" then place[def.key], down[def.key] = 0, BAR_PITCH * (i - 1)
                 else place[def.key] = (i % 2 == 1 and -1 or 1) * PITCH * (math.ceil(i / 2) - 0.5) end
             end
         end
     end
-    for _, def in ipairs(Data.ALERTS) do p.alerts[def.key] = alertDefaults(def, place[def.key]) end
+    for _, def in ipairs(Data.ALERTS) do p.alerts[def.key] = alertDefaults(def, place[def.key], down[def.key]) end
     return p
 end
 DB.Defaults = profileDefaults
@@ -130,6 +134,7 @@ local function isPreset(key) return key == "standard" or DB.PRESET_ALERTS[key] ~
 
 local function applyPreset(profile, key)
     local on = DB.PRESET_ALERTS[key]
+    profile.preset = key        -- remembered: an alert a later version adds follows it (repair)
     for _, def in ipairs(Data.ALERTS) do
         local alert = profile.alerts[def.key]
         if on then alert.enabled = on[def.key] == true else alert.enabled = def.defaultOn and true or false end
@@ -150,8 +155,21 @@ end
 local function repair(name)
     local db = RagebornDB
     if type(db.profiles[name]) ~= "table" then db.profiles[name] = {} end
+    -- a marker that is not a number (a file edited by hand) would stop everything below: such a
+    -- profile counts as up to date, so nothing the player set is "brought up" a second time
+    local marker = db.profiles[name].defaultsV
+    if marker ~= nil and type(marker) ~= "number" then db.profiles[name].defaultsV = DEFAULTS_V end
     -- settings saved by an older version, before the defaults fill the gaps
     local saved = db.profiles[name].alerts
+    if saved ~= nil and type(saved) ~= "table" then db.profiles[name].alerts, saved = nil, nil end
+    -- An alert this version adds is off in a profile made from a preset that doesn't name it
+    -- ("empty" stays empty); in a profile on the standard set it takes its own default.
+    local on = DB.PRESET_ALERTS[db.profiles[name].preset]
+    if type(saved) == "table" and on then
+        for _, def in ipairs(Data.ALERTS) do
+            if saved[def.key] == nil then saved[def.key] = { enabled = on[def.key] == true } end
+        end
+    end
     -- Profiles from the first betas showed icon and timer on everything and drew cooldowns as
     -- rings. Once, bring them to the defaults the owner settled on after seeing it in game:
     -- the effect only, squares for cooldowns. What the player changes afterwards is kept.
@@ -242,7 +260,7 @@ local function repair(name)
     if type(saved) == "table" and (db.profiles[name].defaultsV or 0) < 15 and type(saved.demoShout) == "table" then
         saved.demoShout.enabled = false
     end
-    db.profiles[name].defaultsV = 15
+    db.profiles[name].defaultsV = math.max(DEFAULTS_V, db.profiles[name].defaultsV or 0)    -- a newer version's marker stays
     for key, a in pairs(type(saved) == "table" and saved or {}) do
         local def = Data.BY_KEY[key]
         if type(a) == "table" and def then

@@ -8,11 +8,35 @@ local function say(text) print("|cffc69b6dRageborn|r: " .. text) end
 ns.Say = say
 
 local COMMANDS = {
-    test = function() if ns.Engine then ns.testing = not ns.testing; ns.Engine:Test(ns.testing) end end,
-    move = function() if ns.Mover then ns.Mover:Toggle(not ns.Mover:IsOn()) end end,
+    test = function() if ns.Engine then ns.Engine:Test(not ns.Engine:IsTesting()) end end,
+    move = function()
+        if not ns.Mover then return end
+        if InCombatLockdown() and not ns.Mover:IsOn() then say(L.ERR_IN_COMBAT) return end     -- as the settings window has it
+        ns.Mover:Toggle(not ns.Mover:IsOn())
+    end,
     reset = function()
         if InCombatLockdown() then say(L.ERR_IN_COMBAT) return end      -- as the settings window has it
-        if ns.DB then ns.DB:Reset() end
+        if not ns.DB then return end
+        -- asked first, as the settings window does: the profile may be shared by several characters
+        if not (StaticPopupDialogs and StaticPopup_Show) then ns.DB:Reset() return end
+        StaticPopupDialogs.RAGEBORN_RESET = StaticPopupDialogs.RAGEBORN_RESET or {
+            text = "%s", button1 = L.OPT_RESET, button2 = CANCEL, timeout = 0, whileDead = true, hideOnEscape = true,
+            OnAccept = function()
+                if InCombatLockdown() then say(L.ERR_IN_COMBAT) return end
+                ns.DB:Reset()
+            end,
+        }
+        StaticPopup_Show("RAGEBORN_RESET", L.OPT_RESET_ASK:format(ns.DB:Current()))
+    end,
+    -- /rb status : what the game lets the addon read right now, and what failed
+    status = function()
+        say(L.STATUS_HEAD)
+        for _, row in ipairs(ns.Detect.Status()) do
+            print("  " .. (L["STATUS_" .. row[1]]) .. ": " .. L["STATUS_IS_" .. row[2]])
+        end
+        local n = 0
+        for err in pairs(ns.Engine.errors) do n = n + 1; print("  " .. L.STATUS_ERROR .. " " .. err) end
+        if n == 0 then print("  " .. L.STATUS_NO_ERRORS) end
     end,
     -- /rb sounds : all sounds on or off
     sounds = function()

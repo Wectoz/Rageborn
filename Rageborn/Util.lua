@@ -15,15 +15,16 @@ function U.Clean(v)
     return v
 end
 
+-- No table is made: this runs for every read of the game, many times a second.
+local function clean(n, v, ...)
+    if n == 0 then return end
+    if U.IsSecret(v) then v = nil end
+    if n == 1 then return v end
+    return v, clean(n - 1, ...)
+end
 local function cleanAll(ok, ...)
     if not ok then return end
-    local n = select("#", ...)
-    if n == 0 then return end
-    local r = { ... }
-    for i = 1, n do
-        if U.IsSecret(r[i]) then r[i] = nil end
-    end
-    return unpack(r, 1, n)
+    return clean(select("#", ...), ...)
 end
 
 -- Calls fn safely: nothing on error, secret results turned into nil.
@@ -54,13 +55,14 @@ function U.DeepCopy(t)
     return c
 end
 
--- Fills what dst lacks from defaults; never overwrites a value the player already has.
+-- Fills what dst lacks from defaults; never overwrites a value the player already has, unless
+-- it is of another type than its default: such a value can only break what reads it.
 function U.DeepMerge(dst, defaults)
     for k, v in pairs(defaults) do
         if type(v) == "table" then
             if type(dst[k]) ~= "table" then dst[k] = {} end
             U.DeepMerge(dst[k], v)
-        elseif dst[k] == nil then
+        elseif dst[k] == nil or type(dst[k]) ~= type(v) then     -- missing, or damaged (a text where a number belongs)
             dst[k] = v
         end
     end

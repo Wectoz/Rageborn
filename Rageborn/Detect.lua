@@ -12,6 +12,27 @@ ns.Detect = Detect
 
 local GCD = 1.5
 
+-- The engine asks the same things for several alerts in one tick: between Begin and End the
+-- answers that cost most (the enemy count, what is wrong with you, the target's debuffs, whether
+-- you are in a fight) are worked out once and kept. Outside a tick nothing is kept.
+local pass
+local NONE = {}     -- a kept nil
+function Detect.Begin() pass = {} end
+function Detect.End() pass = nil end
+local function kept(name, fn)
+    return function()
+        if not pass then return fn() end
+        local v = pass[name]
+        if v == nil then
+            v = fn()
+            if v == nil then v = NONE end
+            pass[name] = v
+        end
+        if v == NONE then return nil end
+        return v
+    end
+end
+
 function Detect.IsKnown(spellID)
     return Call(IsPlayerSpell, spellID) == true or Call(IsSpellKnown, spellID) == true
 end
@@ -25,17 +46,24 @@ end
 
 -- When you last cast each spell: in a fight the client hides cooldowns from addons
 -- (docs/probe-results.md), so there the time left is reckoned from the cast.
+-- Kept by the spell's name, so every rank of an ability shares one cast: the ranks share the
+-- cooldown, and the rank asked about is seldom the one that was pressed.
 local castAt = {}
-function Detect.NoteCast(spellID, now) castAt[spellID] = now end
+local function castKey(spellID) return U.SpellName(spellID) or spellID end
+function Detect.NoteCast(spellID, now) castAt[castKey(spellID)] = now end
 
 -- Seconds until the spell is off cooldown; 0 when ready (the global cooldown counts as ready).
 function Detect.CooldownLeft(spellID)
     local info = Call(C_Spell and C_Spell.GetSpellCooldown, spellID)
     local start, duration = type(info) == "table" and Clean(info.startTime), type(info) == "table" and Clean(info.duration)
     if type(start) ~= "number" or type(duration) ~= "number" then
+        -- The client says outright when no cooldown is running (isActive is never hidden): then
+        -- it is ready, whatever was reckoned (a cooldown reset, or one a talent shortened).
+        if type(info) == "table" and Clean(info.isActive) == false then return 0 end
         -- shortcut: hidden, so cast time + the spell's base cooldown; a cast before this login, or a
-        -- cooldown the client won't name, counts as ready. Upgrade if a readable cooldown call turns up.
-        local base, at = Call(GetSpellBaseCooldown, spellID), castAt[spellID]
+        -- cooldown the client won't name, counts as ready. Upgrade once isActive / isOnGCD are probed
+        -- in a fight (docs/probe-results.md): they could tell a shared cooldown from the global one.
+        local base, at = Call(GetSpellBaseCooldown, spellID), castAt[castKey(spellID)]
         if type(base) ~= "number" or not at then return 0 end
         return math.max(0, at + base / 1000 - GetTime())
     end
@@ -59,7 +87,8 @@ end
 -- An opacity for a frame: 1 while the unit's health is under `threshold` percent, 0 above it.
 -- In a fight health is hidden from addon code, but the client will work a curve out itself and
 -- hand over the answer; that answer is hidden too and is good only for SetAlpha. nil when the
--- client has no such call.
+-- client has no such call. Returns true and the answer, or false: the answer may be hidden, and a
+-- hidden value must not be compared with anything, nil included.
 local healthCurves = {}
 function Detect.HealthAlpha(unit, threshold)
     local curve = healthCurves[threshold]
@@ -72,12 +101,11 @@ function Detect.HealthAlpha(unit, threshold)
             c:AddPoint(threshold / 100, 0)
             return c
         end)
-        if not ok then return nil end
+        if not ok then return false end
         healthCurves[threshold] = curve
     end
-    local ok, alpha = pcall(UnitHealthPercent, unit, true, curve)
-    if ok then return alpha end
-    return nil
+    if type(UnitHealthPercent) ~= "function" then return false end
+    return pcall(UnitHealthPercent, unit, true, curve)
 end
 
 -- expirationTime, duration, stacks (nil when hidden or none) of the first of these buffs on the player.
@@ -116,28 +144,43 @@ end
 -- stacks, expirationTime of the first of these debuffs on the target.
 -- false = the target's debuffs were all read and none of these is there; nil = can't tell
 -- (no target, the call failed, or a debuff whose spell is hidden could be the one).
-function Detect.TargetDebuff(spellIDs)
+-- The target's debuffs as far as they can be read: a list of { id, stacks, expires } (id false
+-- for one whose spell is hidden), and failed = the list could not be read to its end.
+local function scanTarget()
     local get = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
-    if Call(UnitExists, "target") ~= true then return nil end
-    local want = {}
-    for _, id in ipairs(spellIDs) do want[id] = true end
-    local hidden = false
+    local scan = {}
+    if Call(UnitExists, "target") ~= true then scan.none = true return scan end
     for i = 1, 40 do
         local ok, aura = pcall(get, "target", i, "HARMFUL")    -- not Call: a failure is not the list's end
-        if not ok or U.IsSecret(aura) then return nil end
-        if type(aura) ~= "table" then
-            if hidden then return nil end
-            return false
-        end
+        if not ok or U.IsSecret(aura) then scan.failed = true return scan end
+        if type(aura) ~= "table" then return scan end
         local id = Clean(aura.spellId)
         if type(id) ~= "number" then
-            hidden = true
-        elseif want[id] then
+            scan[i] = { false }
+        else
             local stacks, expires = Clean(aura.applications), Clean(aura.expirationTime)
-            return type(stacks) == "number" and stacks or 0, type(expires) == "number" and expires or nil
+            scan[i] = { id, type(stacks) == "number" and stacks or 0, type(expires) == "number" and expires or nil }
         end
     end
-    if hidden then return nil end
+    return scan
+end
+local targetScan = kept("debuffs", scanTarget)
+
+function Detect.TargetDebuff(spellIDs)
+    local scan = targetScan()
+    if scan.none then return nil end
+    local hidden = false
+    for _, aura in ipairs(scan) do
+        local id = aura[1]
+        if not id then
+            hidden = true
+        else
+            for _, want in ipairs(spellIDs) do
+                if want == id then return aura[2], aura[3] end
+            end
+        end
+    end
+    if scan.failed or hidden then return nil end
     return false
 end
 
@@ -178,8 +221,22 @@ function Detect.Stance()
     return nil
 end
 
+-- Whether the target is casting something worth interrupting. A hidden name still says there is
+-- a cast; one the game plainly marks as not interruptible is left alone. at: where that mark is
+-- among what the call returns.
+local function casting(fn, at)
+    if type(fn) ~= "function" then return false end
+    local function read(ok, name, ...)
+        if not ok then return false end
+        if not U.IsSecret(name) and name == nil then return false end
+        local shielded = select(at - 1, ...)
+        if not U.IsSecret(shielded) and shielded == true then return false end
+        return true
+    end
+    return read(pcall(fn, "target"))
+end
 function Detect.TargetCasting()
-    return Call(UnitCastingInfo, "target") ~= nil or Call(UnitChannelInfo, "target") ~= nil
+    return casting(UnitCastingInfo, 8) or casting(UnitChannelInfo, 7)
 end
 
 function Detect.HasShield()
@@ -192,7 +249,7 @@ end
 -- What is wrong with the player now, as a set: the game's loss-of-control kinds (STUN, ROOT,
 -- FEAR, SAP, INCAPACITATE, CHARM, SILENCE ...), SNARE when you run slower than normal, POISON and DISEASE from
 -- your debuffs. Whatever can't be read is simply absent.
-function Detect.Afflictions()
+local function afflictions()
     local set = {}
     local LoC = C_LossOfControl
     for i = 1, Call(LoC and LoC.GetActiveLossOfControlDataCount) or 0 do
@@ -212,14 +269,17 @@ function Detect.Afflictions()
     return set
 end
 
+Detect.Afflictions = kept("wrong", afflictions)
+
 -- Enemies in combat near you, counted from their nameplates; nil when that can't be read.
 -- Counts only what has a nameplate on screen, whoever it is fighting.
-function Detect.Enemies()
+local function plateUnit(plate) return plate.namePlateUnitToken end
+local function enemies()
     local plates = Call(C_NamePlate and C_NamePlate.GetNamePlates)
     if type(plates) ~= "table" then return nil end
     local n = 0
     for _, plate in ipairs(plates) do
-        local unit = Call(function() return plate.namePlateUnitToken end)     -- a restricted plate may refuse the read
+        local unit = Call(plateUnit, plate)     -- a restricted plate may refuse the read
         if unit and Call(UnitCanAttack, "player", unit) == true and Call(UnitAffectingCombat, unit) ~= false    -- hidden counts: a fight is on
             and Call(UnitIsDead, unit) ~= true then
             n = n + 1
@@ -228,12 +288,18 @@ function Detect.Enemies()
     return n
 end
 
+Detect.Enemies = kept("enemies", enemies)
+
 function Detect.IsQueued(spellID)
     return Call(C_Spell and C_Spell.IsCurrentSpell, spellID) == true
 end
 
-function Detect.InCombat()
+Detect.InCombat = kept("combat", function()
     return Call(InCombatLockdown) == true or Call(UnitAffectingCombat, "player") == true
+end)
+
+function Detect.Dead()
+    return Call(UnitIsDeadOrGhost, "player") == true
 end
 
 -- Resting, mounted or dead: no reminders
@@ -292,4 +358,42 @@ function Detect.Item(id)
     local icon = Call(C_Item and C_Item.GetItemIconByID, id) or Call(GetItemIcon, id)
     local count = Call(C_Item and C_Item.GetItemCount or GetItemCount, id)
     return type(name) == "string" and name or nil, icon, type(count) == "number" and count or 0
+end
+
+-- For /rb status: what the game lets an addon read right now. Rows of { what, state }, state
+-- "plain" | "hidden" | "none" (nothing there: no target, no buff) | "refused" | "missing" (this
+-- client has no such call).
+function Detect.Status()
+    local rows = {}
+    local function add(what, fn, ...)
+        local state = "missing"
+        if type(fn) == "function" then
+            local ok, v = pcall(fn, ...)
+            state = not ok and "refused" or U.IsSecret(v) and "hidden" or v == nil and "none" or "plain"
+        end
+        rows[#rows + 1] = { what, state }
+    end
+    local spell, auras, control = C_Spell, C_UnitAuras, C_LossOfControl
+    local HEROIC_STRIKE = 78
+    add("health", UnitHealth, "player")
+    add("targetHealth", UnitHealth, "target")
+    add("rage", UnitPower, "player", 1)
+    add("usable", spell and spell.IsSpellUsable, HEROIC_STRIKE)
+    add("cooldown", spell and spell.GetSpellCooldown and function() return spell.GetSpellCooldown(HEROIC_STRIKE).startTime end)
+    add("cooldownFlag", spell and spell.GetSpellCooldown and function() return spell.GetSpellCooldown(HEROIC_STRIKE).isActive end)
+    add("buffs", auras and auras.GetAuraDataByIndex and function()
+        local aura = auras.GetAuraDataByIndex("player", 1, "HELPFUL")
+        if U.IsSecret(aura) then return aura end
+        return aura and aura.expirationTime
+    end)
+    add("debuffs", auras and auras.GetAuraDataByIndex and function()
+        local aura = auras.GetAuraDataByIndex("target", 1, "HARMFUL")
+        if U.IsSecret(aura) then return aura end
+        return aura and aura.spellId
+    end)
+    add("cast", UnitCastingInfo, "target")
+    add("control", control and control.GetActiveLossOfControlDataCount)
+    add("targetOf", UnitExists, "targettarget")
+    add("guid", UnitGUID, "target")
+    return rows
 end

@@ -8,6 +8,8 @@ local ns = Stub.load("Util.lua", {})
 for _, f in ipairs({"Locale.lua", "Data.lua", "Database.lua", "ArtList.lua", "PaintedList.lua", "Styles.lua",
                     "Sounds.lua", "Engine.lua", "Alerts.lua", "Mover.lua"}) do Stub.load(f, ns) end
 ns.Say = function() end
+local knows = {}      -- spell IDs the character lacks
+ns.Detect = { IsKnown = function(id) return not knows[id] end, Spec = function() end }
 local M, DB, E = ns.Mover, ns.DB, ns.Engine
 local function handles()
   local t = {}
@@ -23,6 +25,10 @@ return {
   assert(M:IsOn() and E:IsTesting())
   assert(h.overpower.shown == true and h.revenge.shown == false and h.lowHealth.shown == false)
   M:Toggle(false); assert(not M:IsOn() and not E:IsTesting() and h.overpower.shown == false) end},
+{"an alert whose spell the character lacks gets no handle", function()
+  reset(); knows[871] = true; M:Toggle(true); local h = handles()
+  assert(h.shieldWall.shown == false and h.lastStand.shown == true)
+  knows[871] = nil; M:Toggle(false) end},
 {"move mode leaves test mode on when the player had it on", function()
   reset(); E:Test(true); M:Toggle(true); M:Toggle(false); assert(E:IsTesting()) end},
 {"handles of alerts at one position are stacked, and dropping saves the alert's own position", function()

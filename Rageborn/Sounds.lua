@@ -100,6 +100,8 @@ function Sounds.OnCombat(unit, action, flag, now)
     if now - lastCrit < CRIT_GAP then return end
     lastCrit = now
     local p = ns.DB:Profile()
+    if p.enabled == false then return end                       -- the addon is switched off: this too
+    if U.Call(UnitCanAttack, "player", "target") == false then return end     -- a friend took the hit
     Sounds.Play(p.critSound, false, p.critChannel)
 end
 

@@ -44,6 +44,30 @@ return {
 {"an unknown preset is refused and creates nothing", function()
   fresh(nil); assert(select(2, DB:Create("X", nil, "nope")) == "ERR_NO_PRESET"); assert(RagebornDB.profiles.X == nil)
   assert(select(2, DB:ApplyPreset("nope")) == "ERR_NO_PRESET"); assert(select(2, DB:ApplyPreset(nil)) == "ERR_NO_PRESET") end},
+{"an alert a later version adds is off in a profile made from a preset that doesn't name it, on where it does, default on the standard set", function()
+  fresh(nil); assert(DB:Create("Bare", nil, "empty") and DB:Create("Tank", nil, "prot") and DB:Create("Plain", nil, "standard"))
+  for _, name in ipairs({ "Bare", "Tank", "Plain" }) do       -- as an older version saved them: without these two alerts
+    RagebornDB.profiles[name].alerts.clapPull, RagebornDB.profiles[name].alerts.overpower = nil, nil
+  end
+  DB:Use("Bare"); assert(DB:Alert("clapPull").enabled == false and DB:Alert("overpower").enabled == false)
+  assert(DB:Alert("clapPull").style ~= nil and DB:Alert("clapPull").color.r ~= nil)           -- the rest from the defaults
+  DB:Use("Tank"); assert(DB:Alert("clapPull").enabled == true and DB:Alert("overpower").enabled == false)
+  DB:Use("Plain"); assert(DB:Alert("clapPull").enabled == true and DB:Alert("overpower").enabled == true) end},
+{"a saved value of the wrong type is put right, and a marker that is no number doesn't stop the profile loading", function()
+  fresh(nil); local p = DB:Profile()
+  p.defaultsV, p.scale, p.alerts.execute.size, p.alerts.execute.color = "14", "large", false, "red"
+  p.alerts.overpower.showTimer = true
+  assert(DB:Use(DB:Current()) == true); p = DB:Profile()
+  assert(p.defaultsV == 15 and p.scale == 1 and p.alerts.execute.size == 1.3 and p.alerts.execute.color.r ~= nil)
+  assert(p.alerts.overpower.showTimer == true)                -- nothing "brought up" again
+  p.defaultsV = 99; DB:Use(DB:Current()); assert(DB:Profile().defaultsV == 99) end},     -- a newer version's marker stays
+{"the target's bars are stacked, not side by side: they are wider than the row's pitch", function()
+  fresh(nil); local ys, n = {}, 0
+  for _, key in ipairs({ "sunder", "rend", "demoShout", "thunderClap" }) do
+    local a = DB:Alert(key)
+    if a.style == "bar" then assert(a.x == 0 and not ys[a.y], key); ys[a.y] = true; n = n + 1 end
+  end
+  assert(n == 4) end},
 {"ApplyPreset changes only which alerts are on", function()
   fresh(nil); local n = 0; DB:OnChange(function() n = n + 1 end)
   DB:Profile().scale = 1.5; local a = DB:Alert("overpower"); a.size, a.x, a.style, a.color.r = 1.7, 33, "ring", 0.25
@@ -51,6 +75,7 @@ return {
   assert(DB:ApplyPreset("prot") == true and n == 1)
   assert(a.enabled == false and DB:Alert("revenge").enabled == true and DB:Alert("sunder").enabled == true)
   for key, alert in pairs(DB:Profile().alerts) do before.alerts[key].enabled = alert.enabled end
+  assert(DB:Profile().preset == "prot"); before.preset = "prot"        -- and the preset it now follows
   assert(same(before, DB:Profile()))
   DB:ApplyPreset("empty"); for _, alert in pairs(DB:Profile().alerts) do assert(alert.enabled == false) end
   DB:ApplyPreset("standard"); assert(a.enabled == true and DB:Alert("sunder").enabled == false and a.size == 1.7) end},

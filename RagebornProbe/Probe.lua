@@ -66,7 +66,38 @@ local function run()
         field("TargetHarmful 1", C_UnitAuras and C_UnitAuras.GetAuraDataByIndex, key, "target", 1, "HARMFUL")
     end
     check("UnitCastingInfo target", UnitCastingInfo, "target")
+    check("UnitChannelInfo target", UnitChannelInfo, "target")
     check("GetShapeshiftForm", GetShapeshiftForm)
+    -- added after the review of 2026-12-18: the reads behind rage dump, the fear and racial
+    -- breaks, Taunt on a lost target, the enemy count, and the cooldown flags that are never hidden
+    check("UnitPower rage", UnitPower, "player", 1)
+    check("UnitPowerPercent rage", UnitPowerPercent, "player", 1, false, scale)
+    check("LossOfControl count", C_LossOfControl and C_LossOfControl.GetActiveLossOfControlDataCount)
+    field("LossOfControl 1", C_LossOfControl and C_LossOfControl.GetActiveLossOfControlData, "locType", 1)
+    check("GetUnitSpeed player", GetUnitSpeed, "player")
+    field("PlayerHarmful 1", C_UnitAuras and C_UnitAuras.GetAuraDataByIndex, "dispelName", "player", 1, "HARMFUL")
+    check("UnitExists targettarget", UnitExists, "targettarget")
+    check("UnitIsUnit targettarget player", UnitIsUnit, "targettarget", "player")
+    check("UnitGUID target", UnitGUID, "target")
+    check("UnitCanAttack target", UnitCanAttack, "player", "target")
+    check("UnitAffectingCombat target", UnitAffectingCombat, "target")
+    check("GetInventoryItemID offhand", GetInventoryItemID, "player", 17)
+    for _, id in ipairs({ 871, 6552, 6554, 78 }) do        -- Shield Wall, both Pummel ranks, Heroic Strike
+        for _, key in ipairs({ "isActive", "isEnabled", "isOnGCD" }) do
+            field("GetSpellCooldown " .. id, C_Spell and C_Spell.GetSpellCooldown, key, id)
+        end
+        check("GetSpellBaseCooldown " .. id, GetSpellBaseCooldown, id)
+    end
+    local plates = C_NamePlate and C_NamePlate.GetNamePlates and C_NamePlate.GetNamePlates()
+    log("nameplates: " .. (type(plates) == "table" and #plates or class(plates)))
+    if type(plates) == "table" and plates[1] then
+        check("nameplate unit", function() return plates[1].namePlateUnitToken end)
+    end
+    -- may a hidden value be compared with nil? (the low-health alert must not if this errors)
+    local okHealth, health = pcall(UnitHealth, "player")
+    if okHealth and isSecret(health) then
+        log("hidden value == nil: " .. (pcall(function() return health == nil end) and "allowed" or "ERROR"))
+    end
 end
 
 local function atLogin()
