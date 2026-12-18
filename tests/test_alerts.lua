@@ -179,7 +179,7 @@ return {
   for key, art, r, g, b, grey, size, side, op, boost in text:gmatch('"(%w+)":%s*{ "art": "([^"]+)",%s*"tint": %[([%d%.]+), ([%d%.]+), ([%d%.]+)%],%s*"grey": (%a+),%s*"size": ([%d%.]+), "side": "(%a+)",%s*"opacity": ([%d%.]+), "boost": ([%d%.]+)') do
     local o = DB:Alert(key); n = n + 1
     assert(o.style == "gameArt" and ns.Styles.OWN_ART[key] == id[art], key .. " art")
-    assert(o.color.r == tonumber(r) and o.color.g == tonumber(g) and o.color.b == tonumber(b), key .. " tint")
+    assert(o.colors.game.r == tonumber(r) and o.colors.game.g == tonumber(g) and o.colors.game.b == tonumber(b), key .. " tint")
     assert(o.recolor == (grey == "true") and o.size == tonumber(size) and o.boost == tonumber(boost), key)
     assert(math.abs(o.opacity - all * tonumber(op)) < 0.006, key .. " opacity " .. o.opacity)
     assert(not ns.Styles.Sided(ns.Styles.Get("gameArt"), key) or o.side == side, key .. " side")
@@ -190,7 +190,7 @@ return {
   for _, key in ipairs({"goreDrinker", "enrage", "shieldWall"}) do local o = DB:Alert(key); assert(not o.showTimer and not o.fadeOut and not o.pulse and o.glow == false, key) end
   assert(DB:Alert("overpower").pulse and DB:Alert("interrupt").pulse and not DB:Alert("battleShout").pulse and not DB:Alert("lowHealth").pulse)
   assert(DB:Alert("lastStand").showTimer and DB:Alert("lastStand").fadeOut and DB:Alert("overpower").glow == true)
-  assert(DB:Alert("lastStand").color.g == 0.84 and DB:Alert("recklessness").color.r == 0.68 and DB:Alert("taunt").color.g == 0.2)   -- borders by role
+  assert(DB:Alert("lastStand").colors.shape.g == 0.84 and DB:Alert("recklessness").colors.shape.r == 0.68 and DB:Alert("taunt").colors.shape.g == 0.2)   -- borders by role
   assert(DB:Alert("interrupt").glowOpacity == 0.85 and DB:Alert("overpower").glowOpacity == 0.65) end},
 {"a profile from before takes the new look only where a setting was never touched", function()
   RagebornDB = { profiles = { P = { defaultsV = 15, alerts = {
@@ -201,10 +201,10 @@ return {
     recklessness = { style = "square", color = { r = 0, g = 0, b = 1 } } } } }, chars = { ["Bob-Realm"] = "P" } }
   DB:Init("Bob-Realm")
   local e, o, n = DB:Alert("execute"), DB:Alert("overpower"), DB:Alert("enrage")
-  assert(e.color.g == 0.49 and e.size == 1.25 and e.opacity == 0.6 and e.glowColor.g == 0.66 and e.glowOpacity == 0.65 and e.pulse == true)
-  assert(o.color.g == 0.9 and o.size == 1.6 and o.opacity == 1)                    -- chosen: stays, strength and all
-  assert(n.color.g == 0.76 and n.size == 0.65 and n.opacity == 0.5 and n.showTimer == false and n.fadeOut == false)   -- the chosen opacity stays
-  assert(DB:Alert("lastStand").color.g == 0.84 and DB:Alert("lastStand").showTimer == true and DB:Alert("recklessness").color.b == 1)
+  assert(e.colors.game.g == 0.49 and e.size == 1.25 and e.opacity == 0.6 and e.glowColor.g == 0.66 and e.glowOpacity == 0.65 and e.pulse == true)
+  assert(o.colors.game.g == 0.9 and o.size == 1.6 and o.opacity == 1)                    -- chosen: stays, strength and all
+  assert(n.colors.game.g == 0.76 and n.size == 0.65 and n.opacity == 0.5 and n.showTimer == false and n.fadeOut == false)   -- the chosen opacity stays
+  assert(DB:Alert("lastStand").colors.shape.g == 0.84 and DB:Alert("lastStand").showTimer == true and DB:Alert("recklessness").colors.shape.b == 1)
   e.size = 2; DB:Init("Bob-Realm"); assert(DB:Alert("execute").size == 2 and DB:Profile().defaultsV == 16)       -- once only
   reset() end},
 {"cues above the head stack upwards while up together, Low health steps outside Execute; one the player moved is left alone", function()
@@ -352,5 +352,16 @@ return {
   assert(s.timer.calls.SetPoint[5] - s.icon.calls.SetPoint[5] == -30 and s.name.calls.SetPoint[5] - s.icon.calls.SetPoint[5] == -48)   -- as one block
   -- Overpower has no gems: its sigil's details stay where the design puts them
   local o = DB:Alert("overpower"); o.style = "sigil:overpower"; A:Apply("overpower"); _, y = iconAt("overpower"); assert(y == -128) end},
+{"a design is drawn in the colour of its own kind: one picked for the sigil leaves the game piece as it was", function()
+  reset(); local o = DB:Alert("revenge")
+  local seen, call = {}, ns.Styles.Call
+  ns.Styles.Call = function(st, m, ...) if m == "SetColor" and st == A:Style("revenge") then seen = { ... } end return call(st, m, ...) end
+  A:Apply("revenge"); assert(seen[2] == 0.66 and seen[4] == true)                               -- the game piece: amber, greyed first
+  o.style, o.tintSigil = "sigil:revenge", true; o.colors.sigil.g = 0.1; A:Apply("revenge"); assert(seen[2] == 0.1 and seen[4] == true)
+  o.style = "gameArt"; A:Apply("revenge"); assert(seen[2] == 0.66 and seen[4] == true)           -- back: its own amber still
+  o.style, o.tintPainted = "paint:legacy_overpower_side1", false; o.colors.painted.g = 0.3; A:Apply("revenge")
+  assert(seen[2] == 0.3 and seen[4] == false)                                                   -- painted: its own Tint, not the game piece's Grey
+  o.style = "ring"; o.colors.shape.g = 0.7; A:Apply("revenge"); assert(seen[2] == 0.7)
+  ns.Styles.Call = call; reset() end},
 
 }

@@ -138,11 +138,13 @@ local function apply(a)
         end
         if st.freeDetails then Styles.Call(st, "SetDetails", (a.shift or 0) / scale, drop) end
     end
-    local s, c, all = a.style, opt.color, ns.DB:Profile()
-    -- a sigil piece wears its own colour until the player tints it: its own switch, so the
-    -- alert's game piece (greyed and tinted by default) is left as it was
+    -- Each kind of design has its own colour and its own switch: a game piece is always tinted
+    -- (greyed first when asked), a sigil or painted piece wears its own colours until its Tint
+    -- is on. So a colour picked for a sigil leaves the alert's game piece as it was.
+    local family = Styles.Get(styleKey).family
+    local s, c, all = a.style, opt.colors[family] or opt.colors.shape, ns.DB:Profile()
     local tint = opt.recolor
-    if Styles.Get(styleKey).family == "sigil" then tint = opt.tintSigil == true end
+    if family == "sigil" then tint = opt.tintSigil == true elseif family == "painted" then tint = opt.tintPainted == true end
     Styles.Call(s, "SetColor", c.r, c.g, c.b, tint)
     local own = Data.BY_KEY[a.key].stackColor       -- the gems' own colour (Gore Drinker: blood red), else the alert's
     if own then Styles.Call(s, "SetStackColor", own[1], own[2], own[3]) else Styles.Call(s, "SetStackColor", c.r, c.g, c.b) end

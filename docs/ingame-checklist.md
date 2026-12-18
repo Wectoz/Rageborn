@@ -18,6 +18,9 @@ Checked outside the game on 2026-12-18: every spell, buff and sound the alerts u
 - [ ] Each alert's page, Icon and Name ticked: the preview shows the spell's icon and name. Enrage has its icon, Racial ability shows your own race's, Interrupt the one you know.
 - [ ] Low health on the **Screen edges** design: Icon and Name show under the character. Sunder Armor on Screen edges: icon, count, time and name stand under the character too, not down at the target row.
 - [ ] Open the colour wheel on Execute, click Revenge in the list, pick a colour: Execute changes, Revenge doesn't. Cancel puts Execute back.
+- [ ] **A colour per kind of design.** After updating, every alert looks as it did. Put Revenge on its sigil and pick green: the sigil is green. Back to its game piece: amber as before. To the sigil again: still green. The same between a painted piece and a shape; a Gallery tile shows each design in its own kind's colour.
+- [ ] On painted art, Tint no longer changes whether the game piece is greyed (the Grey box when you switch back).
+- [ ] Profiles: an export text made before this version still imports, with its colours on the designs it names.
 - [ ] Leave a fight with health under the threshold and a sound set on Low health: it sounds once as the fight ends.
 - [ ] Stance hint is offered on Overpower and Revenge only.
 - [ ] `/rb test` with "Show the icon on every alert" ticked: the icons of the procs around the character stand side by side in the middle, none on another. Move one proc away with `/rb move`: the others close up.

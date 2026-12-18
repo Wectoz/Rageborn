@@ -11,6 +11,7 @@ The release workflow takes the section for the version it builds as the release 
 - When several procs are up at once, their icons, times and names now stand side by side instead of on top of each other. Gore Drinker's gems no longer cover them on a sigil, painted art or Screen edges.
 - Low health now plays its sound when you leave a fight with your health still low. In a fight it can't: the game hides your health from addons there.
 - The colour wheel always changes the alert you opened it on, also if you click another alert while it is open. The Stance hint box is gone from alerts that never show a hint (Execute, Shield Block, Berserker Rage: fear, Taunt).
+- Each kind of design now keeps its own colour: Game art, Sigilism, Painted and Shapes. A colour you pick for a sigil no longer follows the alert back to its game piece, and Tint on painted art no longer shares its switch with Grey on game art. The colours you already chose stay on the design each alert uses now.
 - An alert's page now says so when its sound is silent because Play sounds is off, when Low health can't sound in a fight, and when Tint shows no change because the alert's colour is the design's own.
 
 ## 0.4.2

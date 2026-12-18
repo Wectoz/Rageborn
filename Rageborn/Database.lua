@@ -86,6 +86,15 @@ local ICON_SHAPE = { ring = true, square = true, frame = true, bar = true }
 local function lasting(def) return (def.kind == "active" or def.kind == "buff") and def.proc ~= "queued" end
 
 local function defaultStyle(def) return ns.Styles and ns.Styles.DefaultFor(def) or def.defaultStyle end
+-- The kind of design a style is (Styles: family), told from its key: a saved profile is read
+-- before the styles are there to ask.
+local function familyOf(style)
+    if style == "gameArt" or style:find("^art%d") then return "game" end
+    if style:find("^paint:") then return "painted" end
+    if style:find("^sigil:") then return "sigil" end
+    return "shape"
+end
+DB.FamilyOf = familyOf
 -- drawn as a button in its group's row: not art around the character, not the screen's edges,
 -- not glow-only
 local function inRow(def)
@@ -98,22 +107,26 @@ local function alertDefaults(def, x)
     local style = defaultStyle(def)
     local art = style == "gameArt"
     local rc = role(def)
-    -- art takes its piece's own tint; everything else (borders, bars, the screen's edge) its role's colour
-    local c = art and (ART_COLOR[def.key] or { 1, 1, 1 }) or COLOR[style] or rc
+    -- One colour per kind of design (Styles: family), so a colour picked for one kind doesn't
+    -- follow the alert to another. Game art takes its piece's own tint; everything else
+    -- (borders, bars, the screen's edge, a tinted sigil or painted piece) its role's colour.
+    local function rgb(c) return { r = c[1], g = c[2], b = c[3] } end
+    local colors = { game = rgb(ART_COLOR[def.key] or rc), shape = rgb(COLOR[style] or rc), sigil = rgb(rc), painted = rgb(rc) }
     -- art overlays sit around the screen centre; the others line up in a row per group
     local centred = art or style == "vignette"
     local running = def.kind == "buff" or def.kind == "active"      -- nothing to press: no button glow
     x = not centred and x or 0
     return {
         enabled = def.defaultOn, style = style,
-        color = { r = c[1], g = c[2], b = c[3] }, size = art and ART_SIZE[def.key] or 1,
+        colors = colors, size = art and ART_SIZE[def.key] or 1,
         opacity = art and ART_OPACITY[def.key] or 1,
         boost = art and ART_BOOST[def.key] or 0,        -- game art: a second copy drawn as light, to lift a dark piece
         onScreen = def.defaultOpacity ~= 0,   -- false: sound and button glow only
         x = x, y = centred and 0 or GROUP_Y[def.group] or 0, spread = 1,
         gemX = 0, gemY = art and GEM_Y[def.key] or 0,   -- the stack gems' own place: an offset from where the design puts them
-        side = ART_SIDE[def.key] or "both", recolor = art and ART_GREY[def.key] or false,   -- two-sided art: which side; painted art: tint it
-        tintSigil = false,                -- sigil art: wear the alert's colour instead of the piece's own
+        side = ART_SIDE[def.key] or "both", recolor = art and ART_GREY[def.key] or false,   -- two-sided art: which side; game art: grey it before the tint
+        tintSigil = false,                -- sigil art: wear the alert's sigil colour instead of the piece's own
+        tintPainted = false,              -- painted art: greyed and tinted instead of its own colours
         place = "auto",                   -- painted art: "auto" (as designed) | "sides" | "top"
         -- only the effect; profile.iconAll / timerAll switch the icon / timer on everywhere
         showIcon = ICON_SHAPE[style] or false, showName = false,
@@ -256,9 +269,9 @@ local function repair(name)
                 -- the game piece sits where the painted one did: the player's place and icon stay.
                 -- Only a shape (this client lacks the file) needs its own place in the row.
                 if fresh.style ~= "gameArt" then a.x, a.y, a.showIcon = fresh.x, fresh.y, fresh.showIcon end
-                a.style, a.color, a.recolor = fresh.style, fresh.color, fresh.recolor
+                a.style, a.color, a.recolor = fresh.style, nil, fresh.recolor       -- no colour: the default's
             elseif type(a) == "table" and def and a.style == "gameArt" and defaults[key].style == "gameArt" then
-                a.color, a.recolor = defaults[key].color, defaults[key].recolor
+                a.color, a.recolor = nil, defaults[key].recolor
             end
         end
     end
@@ -350,6 +363,29 @@ local function repair(name)
                     if a.glowOpacity == 1 then a.glowOpacity = nil end
                     if a.glow == true then a.glow = nil end
                 end
+            end
+        end
+    end
+    -- An alert had one colour for every design; now each kind of design has its own. The saved
+    -- colour goes to the kind the alert is drawn in, so nothing on screen changes. A sigil or
+    -- painted piece that wore its own colours never showed it: there it was the game piece's.
+    -- Painted art's Tint was the game piece's Grey too: it becomes Tint, and Grey its default.
+    -- (No marker: a colour saved the old way, also in a handful of shared settings, is the sign.)
+    for key, a in pairs(type(saved) == "table" and saved or {}) do
+        local def = Data.BY_KEY[key]
+        if type(a) == "table" and def and a.color ~= nil then
+            local c, family = a.color, familyOf(type(a.style) == "string" and a.style or defaultStyle(def))
+            a.color = nil
+            if type(a.colors) ~= "table" then a.colors = {} end
+            local tinted = family == "sigil" and a.tintSigil == true or family == "painted" and a.recolor == true
+            if type(c) == "table" and type(c.r) == "number" and type(c.g) == "number" and type(c.b) == "number" then
+                local function put(f) if a.colors[f] == nil then a.colors[f] = { r = c.r, g = c.g, b = c.b } end end
+                put(family)
+                if (family == "sigil" or family == "painted") and not tinted then put("game") end
+            end
+            if family == "painted" then
+                if a.tintPainted == nil and type(a.recolor) == "boolean" then a.tintPainted = a.recolor end
+                a.recolor = nil
             end
         end
     end
@@ -646,8 +682,20 @@ function DB:Import(name, text)
     local t, stop = parse(body, 1, 1)
     if type(t) ~= "table" or stop ~= #body + 1 then return false, "ERR_IMPORT" end
     t.window, t.minimap = nil, nil       -- where the window and minimap button are is the reader's own
+    -- A text from before each kind of design had its own colour names one colour per alert: kept
+    -- aside (fit knows only today's settings) and handed to repair, which puts it where it belongs.
+    local legacy = {}
+    for key, a in pairs(type(t.alerts) == "table" and t.alerts or {}) do
+        if type(a) == "table" and a.color ~= nil then
+            legacy[key] = type(a.color) == "table" and fit(a.color, { r = 1, g = 1, b = 1 })
+            if not legacy[key] then return false, "ERR_IMPORT" end
+        end
+    end
     local profile = fit(t, profileDefaults())
     if not profile then return false, "ERR_IMPORT" end
+    for key, c in pairs(legacy) do
+        if type(profile.alerts) == "table" and profile.alerts[key] then profile.alerts[key].color = c end
+    end
     profiles[name] = profile
     repair(name)
     changed()

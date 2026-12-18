@@ -697,23 +697,26 @@ local function BuildAlert()
     -- on, cancelling the wheel puts Tint back as it was.
     -- (The sigil set has a Tint of its own, off until asked for: an alert's game piece is
     -- greyed and tinted by default, and a sigil must not inherit that.)
-    local getColour = colour("color")
-    local function tintField() return style().family == "sigil" and "tintSigil" or "recolor" end
+    -- the colour and the Tint (game art: Grey) of the kind of design the alert is drawn in
+    local TINT = { sigil = "tintSigil", painted = "tintPainted" }
+    local function getColour() return opt().colors[style().family] or opt().colors.shape end
+    local function tintField() return TINT[style().family] or "recolor" end
     -- The wheel stays open while another alert's page is chosen: it goes on changing the alert
     -- it was opened on (open), and Cancel puts that one back.
     local open
     local swatch = p.Add(Swatch(p, 200, 210, L.OPT_COLOUR, getColour, function(r, g, b, cancelled)
-        local o = open.opt
+        local o, c = open.opt, open.colour
         if cancelled then o[open.field] = open.tint
         elseif open.tints then o[open.field] = true end
-        o.color.r, o.color.g, o.color.b = r, g, b
+        c.r, c.g, c.b = r, g, b
         ns.Alerts:Apply(open.key); ns.Engine:Refresh(); p.Refresh()
     end))
     function swatch.onOpen()
         local family, which = style().family, tintField()
-        open = { key = key(), opt = opt(), field = which, tint = opt()[which], tints = family == "painted" or family == "sigil" }
+        open = { key = key(), opt = opt(), colour = getColour(), field = which, tint = opt()[which],
+                 tints = family == "painted" or family == "sigil" }
     end
-    when(Check(p, 290, 210, 64, L.OPT_TINT, field("recolor")), function() return style().family == "painted" end)
+    when(Check(p, 290, 210, 64, L.OPT_TINT, field("tintPainted")), function() return style().family == "painted" end)
     when(Check(p, 290, 210, 64, L.OPT_TINT, field("tintSigil")), function() return style().family == "sigil" end)
     -- game art always takes the colour; greying it first lets a strongly coloured piece take it
     when(Check(p, 290, 210, 64, L.OPT_GREY, field("recolor")), function() return style().family == "game" end)
@@ -846,7 +849,8 @@ local function BuildAlert()
         end
         -- the same colour, not a near one: Overpower's two ambers do differ when Tint is ticked
         local own = st.family == "sigil" and o.tintSigil == true and st.color
-        if not note and own and math.abs(own[1] - o.color.r) + math.abs(own[2] - o.color.g) + math.abs(own[3] - o.color.b) < 0.05 then
+        local mine = o.colors.sigil
+        if not note and own and math.abs(own[1] - mine.r) + math.abs(own[2] - mine.g) + math.abs(own[3] - mine.b) < 0.05 then
             note = L.OPT_TINT_SAME
         end
         p.Say(note)

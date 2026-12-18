@@ -113,14 +113,15 @@ return {
   assert(DB:Profile().scale == 1.5) end},
 {"picking a colour on the wheel tints painted art; cancelling puts it back", function()
   RagebornDB = nil; DB:Init("Bob-Realm")
-  local o = DB:Alert("overpower"); o.style, o.recolor = "paint:legacy_overpower_side1", false; O:Select("alert", "overpower")
-  assert(ns.Styles.Get(o.style).family == "painted" and o.recolor == false)
+  local o = DB:Alert("overpower"); o.style = "paint:legacy_overpower_side1"; O:Select("alert", "overpower")
+  assert(ns.Styles.Get(o.style).family == "painted" and o.tintPainted == false and o.recolor == true)
   for _, w in ipairs(made) do                   -- the first colour swatch made is the alert's colour
     local size = w.calls.SetSize
     if w.kind == "Button" and size and size[1] == 80 and size[2] == 26 then w.scripts.OnClick(w); break end
   end
-  wheel.swatchFunc(); assert(o.recolor == true and o.color.r == 0.2 and o.color.b == 0.6)
-  wheel.cancelFunc(); assert(o.recolor == false and o.color.g == 0.75) end},
+  wheel.swatchFunc(); assert(o.tintPainted == true and o.colors.painted.r == 0.2 and o.colors.painted.b == 0.6)
+  assert(o.recolor == true and o.colors.game.g == 0.75 and o.colors.sigil.g == 0.66)      -- the game piece and the sigil: as they were
+  wheel.cancelFunc(); assert(o.tintPainted == false and o.colors.painted.g == 0.66) end},
 {"the window keeps its place on screen at any size, and takes its fonts from the profile", function()
   RagebornDB = nil; DB:Init("Bob-Realm"); O:Open()
   local win, bar
@@ -366,14 +367,18 @@ return {
   assert(ns.Styles.Get(r.style).family == "sigil" and r.tintSigil == false and not says(L.OPT_TINT_SAME))
   local tint = shownBox(L.OPT_TINT); tint.scripts.OnClick(tint)
   assert(r.tintSigil == true and r.recolor == true and says(L.OPT_TINT_SAME))              -- the sigil's own switch (the game piece's grey is left alone), and the hint
-  r.color.r, r.color.g, r.color.b = 0.2, 0.4, 0.9; O:Select("alert", "revenge"); assert(not says(L.OPT_TINT_SAME))
-  -- Overpower's sigil and its alert colour are two ambers: close, but ticking Tint does change it, so no note
+  r.colors.sigil.r, r.colors.sigil.g, r.colors.sigil.b = 0.2, 0.4, 0.9; O:Select("alert", "revenge"); assert(not says(L.OPT_TINT_SAME))
+  -- every sigil starts with its own colour as its tint, so the note shows until one is picked: a near amber is another colour
   local ov = DB:Alert("overpower"); ov.style, ov.tintSigil = "sigil:overpower", true; O:Select("alert", "overpower")
-  assert(not says(L.OPT_TINT_SAME)); ov.tintSigil = false; ov.style = "gameArt"; O:Select("alert", "revenge")
+  assert(says(L.OPT_TINT_SAME)); ov.colors.sigil.g = 0.75; O:Select("alert", "overpower"); assert(not says(L.OPT_TINT_SAME))
+  ov.tintSigil = false; ov.style = "gameArt"; O:Select("alert", "revenge")
   tint.scripts.OnClick(tint); assert(r.tintSigil == false)
   -- Tint on painted art is the other switch
-  r.style, r.recolor = "paint:legacy_overpower_side1", false; O:Select("alert", "revenge")
-  tint = shownBox(L.OPT_TINT); tint.scripts.OnClick(tint); assert(r.recolor == true and r.tintSigil == false)
+  r.style = "paint:legacy_overpower_side1"; O:Select("alert", "revenge")
+  tint = shownBox(L.OPT_TINT); tint.scripts.OnClick(tint); assert(r.tintPainted == true and r.recolor == true and r.tintSigil == false)
+  -- and Grey is the game piece's alone
+  r.style = "gameArt"; O:Select("alert", "revenge")
+  local grey = shownBox(L.OPT_GREY); grey.scripts.OnClick(grey); assert(r.recolor == false and r.tintPainted == true)
   RagebornDB = nil; DB:Init("Bob-Realm") end},
 {"the Timer box is greyed for an alert that has no time to count", function()
   RagebornDB = nil; DB:Init("Bob-Realm"); O:Open()
@@ -390,13 +395,14 @@ return {
   RagebornDB = nil; DB:Init("Bob-Realm"); O:Open()
   local e, r = DB:Alert("execute"), DB:Alert("revenge")
   e.style, r.style = "sigil:execute", "sigil:revenge"; O:Select("alert", "execute")
-  local eg, rr = e.color.g, r.color.r
+  local eg, rr = e.colors.sigil.g, r.colors.sigil.r
   for _, w in ipairs(made) do                   -- the first colour swatch made is the alert's colour
     local size = w.calls.SetSize
     if w.kind == "Button" and size and size[1] == 80 and size[2] == 26 then w.scripts.OnClick(w); break end
   end
   O:Select("alert", "revenge")
-  wheel.swatchFunc(); assert(e.color.r == 0.2 and e.tintSigil == true and r.color.r == rr and r.tintSigil == false)
-  wheel.cancelFunc(); assert(e.color.g == eg and e.tintSigil == false and r.color.r == rr and r.tintSigil == false)
+  wheel.swatchFunc(); assert(e.colors.sigil.r == 0.2 and e.tintSigil == true and r.colors.sigil.r == rr and r.tintSigil == false)
+  assert(e.colors.game.g == 0.49)                                                -- Execute's game piece keeps its own tint
+  wheel.cancelFunc(); assert(e.colors.sigil.g == eg and e.tintSigil == false and r.colors.sigil.r == rr and r.tintSigil == false)
   RagebornDB = nil; DB:Init("Bob-Realm") end},
 }
