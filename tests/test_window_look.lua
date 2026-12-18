@@ -126,7 +126,7 @@ return {
       for _, r in ipairs(made) do
         if rawget(r, "item") and r.shown then
           rows = rows + 1
-          if rawget(r, "tick") and r.tick.shown then ticked = ticked + 1 end
+          if rawget(r, "chosen") and r.chosen.shown then ticked = ticked + 1 end
         end
       end
       if rows > 0 then opened = true; assert(ticked <= 1, ticked) end
@@ -194,7 +194,7 @@ return {
   local tiles, low, sf = 0, nil, nil
   for _, w in ipairs(made) do
     local st = rawget(w, "style")
-    if st and w.shown and st.family == "shape" and rawget(w, "tick") then
+    if st and w.shown and st.family == "shape" and rawget(w, "chosen") then
       tiles = tiles + 1
       assert(w.width == 190 and w.height == 192, w.height)
       local _, b = Layout.rect(w); low = math.min(low or b, b)

@@ -357,8 +357,8 @@ local function OpenPopup(owner, items, current, onPick)
             r.text = Text(r, 13, C.ink)
             r.text:SetPoint("LEFT", r, "LEFT", 8, 0); r.text:SetPoint("RIGHT", r, "RIGHT", -22, 0)
             r.text:SetWordWrap(false)
-            r.tick = Mark(r, "tick", 12, C.ember)
-            r.tick:SetPoint("RIGHT", r, "RIGHT", -6, 0)
+            r.chosen = Mark(r, "tick", 12, C.ember)
+            r.chosen:SetPoint("RIGHT", r, "RIGHT", -6, 0)
             r:SetScript("OnEnter", function() r.fill:SetColorTexture(C.hover[1], C.hover[2], C.hover[3], 1) end)
             r:SetScript("OnLeave", function() popup.Draw() end)
             r:SetScript("OnClick", function()
@@ -377,7 +377,7 @@ local function OpenPopup(owner, items, current, onPick)
                     r.text:SetText(item.label)
                     local c = item.key == popup.current and C.emberGround or C.well
                     r.fill:SetColorTexture(c[1], c[2], c[3], 1)
-                    r.tick:SetShown(item.key == popup.current)
+                    r.chosen:SetShown(item.key == popup.current)
                 end
             end
         end
@@ -1090,8 +1090,8 @@ local function BuildGallery()
         text:SetPoint("TOPLEFT", t, "TOPLEFT", 7, -(high + 5)); text:SetPoint("RIGHT", t, "RIGHT", -26, 0)
         text:SetWordWrap(false)
         text:SetText(style.label or style.key)
-        t.tick = Mark(t, "tick", 14, C.ember)       -- on the design in use
-        t.tick:SetPoint("CENTER", t, "TOPLEFT", TILE - 13, -(high + 12))
+        t.chosen = Mark(t, "tick", 14, C.ember)       -- on the design in use
+        t.chosen:SetPoint("CENTER", t, "TOPLEFT", TILE - 13, -(high + 12))
         t.style = style
         t.stage = Stage(wellFrame, 2, 2, TILE - 4, high - 4)      -- inside the border (two wide on the design in use), which it would cover
         -- a second line inside the first: the design in use has a border twice as thick
@@ -1122,7 +1122,7 @@ local function BuildGallery()
             t.current = styleKey == current
             t.edge(t.current and C.ember or C.rule)
             t.inner(t.current and C.ember or C.well)
-            t.tick:SetShown(t.current)
+            t.chosen:SetShown(t.current)
             local c = t.current and C.emberGround or C.body
             t.ground:SetColorTexture(c[1], c[2], c[3], 1)
         end
