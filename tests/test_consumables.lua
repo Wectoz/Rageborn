@@ -95,17 +95,29 @@ return {
     for _, sec in ipairs(C.Enchants(role)) do
       assert(order[sec[1]] > last and #sec[2] > 0, role .. " " .. sec[1]); last = order[sec[1]]
       for _, row in ipairs(sec[2]) do
-        assert(type(row.spell) == "number" and not seen[row.spell], tostring(row.spell)); seen[row.spell] = true
-        assert(row.slot == sec[1] and type(row.name) == "string" and row.name ~= "", row.spell)
-        assert(type(row.effect) == "string" and row.effect ~= "" and not row.effect:match("^@"), row.spell)
-        assert(row.prof == "enchanting" and type(row.skill) == "number" and #row.mats > 0, row.spell)
+        local id = row.spell or row[1]
+        assert(type(id) == "number" and not seen[id], tostring(id)); seen[id] = true
+        assert(row.slot == sec[1], id)
+        if row.spell then       -- an enchanter's enchant
+          assert(type(row.name) == "string" and row.name ~= "", id)
+          assert(type(row.effect) == "string" and row.effect ~= "" and not row.effect:match("^@"), id)
+          assert(row.prof == "enchanting" and type(row.skill) == "number" and #row.mats > 0, id)
+        else                    -- an item used on the gear: a libram turn-in
+          assert(type(row[2]) == "string" and type(row[3]) == "string" and not row[3]:match("^ENCH_"), id)
+          assert(row.prof == nil and type(row.from) == "string" and not row.from:match("^CONS_"), id)
+        end
+        for _, m in ipairs(row.mats or {}) do assert(type(m[1]) == "number" and m[2] >= 1 and type(m[3]) == "string" and m[3] ~= "?", id) end
       end
     end
     assert(seen[20034], role)      -- Crusader for both
   end
   local function first(role, slot) for _, sec in ipairs(C.Enchants(role)) do if sec[1] == slot then return sec[2][1] end end end
   assert(first("dps", "gloves").spell == 1248640 and first("dps", "cloak").spell == 1219587)
-  assert(first("tank", "shield").spell == 1219581 and first("tank", "shield").from:find("Dust to Dust")) end},
+  assert(first("tank", "shield").spell == 1219581 and first("tank", "shield").from:find("Dust to Dust"))
+  -- head and legs: the libram turn-ins, with the libram first among what they take
+  local haste, health = first("dps", "headlegs"), first("tank", "headlegs")
+  assert(haste[1] == 18329 and haste.mats[1][1] == 18332 and haste.from:find("Dire Maul"))
+  assert(health[1] == 11642 and health[3]:find("150") and health.mats[1][1] == 11733 and health.from:find("Burning Steppes")) end},
 {"later raids: their potions and enchants stay hidden until that content is chosen, each raid adding to the last", function()
   local ns = load(); local C = ns.Consumables
   assert(table.concat(C.PATCHES, " ") == "now zg aq naxx")
@@ -124,6 +136,9 @@ return {
   -- the Ahn'Qiraj formulas: threat on a tank's gloves, dodge on the cloak
   assert(ench("tank", "now", "gloves")[1].spell == 1248640 and ench("tank", "aq", "gloves")[1].spell == 25072)
   assert(ench("tank", "now", "cloak")[1].spell == 20015 and ench("tank", "naxx", "cloak")[1].spell == 25086)
+  -- Zul'Gurub's Presence of Might goes above the tank's Arcanums
+  assert(ench("tank", "now", "headlegs")[1][1] == 11642 and ench("tank", "zg", "headlegs")[1][1] == 19782)
+  assert(ench("dps", "naxx", "headlegs")[1][1] == 18329)
   for _, role in ipairs(C.ROLES) do
     for _, sec in ipairs(C.Enchants(role, "naxx")) do for _, row in ipairs(sec[2]) do
       assert(row.slot == sec[1] and (row.spell or (type(row[1]) == "number" and type(row[2]) == "string" and type(row[3]) == "string")))

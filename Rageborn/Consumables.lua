@@ -9,7 +9,7 @@ local ADDON, ns = ...
 -- patch = the content a row waits for (Consumables.PATCHES); without one it is in the game now.
 -- An enchant: { spell, slot (Consumables.SLOTS), name (shown until the game has the spell's
 --          own), effect, prof, skill, mats, from, patch }. One that is an item used on the gear
---          is a row like a consumable's, with its slot: { item, name, note, slot, from, patch }.
+--          is a row like a consumable's, with its slot: { item, name, note, slot, mats, from, patch }.
 local L = ns.L
 
 local Consumables = {}
@@ -144,6 +144,8 @@ local ENCHANTS = {
         { spell = 20034, slot = "weapon", name = "Crusader", effect = L.ENCH_E_20034, prof = "enchanting", skill = 300, mats = { { 14344, 4, "Large Brilliant Shard" }, { 12811, 2, "Righteous Orb" } } },
         { spell = 23799, slot = "weapon", name = "Strength", effect = L.ENCH_E_23799, prof = "enchanting", skill = 290, mats = { { 14344, 6, "Large Brilliant Shard" }, { 16203, 6, "Greater Eternal Essence" }, { 16204, 4, "Illusion Dust" }, { 7076, 2, "Essence of Earth" } } },
         { spell = 1248668, slot = "twohand", name = "Strength", effect = L.ENCH_E_1248668, prof = "enchanting", skill = 290, mats = { { 14344, 8, "Large Brilliant Shard" }, { 16203, 10, "Greater Eternal Essence" }, { 16204, 8, "Illusion Dust" }, { 12363, 4, "Arcane Crystal" } } },
+        { 18329, "Arcanum of Rapidity", L.ENCH_I_18329, slot = "headlegs", mats = { { 18332, 1, "Libram of Rapidity" }, { 18335, 1, "Pristine Black Diamond" }, { 14344, 2, "Large Brilliant Shard" }, { 12938, 2, "Blood of Heroes" } }, from = L.CONS_FROM_lydros },
+        { 11645, "Lesser Arcanum of Voracity", L.ENCH_I_11645, slot = "headlegs", mats = { { 11737, 1, "Libram of Voracity" }, { 11754, 1, "Black Diamond" }, { 11951, 4, "Whipper Root Tuber" }, { 11563, 4, "Crystal Force" } }, from = L.CONS_FROM_mathredis },
         { 23548, "Might of the Scourge", L.ENCH_I_23548, slot = "shoulder", from = L.CONS_FROM_naxx, patch = "naxx" },
         { 20077, "Zandalar Signet of Might", L.ENCH_I_20077, slot = "shoulder", from = L.CONS_FROM_zg_rep, patch = "zg" },
         { spell = 20025, slot = "chest", name = "Greater Stats", effect = L.ENCH_E_20025, prof = "enchanting", skill = 300, mats = { { 14344, 4, "Large Brilliant Shard" }, { 16204, 15, "Illusion Dust" }, { 16203, 10, "Greater Eternal Essence" } } },
@@ -166,6 +168,10 @@ local ENCHANTS = {
         { spell = 1219581, slot = "shield", name = "Excellent Stamina", effect = L.ENCH_E_1219581, prof = "enchanting", skill = 300, mats = { { 14344, 6, "Large Brilliant Shard" }, { 16204, 18, "Illusion Dust" }, { 7076, 2, "Essence of Earth" } }, from = L.CONS_FROM_hyjal_e },
         { spell = 20017, slot = "shield", name = "Greater Stamina", effect = L.ENCH_E_20017, prof = "enchanting", skill = 265, mats = { { 11176, 6, "Dream Dust" } } },
         { spell = 1220623, slot = "shield", name = "Critical Strike", effect = L.ENCH_E_1220623, prof = "enchanting", skill = 300, mats = { { 14344, 5, "Large Brilliant Shard" }, { 16204, 15, "Illusion Dust" }, { 12938, 1, "Blood of Heroes" } }, from = L.CONS_FROM_hyjal_e },
+        { 19782, "Presence of Might", L.ENCH_I_19782, slot = "headlegs", mats = { { 22637, 1, "Primal Hakkari Idol" }, { 19813, 1, "Punctured Voodoo Doll" } }, from = L.CONS_FROM_zg_idol, patch = "zg" },
+        { 11642, "Lesser Arcanum of Constitution", L.ENCH_I_11642, slot = "headlegs", mats = { { 11733, 1, "Libram of Constitution" }, { 11754, 1, "Black Diamond" }, { 8411, 1, "Lung Juice Cocktail" }, { 11952, 4, "Night Dragon's Breath" } }, from = L.CONS_FROM_mathredis },
+        { 18331, "Arcanum of Protection", L.ENCH_I_18331, slot = "headlegs", mats = { { 18334, 1, "Libram of Protection" }, { 18335, 1, "Pristine Black Diamond" }, { 14344, 2, "Large Brilliant Shard" }, { 12735, 1, "Frayed Abomination Stitching" } }, from = L.CONS_FROM_lydros },
+        { 11643, "Lesser Arcanum of Tenacity", L.ENCH_I_11643, slot = "headlegs", mats = { { 11734, 1, "Libram of Tenacity" }, { 11754, 1, "Black Diamond" }, { 11753, 1, "Eye of Kajal" }, { 11564, 4, "Crystal Ward" } }, from = L.CONS_FROM_mathredis },
         { 23549, "Fortitude of the Scourge", L.ENCH_I_23549, slot = "shoulder", from = L.CONS_FROM_naxx, patch = "naxx" },
         { 20077, "Zandalar Signet of Might", L.ENCH_I_20077, slot = "shoulder", from = L.CONS_FROM_zg_rep, patch = "zg" },
         { spell = 20026, slot = "chest", name = "Major Stamina", effect = L.ENCH_E_20026, prof = "enchanting", skill = 275, mats = { { 16204, 6, "Illusion Dust" }, { 14343, 1, "Small Brilliant Shard" } } },
@@ -228,7 +234,7 @@ function Consumables.List(role, upTo, all)
 end
 
 -- Gear slots in the order the Enchanting page shows them.
-Consumables.SLOTS = { "weapon", "twohand", "shield", "shoulder", "chest", "cloak", "bracer", "gloves", "boots", "necklace" }
+Consumables.SLOTS = { "weapon", "twohand", "shield", "headlegs", "shoulder", "chest", "cloak", "bracer", "gloves", "boots", "necklace" }
 
 -- The enchants for a role by slot: { { slot, rows }, ... }, empty slots left out. upTo as in
 -- List: enchants that wait for later content are left out until it is chosen.

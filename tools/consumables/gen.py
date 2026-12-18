@@ -57,11 +57,13 @@ ENCH={"wowera":{"dps":[20034,23799,20030,20025,20010,20013,25080,13890,20023,138
  # and so are Grand Crusader and 2H Grand Inquisitor (in the data, but nobody has reported a source)
  # Later content, hidden until it is chosen (ENCH_PATCH): the Ahn'Qiraj formulas, and on the shoulders
  # the Zandalar signet and Sapphiron's enchants, which are items (ENCH_ITEM) rather than enchanting.
- "wowf":{"dps":[20034,1248668,23799,("item",23548),("item",20077),20025,20010,1248640,25080,20013,20023,1328948,1219587,25084,13882,1249019,1249059],
-      "tank":[20034,1248760,23800,("item",23549),("item",20077),20026,20011,1248665,25072,1248640,20020,1328948,25086,20015,1219587,1219581,20017,1220623,1249060]}}
+ # Head and legs take the libram turn-ins (items too): in the game now, their materials as the guides
+ # give them for Forever (WoW Handbook 17 Dec, ConquestCapped 2 Dec); Presence of Might waits for Zul'Gurub.
+ "wowf":{"dps":[20034,1248668,23799,("item",18329),("item",11645),("item",23548),("item",20077),20025,20010,1248640,25080,20013,20023,1328948,1219587,25084,13882,1249019,1249059],
+      "tank":[20034,1248760,23800,("item",19782),("item",11642),("item",18331),("item",11643),("item",23549),("item",20077),20026,20011,1248665,25072,1248640,20020,1328948,25086,20015,1219587,1219581,20017,1220623,1249060]}}
 # Forever enchants: gear slot, short name (shown until the game has the spell's own) and effect.
 # Effects are the enchantment's numbers from SpellItemEnchantment (build 1.60.1.71542).
-SLOTS=["weapon","twohand","shield","shoulder","chest","cloak","bracer","gloves","boots","necklace"]
+SLOTS=["weapon","twohand","shield","headlegs","shoulder","chest","cloak","bracer","gloves","boots","necklace"]
 ENCH_INFO={20034:("weapon","Crusader","Chance on hit: a heal and +100 Strength for a short time"),
  23799:("weapon","Strength","+15 Strength"),23800:("weapon","Agility","+15 Agility"),1248760:("weapon","Recovery","When parried or dodged: heals 5% of your health (once per 10 sec)"),
  1248668:("twohand","Strength","+25 Strength"),20017:("shield","Greater Stamina","+9 Stamina"),
@@ -74,11 +76,18 @@ ENCH_INFO={20034:("weapon","Crusader","Chance on hit: a heal and +100 Strength f
  1249019:("necklace","Strength","+5 Strength"),1249059:("necklace","Agility","+5 Agility"),1249060:("necklace","Deflection","+5 Defense")}
 ENCH_FROM={1248760:"favor45",1249019:"favor120F",1249059:"favor120F",1249060:"favor120F",1328948:"favor180H",1248665:"favor240H",
  1248640:"favor240H",1219587:"favor240H",1219581:"hyjal_e",1220623:"hyjal_e",
- 25072:"aq",25080:"aq",25086:"aq",25084:"aq",20077:"zg_rep",23548:"naxx",23549:"naxx"}
+ 25072:"aq",25080:"aq",25086:"aq",25084:"aq",20077:"zg_rep",23548:"naxx",23549:"naxx",
+ 18329:"lydros",18331:"lydros",11645:"mathredis",11642:"mathredis",11643:"mathredis",19782:"zg_idol"}
 # enchants that are items used on the gear: slot and effect (the enchantment's own text in the data)
-ENCH_ITEM={20077:("shoulder","+30 attack power"),23548:("shoulder","+26 attack power, +1% crit"),23549:("shoulder","+16 Stamina, +100 armor")}
+ENCH_ITEM={20077:("shoulder","+30 attack power"),23548:("shoulder","+26 attack power, +1% crit"),23549:("shoulder","+16 Stamina, +100 armor"),
+ 18329:("headlegs","+1% attack speed"),11645:("headlegs","+8 Strength"),11642:("headlegs","+150 health"),18331:("headlegs","+1% dodge"),
+ 11643:("headlegs","+125 armor"),19782:("headlegs","+10 Stamina, +7 Defense, +15 block value")}
+# what a turn-in takes: the libram first, then the rest (Presence of Might: Classic's turn-in)
+ENCH_MATS={18329:[(18332,1),(18335,1),(14344,2),(12938,2)],18331:[(18334,1),(18335,1),(14344,2),(12735,1)],
+ 11645:[(11737,1),(11754,1),(11951,4),(11563,4)],11642:[(11733,1),(11754,1),(8411,1),(11952,4)],11643:[(11734,1),(11754,1),(11753,1),(11564,4)],
+ 19782:[(22637,1),(19813,1)]}
 # content an enchant waits for
-ENCH_PATCH={25072:"aq",25080:"aq",25086:"aq",25084:"aq",20077:"zg",23548:"naxx",23549:"naxx"}
+ENCH_PATCH={25072:"aq",25080:"aq",25086:"aq",25084:"aq",20077:"zg",23548:"naxx",23549:"naxx",19782:"zg"}
 
 PREF=["Alchemy","Cooking","Blacksmithing","Engineering","First Aid"]
 # recipe skill where the data has no recipe item (taught by a trainer); standard Classic values,
@@ -93,7 +102,7 @@ FROM_F={250351:"favor240H",250350:"favor180H",250329:"favor180H",250335:"favor12
 PATCH_F={20079:"zg",13458:"aq",13456:"naxx",13459:"naxx"}
 FROM_TEXT={"mc_e":"Leatherworking pattern from Molten Core","favor45":"recipe: 45 Merchant's Favor","favor120F":"recipe: 120 Merchant's Favor (Friendly)","favor180H":"recipe: 180 Merchant's Favor (Honored)","favor240H":"recipe: 240 Merchant's Favor (Honored)",
  "drakk":"recipe from General Drakkisath","vendor":"vendor recipe","hyjal":"recipe: Guardians of Hyjal quest A Useful Concoction (Friendly); you pick one flask","hyjal_e":"formula: Guardians of Hyjal quest Dust to Dust (Friendly); you pick one formula","unknown":"recipe source not known yet",
- "steelbark":"plans drop from Steelbark Ancients in Hyjal Summit","zg":"from Zul'Gurub, which isn't in Forever yet","zg_rep":"Zandalar Tribe at Exalted in Classic; Zul'Gurub isn't in Forever yet","aq":"formula drops in Ahn'Qiraj in Classic, which isn't in Forever yet","naxx":"drops from Sapphiron in Classic; Naxxramas isn't in Forever yet","blasted_u":"Blasted Lands quest turn-ins (unconfirmed on Forever)","diremaul_u":"Dire Maul North vendor (unconfirmed on Forever)","wreckage_u":"Fishing (unconfirmed on Forever)","blasted":"Blasted Lands quest turn-ins","eko":"Winterspring: E'ko turn-ins","furbolg":"Drops from Winterfall furbolgs","argent":"Argent Dawn quartermaster","diremaul":"Dire Maul North vendor, after a tribute run","wreckage":"Fishing: floating wreckage","zandalar":"Zandalar Tribe: Zandalar Honor Token","felwood":"Felwood: cleansed plants"}
+ "steelbark":"plans drop from Steelbark Ancients in Hyjal Summit","zg":"from Zul'Gurub, which isn't in Forever yet","mathredis":"libram turn-in with 30 gold: Mathredis Firestar, Burning Steppes","lydros":"libram turn-in: Lorekeeper Lydros in the Dire Maul library","zg_idol":"Zandalar Tribe turn-in in Classic; Zul'Gurub isn't in Forever yet","zg_rep":"Zandalar Tribe at Exalted in Classic; Zul'Gurub isn't in Forever yet","aq":"formula drops in Ahn'Qiraj in Classic, which isn't in Forever yet","naxx":"drops from Sapphiron in Classic; Naxxramas isn't in Forever yet","blasted_u":"Blasted Lands quest turn-ins (unconfirmed on Forever)","diremaul_u":"Dire Maul North vendor (unconfirmed on Forever)","wreckage_u":"Fishing (unconfirmed on Forever)","blasted":"Blasted Lands quest turn-ins","eko":"Winterspring: E'ko turn-ins","furbolg":"Drops from Winterfall furbolgs","argent":"Argent Dawn quartermaster","diremaul":"Dire Maul North vendor, after a tribute run","wreckage":"Fishing: floating wreckage","zandalar":"Zandalar Tribe: Zandalar Honor Token","felwood":"Felwood: cleansed plants"}
 T={}
 def tables(d):
     if d in T: return T[d]
@@ -161,7 +170,9 @@ def enchants(src):
             if isinstance(s,tuple):      # an item: shown like a consumable row, with its slot
                 i=s[1]; slot,effect=ENCH_ITEM[i]; nm=names[src].get(str(i)); assert nm,(src,i)
                 key=f"ENCH_I_{i}"; assert notes.get(key,effect)==effect,(key,effect); notes[key]=effect
-                rows.append((SLOTS.index(slot),n,f'        {{ {i}, "{nm}", L.{key}, slot = "{slot}", from = L.CONS_FROM_{ENCH_FROM[i]}, patch = "{ENCH_PATCH[i]}" }},\n'))
+                extra=(f', mats = {mats(src,ENCH_MATS[i])}' if i in ENCH_MATS else '')+f', from = L.CONS_FROM_{ENCH_FROM[i]}'+(f', patch = "{ENCH_PATCH[i]}"' if i in ENCH_PATCH else '')
+                assert '"?"' not in extra,(i,extra)
+                rows.append((SLOTS.index(slot),n,f'        {{ {i}, "{nm}", L.{key}, slot = "{slot}"{extra} }},\n'))
                 continue
             slot,short,effect=ENCH_INFO[s]
             nm=t['sn'][str(s)].replace('Formula: ','')

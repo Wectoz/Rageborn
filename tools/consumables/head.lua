@@ -9,7 +9,7 @@ local ADDON, ns = ...
 -- patch = the content a row waits for (Consumables.PATCHES); without one it is in the game now.
 -- An enchant: { spell, slot (Consumables.SLOTS), name (shown until the game has the spell's
 --          own), effect, prof, skill, mats, from, patch }. One that is an item used on the gear
---          is a row like a consumable's, with its slot: { item, name, note, slot, from, patch }.
+--          is a row like a consumable's, with its slot: { item, name, note, slot, mats, from, patch }.
 local L = ns.L
 
 local Consumables = {}
@@ -69,7 +69,7 @@ function Consumables.List(role, upTo, all)
 end
 
 -- Gear slots in the order the Enchanting page shows them.
-Consumables.SLOTS = { "weapon", "twohand", "shield", "shoulder", "chest", "cloak", "bracer", "gloves", "boots", "necklace" }
+Consumables.SLOTS = { "weapon", "twohand", "shield", "headlegs", "shoulder", "chest", "cloak", "bracer", "gloves", "boots", "necklace" }
 
 -- The enchants for a role by slot: { { slot, rows }, ... }, empty slots left out. upTo as in
 -- List: enchants that wait for later content are left out until it is chosen.
