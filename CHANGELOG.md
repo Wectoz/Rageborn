@@ -9,8 +9,7 @@ The release workflow takes the section for the version it builds as the release 
 - General is set in two columns. "Reset everything" is now called "Reset current profile", which is what it always did.
 - An alert's page is in a calmer order: its design, how it looks, how it behaves, and Button glow in a block of its own under the preview.
 - The design picker shows all six shapes at once, and the design in use has a red frame and a tick.
-- On Consumables and Enchanting a long effect continues on a second line instead of being cut off.
-- Profiles opens with everything in view, and says what happened ("Created the profile Raid.") instead of "Done".
+- Profiles shows more of its page at once, and says what happened ("Created the profile Raid.") instead of "Done".
 - Messages have a box of their own beside the buttons at the bottom, so they no longer lie on top of the page.
 - On a small screen the window shrinks to fit, so the title bar and the bottom buttons can always be reached.
 

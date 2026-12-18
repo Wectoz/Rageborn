@@ -774,12 +774,12 @@ local function BuildGeneral()
     Heading(p, 200, 208, 640, L.OPT_SOUNDS)
     p.Add(Check(p, 200, 230, 300, L.OPT_SOUNDS_ON, flag("sounds")))
     Label(p, 200, 267, 13, C.ink, L.OPT_CRIT_SOUND)
-    p.Add(Dropdown(p, 344, 262, 206, critItems, function() return prof().critSound end,
+    p.Add(Dropdown(p, 344, 262, 200, critItems, function() return prof().critSound end,
         function(v) prof().critSound = v; p.Refresh() end))
-    local play = p.Add(Button(p, 558, 262, 62, L.OPT_PLAY, function() ns.Sounds.Play(prof().critSound, true, prof().critChannel) end))
+    local play = p.Add(Button(p, 552, 262, 54, L.OPT_PLAY, function() ns.Sounds.Play(prof().critSound, true, prof().critChannel) end))
     function play.Refresh() play.Able(prof().critSound ~= "none") end
     -- no volume for one sound in this game: the channel it plays on, whose volume the game sets
-    p.Add(Dropdown(p, 628, 262, 212, function()
+    p.Add(Dropdown(p, 614, 262, 226, function()
             local items = {}
             for _, k in ipairs(ns.Sounds.CHANNELS) do items[#items + 1] = { key = k, label = L["OPT_CHANNEL_" .. k] } end
             return items
@@ -1323,11 +1323,9 @@ local function BuildLibraryList(title, enchanting)
     local D, Cons = ns.Detect, ns.Consumables
     libRole = libRole or (D.Spec() == "prot" and "tank" or "dps")
     local showAll, open, shownRole = false, {}, nil
-    local sf, child = Scroller(p, 200, 140, 624, 376)
-    Rule(p, 200, 523, 640)          -- the hint is the page's foot, not one more row of the list
+    local sf, child = Scroller(p, 200, 140, 624, 380)
+    Rule(p, 200, 525, 640)          -- the hint is the page's foot, not one more row of the list
     Label(p, 200, 531, 12, C.secondary, enchanting and L.ENCH_HINT or L.CONS_HINT, 640):SetWordWrap(false)
-    -- columns: an enchant's name is short and what it does is long; an item's the other way round
-    local NAME_W, NOTE_X = enchanting and 164 or 210, enchanting and 204 or 250
 
     local tabs = {}
     for i, key in ipairs(Cons.ROLES) do
@@ -1392,27 +1390,18 @@ local function BuildLibraryList(title, enchanting)
             fs:SetWidth(w); fs:SetWordWrap(false)
             return fs
         end
-        r.name = cell(32, NAME_W, 13, C.ink)
-        -- what it gives: on two lines when one is too short for it (the row grows), never cut
-        r.note = Text(r, 12, C.secondary)
-        r.note:SetWidth(512 - NOTE_X - 8); r.note:SetWordWrap(true)
-        if r.note.SetMaxLines then r.note:SetMaxLines(2) end
-        r.right = cell(512, 84, 12, C.ink); r.right:SetJustifyH("RIGHT")
-        r.arrow = cell(604, 14, 14, C.secondary)        -- "+": there is more; "-" while it is open (the hint names the +)
-        r.arrow:SetJustifyH("CENTER")
+        r.name = cell(32, 226, 13, C.ink)
+        r.note = cell(266, 244, 13, C.secondary)
+        r.right = cell(518, 78, 12, C.ink); r.right:SetJustifyH("RIGHT")
+        r.arrow = cell(606, 14, 12, C.secondary)
         r.source = Label(r, 32, 32, 12, C.secondary, "", 580)
         r.needs = Label(r, 32, 0, 12, C.secondary, L.CONS_MATS)
-        -- an open row stands on a ground of its own, so its recipe reads as part of it
-        function r.Paint(hot)
-            local c = hot and C.hover or open[r.key] and r.more and C.cap or C.body
-            fill:SetColorTexture(c[1], c[2], c[3], 1)
-        end
         r:SetScript("OnEnter", function()
-            r.Paint(true)
+            fill:SetColorTexture(C.hover[1], C.hover[2], C.hover[3], 1)
             itemTip(r, r.itemID, r.spell)
         end)
         r:SetScript("OnLeave", function()
-            r.Paint(false)
+            fill:SetColorTexture(C.body[1], C.body[2], C.body[3], 1)
             if GameTooltip then GameTooltip:Hide() end
         end)
         r:SetScript("OnClick", function()
@@ -1423,7 +1412,7 @@ local function BuildLibraryList(title, enchanting)
                 p.Refresh()
                 -- an opened recipe near the foot of the list scrolls up into view
                 local foot = r.y + (r.rowH or 28)
-                if open[r.key] and foot > sf.pos + 376 then sf.pos = math.min(r.y, foot - 376); sf.Sync() end
+                if open[r.key] and foot > sf.pos + 380 then sf.pos = math.min(r.y, foot - 380); sf.Sync() end
             end
         end)
         rows[i] = r
@@ -1454,20 +1443,12 @@ local function BuildLibraryList(title, enchanting)
         r.more = from ~= "" or #mats > 0
         local isOpen = r.more and open[r.key]
         r.arrow:SetText(r.more and (isOpen and "-" or "+") or "")
-        r.Paint(false)
-        -- one line: level with the name. Two: the row is as much taller, the name stays put.
-        local noteH = r.note.GetStringHeight and r.note:GetStringHeight()
-        local extra = type(noteH) == "number" and noteH > 18 and math.ceil(noteH) - 14 or 0
-        r.note:ClearAllPoints()
-        r.note:SetPoint("LEFT", r, "TOPLEFT", NOTE_X, -14 - extra / 2)
-        local head = 28 + extra
         for _, m in ipairs(r.mats) do m:Hide() end
         r.source:SetShown(isOpen and from ~= "")
         r.needs:SetShown(isOpen and #mats > 0)
-        if not isOpen then return head end
+        if not isOpen then return 28 end
         r.source:SetText(from)
-        At(r.source, r, 32, head + 4)
-        local y = head + (from ~= "" and 22 or 2)
+        local y = from ~= "" and 50 or 30
         -- the materials, in a line (more when it is long)
         At(r.needs, r, 32, y + 3)
         local x, line = 80, 0
@@ -1501,8 +1482,8 @@ local function BuildLibraryList(title, enchanting)
             if #section[2] > 0 then
                 local key = (enchanting and "ENCH_SLOT_" or "CONS_SEC_") .. section[1]
                 heads[key] = heads[key] or Heading(child, 0, 0, 624, L[key])
-                At(heads[key], child, 0, y + 2, 624, 18):Show()
-                y = y + 23
+                At(heads[key], child, 0, y + 4, 624, 18):Show()
+                y = y + 26
                 if section[1] == "elixir" then At(stack, child, 0, y):Show(); y = y + 20 end
                 for _, entry in ipairs(section[2]) do
                     n = n + 1
@@ -1512,7 +1493,7 @@ local function BuildLibraryList(title, enchanting)
                     r.y, r.rowH = y, h
                     y = y + h + 2
                 end
-                y = y + 3
+                y = y + 6
             end
         end
         if hidden > 0 then
@@ -1554,6 +1535,7 @@ local function BuildProfiles()
     -- runs a profile change and says what it did (done: the sentence for when it worked);
     -- nothing is changed in combat
     local function run(done, fn, ...)
+        if type(done) ~= "string" then return run(L.OPT_PROFILE_DONE, done, fn, ...) end
         if inCombat() then p.Say(L.ERR_IN_COMBAT, true) return false end
         local ok, err = fn(DB, ...)
         if ok == false then p.Say(L[err], true) return false end
@@ -1620,23 +1602,23 @@ local function BuildProfiles()
     Label(f, 0, 398, 12, C.secondary, L.OPT_PROFILE_SPEC_HELP, 624)
 
     -- as text: the upper box is read-only (select and copy), the lower one takes a paste
-    Heading(f, 0, 442, 624, L.OPT_PROFILE_SHARE)
-    local out, paste, text = Input(f, 100, 466, 524), Input(f, 100, 498, 524), ""
+    Heading(f, 0, 472, 624, L.OPT_PROFILE_SHARE)
+    local out, paste, text = Input(f, 88, 498, 536), Input(f, 88, 530, 536), ""
     out:SetMaxLetters(0); paste:SetMaxLetters(0)
     out:SetScript("OnTextChanged", function(self, user) if user then self:SetText(text) end end)
     out:SetScript("OnMouseUp", function(self) self:HighlightText() end)
-    p.Add(Button(f, 0, 466, 92, L.OPT_PROFILE_EXPORT, function()
+    p.Add(Button(f, 0, 498, 80, L.OPT_PROFILE_EXPORT, function()
         text = DB:Export(target) or ""
         out:SetText(text)
         out:SetCursorPosition(0)
         p.Say(L.OPT_PROFILE_EXPORTED)
     end))
-    p.Add(Button(f, 0, 498, 92, L.OPT_PROFILE_IMPORT, function()
-        local name = trimmed(typed())
-        if run(L.OPT_PROFILE_IMPORTED:format(name), DB.Import, typed(), paste:GetText()) then target = name; paste:SetText(""); p.Refresh() end
+    p.Add(Button(f, 0, 530, 80, L.OPT_PROFILE_IMPORT, function()
+        local name = typed()
+        if run(DB.Import, name, paste:GetText()) then target = trimmed(name); paste:SetText(""); p.Refresh() end
     end))
-    Label(f, 0, 532, 12, C.secondary, L.OPT_PROFILE_SHARE_HELP, 624)
-    f.h = 572
+    Label(f, 0, 564, 12, C.secondary, L.OPT_PROFILE_SHARE_HELP, 624)
+    f.h = 604
     sf.Sync()
 
     p.statusAt = { 380, 509, 460 }

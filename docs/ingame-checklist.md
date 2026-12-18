@@ -54,8 +54,8 @@ Drawn outside the game with `tools/ui_mock.py`; the pictures are `docs/ui/mock_*
 - [ ] **General**: two columns line up (Enable / Minimap button, Icon / Timer on every alert); the size slider sits beside Move and Test all. "Reset current profile" asks before it resets.
 - [ ] **An alert's page** on Overpower, Battle Shout, Low health and Sunder Armor: no control lies on another, Button glow is under the preview, and a message (press Move in a fight) appears at the bottom right without covering a button.
 - [ ] **Browse designs → Shapes**: six tiles, no scrolling; the design in use has a red frame and a tick. The other tabs still scroll.
-- [ ] **Consumables / Enchanting**: a long effect (Crusader, Flask of the Titans) is on two lines and its row is taller; an open row has a lighter ground.
-- [ ] **Profiles**: nothing is cut off at the foot; New, Copy from, Rename, Delete, Apply and Import each say what they did, by name.
+- [ ] **Consumables / Enchanting**: the three tabs are flat with a red line under the one in use; a thin rule separates the list from the hint under it.
+- [ ] **Profiles**: the Switch by talents rows start in view as the page opens; New, Copy from, Rename, Delete and Apply each say what they did, by name, in a box beside Reset.
 - [ ] `/console uiScale 1` on a 1280 x 720 window with Window size at 130%: the whole window is on screen and can be closed.
 
 ## Before you start
