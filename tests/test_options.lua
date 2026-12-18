@@ -85,7 +85,7 @@ return {
   for _, d in ipairs(ns.Data.ALERTS) do
     O:Select("alert", d.key); O:Select("gallery", d.key)
   end
-  O:Select("macros"); O:Select("consumables"); O:Select("profiles"); O:Select("nonsense"); O:Select("general") end},
+  O:Select("macros"); O:Select("consumables"); O:Select("enchanting"); O:Select("profiles"); O:Select("nonsense"); O:Select("general") end},
 {"the macros page lists what the character knows and Create reports instead of failing", function()
   O:Select("macros")
   assert(press(ns.L.MACRO_CREATE) == #ns.Macros.Available(ns.Detect.IsKnown) and press(ns.L.MACRO_CREATE) > 0) end},
@@ -175,7 +175,7 @@ return {
   assert(DB:Current() == "Bob-Realm"); name.GetText, paste.GetText = nil, nil end},
 {"the wheel over anything in a scrolled list moves the list", function()
   RagebornDB = nil; DB:Init("Bob-Realm"); O:Open()
-  O:Select("gallery", "overpower"); O:Select("macros"); O:Select("consumables"); O:Select("profiles")
+  O:Select("gallery", "overpower"); O:Select("macros"); O:Select("consumables"); O:Select("enchanting"); O:Select("profiles")
   local function moves(w, what)
     local sf = scrollerOf(w); assert(sf and w.scripts.OnMouseWheel and w.calls.EnableMouseWheel[1] == true, what)
     local at = sf.pos; w.scripts.OnMouseWheel(w, -1); local down = sf.pos

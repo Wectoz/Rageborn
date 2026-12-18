@@ -31,7 +31,7 @@ local function visit(check)
   for _, def in ipairs(ns.Data.ALERTS) do O:Select("alert", def.key); check("alert " .. def.key) end
   O:Select("gallery", "overpower"); check("gallery")
   O:Select("gallery", "lowHealth", true); check("gallery as picker")
-  for _, page in ipairs({ "macros", "consumables", "profiles" }) do O:Select(page); check(page) end
+  for _, page in ipairs({ "macros", "consumables", "enchanting", "profiles" }) do O:Select(page); check(page) end
 end
 
 return {
@@ -109,4 +109,24 @@ return {
     for _, line in ipairs(Layout.deafToWheel(made)) do bad[#bad + 1] = page .. ": " .. line end
   end)
   assert(#bad == 0, #bad .. " frames stop the wheel, e.g.\n  " .. table.concat(bad, "\n  ", 1, math.min(#bad, 25))) end},
+{"a click on a consumable or an enchant opens its recipe under it and a second click closes it again", function()
+  RagebornDB = nil; DB:Init("Bob-Realm"); O:Open()
+  for _, page in ipairs({ "consumables", "enchanting" }) do
+    O:Select(page)
+    local function onShow(w) while type(w) == "table" do if not w.shown then return false end; w = rawget(w, "parent") end return true end
+    local row
+    for _, w in ipairs(made) do
+      if w.kind == "Button" and w.width == 624 and w.height == 28 and onShow(w) and w.scripts.OnClick then row = w break end
+    end
+    assert(row, page)
+    local function mats()
+      local n = 0
+      for _, w in ipairs(made) do if w.parent == row and w.kind == "Button" and w.shown then n = n + 1 end end
+      return n
+    end
+    assert(mats() == 0, page)
+    row.scripts.OnClick(row); assert(row.height > 28 and mats() > 0, page)
+    assert(#Layout.blocked(made) == 0, page)
+    row.scripts.OnClick(row); assert(row.height == 28 and mats() == 0, page)
+  end end},
 }

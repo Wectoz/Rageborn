@@ -6,8 +6,9 @@ local ADDON, ns = ...
 -- A row: { item, name (shown until the game has sent the item), note,
 --          prof = profession, skill = level its recipe needs (nil = not in the data),
 --          mats = { { item, count, name } }, extra / from = where else it comes from }
---   or   { spell = enchant, prof, skill, mats }: the game's tooltip says what it gives.
 -- patch = the content a row waits for (Consumables.PATCHES); without one it is in the game now.
+-- An enchant: { spell, slot (Consumables.SLOTS), name (shown until the game has the spell's
+--          own), effect, prof, skill, mats, from }.
 local L = ns.L
 
 local Consumables = {}
@@ -75,18 +76,6 @@ local LISTS = {
                 { 15993, "Thorium Grenade", L.CONS_F_15993, prof = "engineering", skill = 260, mats = { { 15994, 1, "Thorium Widget" }, { 12359, 3, "Thorium Bar" }, { 15992, 3, "Dense Blasting Powder" }, { 14047, 3, "Runecloth" } } },
                 { 8956, "Oil of Immolation", L.CONS_F_8956, prof = "alchemy", mats = { { 4625, 1, "Firebloom" }, { 3821, 1, "Goldthorn" }, { 8925, 1, "Crystal Vial" } } },
             } },
-            { "enchant", {
-                { spell = 20034, prof = "enchanting", skill = 300, mats = { { 14344, 4, "Large Brilliant Shard" }, { 12811, 2, "Righteous Orb" } } },
-                { spell = 1248668, prof = "enchanting", skill = 290, mats = { { 14344, 8, "Large Brilliant Shard" }, { 16203, 10, "Greater Eternal Essence" }, { 16204, 8, "Illusion Dust" }, { 12363, 4, "Arcane Crystal" } } },
-                { spell = 23799, prof = "enchanting", skill = 290, mats = { { 14344, 6, "Large Brilliant Shard" }, { 16203, 6, "Greater Eternal Essence" }, { 16204, 4, "Illusion Dust" }, { 7076, 2, "Essence of Earth" } } },
-                { spell = 20025, prof = "enchanting", skill = 300, mats = { { 14344, 4, "Large Brilliant Shard" }, { 16204, 15, "Illusion Dust" }, { 16203, 10, "Greater Eternal Essence" } } },
-                { spell = 20010, prof = "enchanting", skill = 295, mats = { { 16204, 6, "Illusion Dust" }, { 16203, 6, "Greater Eternal Essence" } } },
-                { spell = 20013, prof = "enchanting", skill = 295, mats = { { 16203, 4, "Greater Eternal Essence" }, { 16204, 4, "Illusion Dust" } } },
-                { spell = 20023, prof = "enchanting", skill = 295, mats = { { 16203, 8, "Greater Eternal Essence" } } },
-                { spell = 1328948, prof = "enchanting", skill = 280, mats = { { 11178, 2, "Large Radiant Shard" }, { 11176, 8, "Dream Dust" }, { 11175, 2, "Greater Nether Essence" }, { 12361, 1, "Blue Sapphire" } }, from = L.CONS_FROM_favor180H },
-                { spell = 13882, prof = "enchanting", skill = 225, mats = { { 11174, 1, "Lesser Nether Essence" } } },
-                { spell = 1249019, prof = "enchanting", skill = 210, mats = { { 11175, 4, "Greater Nether Essence" }, { 11178, 4, "Large Radiant Shard" }, { 11176, 10, "Dream Dust" }, { 249410, 4, "Sulfuric Acid" }, { 249425, 4, "Bauxite" } }, from = L.CONS_FROM_favor120F },
-            } },
         },
         tank = {
             { "flask", {
@@ -136,40 +125,86 @@ local LISTS = {
                 { 8956, "Oil of Immolation", L.CONS_F_8956, prof = "alchemy", mats = { { 4625, 1, "Firebloom" }, { 3821, 1, "Goldthorn" }, { 8925, 1, "Crystal Vial" } } },
                 { 15993, "Thorium Grenade", L.CONS_F_15993, prof = "engineering", skill = 260, mats = { { 15994, 1, "Thorium Widget" }, { 12359, 3, "Thorium Bar" }, { 15992, 3, "Dense Blasting Powder" }, { 14047, 3, "Runecloth" } } },
             } },
-            { "enchant", {
-                { spell = 20034, prof = "enchanting", skill = 300, mats = { { 14344, 4, "Large Brilliant Shard" }, { 12811, 2, "Righteous Orb" } } },
-                { spell = 1248760, prof = "enchanting", skill = 140, mats = { { 11083, 6, "Soul Dust" }, { 11084, 4, "Large Glimmering Shard" }, { 11082, 6, "Greater Astral Essence" }, { 249391, 4, "Pyrite" }, { 2775, 4, "Silver Ore" } }, from = L.CONS_FROM_favor45 },
-                { spell = 23800, prof = "enchanting", skill = 290, mats = { { 14344, 6, "Large Brilliant Shard" }, { 16203, 6, "Greater Eternal Essence" }, { 16204, 4, "Illusion Dust" }, { 7082, 2, "Essence of Air" } } },
-                { spell = 20026, prof = "enchanting", skill = 275, mats = { { 16204, 6, "Illusion Dust" }, { 14343, 1, "Small Brilliant Shard" } } },
-                { spell = 20011, prof = "enchanting", skill = 300, mats = { { 16204, 15, "Illusion Dust" } } },
-                { spell = 1248665, prof = "enchanting", skill = 300, mats = { { 14344, 3, "Large Brilliant Shard" } }, from = L.CONS_FROM_favor240H },
-                { spell = 20020, prof = "enchanting", skill = 260, mats = { { 11176, 6, "Dream Dust" } } },
-                { spell = 1328948, prof = "enchanting", skill = 280, mats = { { 11178, 2, "Large Radiant Shard" }, { 11176, 8, "Dream Dust" }, { 11175, 2, "Greater Nether Essence" }, { 12361, 1, "Blue Sapphire" } }, from = L.CONS_FROM_favor180H },
-                { spell = 20015, prof = "enchanting", skill = 285, mats = { { 16204, 8, "Illusion Dust" } } },
-                { spell = 20017, prof = "enchanting", skill = 265, mats = { { 11176, 6, "Dream Dust" } } },
-                { spell = 1249060, prof = "enchanting", skill = 210, mats = { { 11175, 8, "Greater Nether Essence" }, { 11178, 2, "Large Radiant Shard" }, { 11176, 2, "Dream Dust" }, { 249409, 4, "Cerulean Dye" }, { 249430, 4, "Magenta Dye" } }, from = L.CONS_FROM_favor120F },
-            } },
         },
     },
 }
 Consumables.LISTS = LISTS
 
+local ENCHANTS = {
+    dps = {
+        { spell = 20034, slot = "weapon", name = "Crusader", effect = L.ENCH_E_20034, prof = "enchanting", skill = 300, mats = { { 14344, 4, "Large Brilliant Shard" }, { 12811, 2, "Righteous Orb" } } },
+        { spell = 23799, slot = "weapon", name = "Strength", effect = L.ENCH_E_23799, prof = "enchanting", skill = 290, mats = { { 14344, 6, "Large Brilliant Shard" }, { 16203, 6, "Greater Eternal Essence" }, { 16204, 4, "Illusion Dust" }, { 7076, 2, "Essence of Earth" } } },
+        { spell = 1248668, slot = "twohand", name = "Strength", effect = L.ENCH_E_1248668, prof = "enchanting", skill = 290, mats = { { 14344, 8, "Large Brilliant Shard" }, { 16203, 10, "Greater Eternal Essence" }, { 16204, 8, "Illusion Dust" }, { 12363, 4, "Arcane Crystal" } } },
+        { spell = 20025, slot = "chest", name = "Greater Stats", effect = L.ENCH_E_20025, prof = "enchanting", skill = 300, mats = { { 14344, 4, "Large Brilliant Shard" }, { 16204, 15, "Illusion Dust" }, { 16203, 10, "Greater Eternal Essence" } } },
+        { spell = 13882, slot = "cloak", name = "Lesser Agility", effect = L.ENCH_E_13882, prof = "enchanting", skill = 225, mats = { { 11174, 1, "Lesser Nether Essence" } } },
+        { spell = 20010, slot = "bracer", name = "Superior Strength", effect = L.ENCH_E_20010, prof = "enchanting", skill = 295, mats = { { 16204, 6, "Illusion Dust" }, { 16203, 6, "Greater Eternal Essence" } } },
+        { spell = 20013, slot = "gloves", name = "Greater Strength", effect = L.ENCH_E_20013, prof = "enchanting", skill = 295, mats = { { 16203, 4, "Greater Eternal Essence" }, { 16204, 4, "Illusion Dust" } } },
+        { spell = 20023, slot = "boots", name = "Greater Agility", effect = L.ENCH_E_20023, prof = "enchanting", skill = 295, mats = { { 16203, 8, "Greater Eternal Essence" } } },
+        { spell = 1328948, slot = "boots", name = "Speed", effect = L.ENCH_E_1328948, prof = "enchanting", skill = 280, mats = { { 11178, 2, "Large Radiant Shard" }, { 11176, 8, "Dream Dust" }, { 11175, 2, "Greater Nether Essence" }, { 12361, 1, "Blue Sapphire" } }, from = L.CONS_FROM_favor180H },
+        { spell = 1249019, slot = "necklace", name = "Strength", effect = L.ENCH_E_1249019, prof = "enchanting", skill = 210, mats = { { 11175, 4, "Greater Nether Essence" }, { 11178, 4, "Large Radiant Shard" }, { 11176, 10, "Dream Dust" }, { 249410, 4, "Sulfuric Acid" }, { 249425, 4, "Bauxite" } }, from = L.CONS_FROM_favor120F },
+    },
+    tank = {
+        { spell = 20034, slot = "weapon", name = "Crusader", effect = L.ENCH_E_20034, prof = "enchanting", skill = 300, mats = { { 14344, 4, "Large Brilliant Shard" }, { 12811, 2, "Righteous Orb" } } },
+        { spell = 1248760, slot = "weapon", name = "Recovery", effect = L.ENCH_E_1248760, prof = "enchanting", skill = 140, mats = { { 11083, 6, "Soul Dust" }, { 11084, 4, "Large Glimmering Shard" }, { 11082, 6, "Greater Astral Essence" }, { 249391, 4, "Pyrite" }, { 2775, 4, "Silver Ore" } }, from = L.CONS_FROM_favor45 },
+        { spell = 23800, slot = "weapon", name = "Agility", effect = L.ENCH_E_23800, prof = "enchanting", skill = 290, mats = { { 14344, 6, "Large Brilliant Shard" }, { 16203, 6, "Greater Eternal Essence" }, { 16204, 4, "Illusion Dust" }, { 7082, 2, "Essence of Air" } } },
+        { spell = 20017, slot = "shield", name = "Greater Stamina", effect = L.ENCH_E_20017, prof = "enchanting", skill = 265, mats = { { 11176, 6, "Dream Dust" } } },
+        { spell = 20026, slot = "chest", name = "Major Stamina", effect = L.ENCH_E_20026, prof = "enchanting", skill = 275, mats = { { 16204, 6, "Illusion Dust" }, { 14343, 1, "Small Brilliant Shard" } } },
+        { spell = 20015, slot = "cloak", name = "Superior Defense", effect = L.ENCH_E_20015, prof = "enchanting", skill = 285, mats = { { 16204, 8, "Illusion Dust" } } },
+        { spell = 20011, slot = "bracer", name = "Superior Stamina", effect = L.ENCH_E_20011, prof = "enchanting", skill = 300, mats = { { 16204, 15, "Illusion Dust" } } },
+        { spell = 1248665, slot = "bracer", name = "Superior Deflection", effect = L.ENCH_E_1248665, prof = "enchanting", skill = 300, mats = { { 14344, 3, "Large Brilliant Shard" } }, from = L.CONS_FROM_favor240H },
+        { spell = 20020, slot = "boots", name = "Greater Stamina", effect = L.ENCH_E_20020, prof = "enchanting", skill = 260, mats = { { 11176, 6, "Dream Dust" } } },
+        { spell = 1328948, slot = "boots", name = "Speed", effect = L.ENCH_E_1328948, prof = "enchanting", skill = 280, mats = { { 11178, 2, "Large Radiant Shard" }, { 11176, 8, "Dream Dust" }, { 11175, 2, "Greater Nether Essence" }, { 12361, 1, "Blue Sapphire" } }, from = L.CONS_FROM_favor180H },
+        { spell = 1249060, slot = "necklace", name = "Deflection", effect = L.ENCH_E_1249060, prof = "enchanting", skill = 210, mats = { { 11175, 8, "Greater Nether Essence" }, { 11178, 2, "Large Radiant Shard" }, { 11176, 2, "Dream Dust" }, { 249409, 4, "Cerulean Dye" }, { 249430, 4, "Magenta Dye" } }, from = L.CONS_FROM_favor120F },
+    },
+}
+
+Consumables.ENCHANTS = ENCHANTS
+
 -- Content in the order it is expected; "now" is what Forever has today. Update when a patch
 -- lands: drop its key from the rows' patch (tools/consumables/gen.py, PATCH_F).
 Consumables.PATCHES = { "now", "mc", "zg", "hyjal" }
 
--- The sections for a role: { { section key, rows }, ... }. upTo: a key of PATCHES; rows that
--- wait for later content are left out ("now" when it is nil or unknown).
-function Consumables.List(role, upTo)
+-- The short list: how many of the best rows each section shows until "Show all" is ticked,
+-- and the rows it always shows (a healing potion and Free Action against stuns next to the
+-- role's own potion, so "In the fight" never turns into damage potions only).
+Consumables.SHORT = { flask = 1, elixir = 2, food = 1, weapon = 3, combat = 1, extra = 0 }
+Consumables.KEEP = { [13446] = true, [5634] = true }
+
+-- The sections for a role: { { section key, rows, hidden }, ... }. upTo: a key of PATCHES;
+-- rows that wait for later content are left out ("now" when it is nil or unknown). Without
+-- all, only the short list; hidden counts the rows it leaves out.
+function Consumables.List(role, upTo, all)
     local rank = {}
     for i, key in ipairs(Consumables.PATCHES) do rank[key] = i end
     local limit, out = rank[upTo] or 1, {}
     for _, section in ipairs(LISTS.forever[role] or {}) do
-        local rows = {}
+        local rows, hidden, short = {}, 0, Consumables.SHORT[section[1]]
         for _, row in ipairs(section[2]) do
-            if (rank[row.patch] or 1) <= limit then rows[#rows + 1] = row end
+            if (rank[row.patch] or 1) <= limit then
+                if all or short == nil or #rows < short or Consumables.KEEP[row[1]] then
+                    rows[#rows + 1] = row
+                else
+                    hidden = hidden + 1
+                end
+            end
         end
-        out[#out + 1] = { section[1], rows }
+        if #rows > 0 or hidden > 0 then out[#out + 1] = { section[1], rows, hidden } end
+    end
+    return out
+end
+
+-- Gear slots in the order the Enchanting page shows them.
+Consumables.SLOTS = { "weapon", "twohand", "shield", "chest", "cloak", "bracer", "gloves", "boots", "necklace" }
+
+-- The enchants for a role by slot: { { slot, rows }, ... }, empty slots left out.
+function Consumables.Enchants(role)
+    local out = {}
+    for _, slot in ipairs(Consumables.SLOTS) do
+        local rows = {}
+        for _, row in ipairs(ENCHANTS[role] or {}) do
+            if row.slot == slot then rows[#rows + 1] = row end
+        end
+        if #rows > 0 then out[#out + 1] = { slot, rows } end
     end
     return out
 end

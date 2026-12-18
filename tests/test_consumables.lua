@@ -5,7 +5,7 @@ local function load()
 end
 local function each(ns, fn)
   for _, role in ipairs(ns.Consumables.ROLES) do
-    local sections = ns.Consumables.List(role); assert(#sections == 7, role)
+    local sections = ns.Consumables.List(role, nil, true); assert(#sections == 6, role)
     for _, section in ipairs(sections) do
       assert(rawget(ns.L, "CONS_SEC_" .. section[1]), section[1]); assert(#section[2] > 0, role .. " " .. section[1])
       local seen = {}
@@ -14,7 +14,6 @@ local function each(ns, fn)
         assert(type(id) == "number" and not seen[id], role .. " " .. section[1] .. " " .. tostring(id)); seen[id] = true
         if row[1] then assert(type(row[2]) == "string" and type(row[3]) == "string" and not row[3]:match("^CONS_"), id) end
         if row.prof then assert(rawget(ns.L, "PROF_" .. row.prof), row.prof) end
-        if row.spell then assert(row.prof == "enchanting" and type(row.skill) == "number" and #row.mats > 0, id) end
         for _, m in ipairs(row.mats or {}) do
           assert(type(m[1]) == "number" and m[2] >= 1 and type(m[3]) == "string" and m[3] ~= "?", id)
         end
@@ -28,7 +27,7 @@ return {
 {"content not released yet is left out until its patch is chosen; every patch has a name", function()
   local ns = load(); local C = ns.Consumables
   local function has(upTo, id)
-    for _, role in ipairs(C.ROLES) do for _, sec in ipairs(C.List(role, upTo)) do
+    for _, role in ipairs(C.ROLES) do for _, sec in ipairs(C.List(role, upTo, true)) do
       for _, row in ipairs(sec[2]) do if row[1] == id then return true end end end end
     return false
   end
@@ -52,5 +51,47 @@ return {
 {"every role and every text of the page exists", function()
   local ns = load()
   for _, role in ipairs(ns.Consumables.ROLES) do assert(rawget(ns.L, "CONS_ROLE_" .. role), role) end
-  for _, k in ipairs({"OPT_CONSUMABLES", "CONS_SUBTITLE", "CONS_DISCLAIMER", "CONS_STACK_forever"}) do assert(rawget(ns.L, k), k) end end},
+  for _, k in ipairs({"OPT_CONSUMABLES", "OPT_ENCHANTING", "CONS_HINT", "ENCH_HINT", "CONS_STACK_forever", "CONS_ALL", "CONS_MORE",
+                      "CONS_BAGS", "CONS_SKILL", "CONS_PATCH"}) do assert(rawget(ns.L, k), k) end
+  assert(ns.L.CONS_MORE:format(3):find("3") and ns.L.CONS_BAGS:format(0):find("0") and ns.L.CONS_SKILL:format(300):find("300")) end},
+{"the short list keeps the best of each section, a healing potion and a way out of a stun", function()
+  local C = load().Consumables
+  for _, role in ipairs(C.ROLES) do
+    local short, full = C.List(role, "hyjal"), C.List(role, "hyjal", true)
+    for i, sec in ipairs(short) do
+      local all = full[i]
+      assert(sec[1] == all[1] and #sec[2] + sec[3] == #all[2], role .. " " .. sec[1])
+      for k = 1, math.min(#all[2], C.SHORT[sec[1]]) do assert(sec[2][k] == all[2][k], sec[1]) end
+      for _, row in ipairs(sec[2]) do
+        local n = 0
+        for _, r in ipairs(sec[2]) do if r == row then n = n + 1 end end
+        assert(n == 1)
+      end
+    end
+    local combat = {}
+    for _, sec in ipairs(short) do if sec[1] == "combat" then for _, r in ipairs(sec[2]) do combat[r[1]] = true end end end
+    assert(combat[13446] and combat[5634], role)
+    for _, sec in ipairs(full) do assert(sec[3] == 0, sec[1]) end
+  end end},
+{"enchants: each in a known slot, best first by slot, with an effect, skill and materials", function()
+  local ns = load(); local C = ns.Consumables
+  local order = {}
+  for i, slot in ipairs(C.SLOTS) do order[slot] = i; assert(rawget(ns.L, "ENCH_SLOT_" .. slot), slot) end
+  for _, role in ipairs(C.ROLES) do
+    local last, seen = 0, {}
+    for _, sec in ipairs(C.Enchants(role)) do
+      assert(order[sec[1]] > last and #sec[2] > 0, role .. " " .. sec[1]); last = order[sec[1]]
+      for _, row in ipairs(sec[2]) do
+        assert(type(row.spell) == "number" and not seen[row.spell], tostring(row.spell)); seen[row.spell] = true
+        assert(row.slot == sec[1] and type(row.name) == "string" and row.name ~= "", row.spell)
+        assert(type(row.effect) == "string" and row.effect ~= "" and not row.effect:match("^@"), row.spell)
+        assert(row.prof == "enchanting" and type(row.skill) == "number" and #row.mats > 0, row.spell)
+      end
+    end
+    assert(seen[20034], role)      -- Crusader for both
+  end end},
+{"the generated locale block has an end mark, so regenerating it keeps the strings after it", function()
+  local f = assert(io.open("Rageborn/Locale.lua")); local s = f:read("*a"); f:close()
+  local a, b = s:find("\n%-%- Consumables page\n"), s:find("%-%- End of the consumables page\n")
+  assert(a and b and a < b and s:find("L%.OPT_PLACE", b)) end},
 }
