@@ -53,12 +53,12 @@ local COMMANDS = {
         local s = ns.Sounds.Find(arg)
         if not s then
             local keys = {}
-            for _, o in ipairs(ns.Sounds.LIST) do if not o.class then keys[#keys + 1] = o.key end end   -- class sounds: in the settings
+            for _, o in ipairs(ns.Sounds.LIST) do if not o.class then keys[#keys + 1] = o.key end end   -- combat and class sounds: by name, or in the settings
             say(L.CRIT_USAGE .. " " .. table.concat(keys, ", "))
             return
         end
         ns.DB:Profile().critSound = s.key
-        ns.Sounds.Play(s.key, true)
+        ns.Sounds.Try(s.key, ns.DB:Profile().critChannel)      -- on its own channel, as a crit plays it
         say(L.CRIT_SET .. " " .. s.label)
     end,
 }

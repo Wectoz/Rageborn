@@ -4,8 +4,10 @@ The release workflow takes the section for the version it builds as the release 
 
 ## 0.4.3
 
-- More sounds for your crits: swords clashing, a steel parry, an axe clash, a greatsword on plate, a crushing blow, a shield block and more, taken from the game's own weapon sounds. They are in every sound list under "Combat", and the best of them are starred at the top of the crit sound list.
+- More sounds for your crits: swords and axes clashing, a steel parry, a dagger through mail, a greatsword on a shield, a heavy mace hit and more, taken from the game's own weapon sounds. They are in every sound list under "Combat", and the best of them are starred at the top of the crit sound list.
 - The starred crit sounds are now the ones you hear the moment the hit lands. Whirlwind, Sinister Strike and Devastate lost their star because they come in late or play quietly. They are still in the list, and a profile that uses one keeps it.
+- `/rb crit` takes a sound by its name, such as `/rb crit sword clash`, and plays it at the volume you chose for crits. If the game can't play a sound you try out, Rageborn now says so.
+- Fixed: a crit on a friendly target could swallow the sound of your next crit on an enemy.
 
 ## 0.4.2
 
