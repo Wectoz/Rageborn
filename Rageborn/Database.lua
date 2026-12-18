@@ -78,6 +78,7 @@ local function alertDefaults(def, x)
         color = { r = c[1], g = c[2], b = c[3] }, size = ART_SIZE[def.key] or 1, opacity = 1,
         onScreen = def.defaultOpacity ~= 0,   -- false: sound and button glow only
         x = x, y = centred and 0 or GROUP_Y[def.group] or 0, spread = 1,
+        gemX = 0, gemY = 0,               -- the stack gems' own place: an offset from where the design puts them
         side = ART_SIDE[def.key] or "both", recolor = art and ART_GREY[def.key] or false,   -- two-sided art: which side; painted art: tint it
         place = "auto",                   -- painted art: "auto" (as designed) | "sides" | "top"
         -- only the effect; profile.iconAll / timerAll switch the icon / timer on everywhere
@@ -464,7 +465,8 @@ end
 ----------------------------------------------------------------------
 local MAX_IMPORT, MAX_DEPTH = 65536, 8
 local RANGE = { size = { 0.5, 2 }, spread = { 0.5, 2 }, scale = { 0.5, 2 }, opacity = { 0, 1 }, threshold = { 0, 100 },
-                r = { 0, 1 }, g = { 0, 1 }, b = { 0, 1 }, x = { -5000, 5000 }, y = { -5000, 5000 } }
+                r = { 0, 1 }, g = { 0, 1 }, b = { 0, 1 }, x = { -5000, 5000 }, y = { -5000, 5000 },
+                gemX = { -5000, 5000 }, gemY = { -5000, 5000 } }
 
 local function pack(v)
     local t = type(v)

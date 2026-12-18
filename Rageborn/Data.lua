@@ -73,7 +73,7 @@ Data.ALERTS = {
     -- Procs that are effects on you: shown while they last
     { key = "goreDrinker", kind = "buff", group = "procs", defaultOn = true,
       spells = { 1323967 }, buffs = { 1323969 }, buffNames = { "gore drinker", "goredrinker" },
-      maxStacks = 3 },      -- three charges, one used by each attack   -- Forever talent
+      maxStacks = 3, stackColor = { 0.68, 0.04, 0.06 } },      -- three charges, one used by each attack; gems in dark blood red   -- Forever talent
     { key = "enrage", kind = "buff", group = "procs", defaultOn = true,
       spells = { 12317, 13045, 13046, 13047, 13048 }, buffs = { 12880 } },      -- one buff for every rank
 

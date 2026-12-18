@@ -29,13 +29,17 @@ stacks: one gem with the count on it. The gems use the game's own combo-point ar
 RogueComboPoint.xml) when `C_Texture.GetAtlasInfo` knows them, else our own shaded socket and
 gem (`tools/gen_textures.py`). The gems keep their size on screen whatever the alert's size.
 
-**B. Gore Drinker.** Three 26 px gems, 88 px under the character. Its Tooth and Claw lines stay
+**B. Gore Drinker.** Three 26 px gems in dark blood red (`stackColor` in Data.lua), 88 px under
+the character. Charges can all go in half a second and come straight back (weapon procs, several
+abilities refill them): each gem plays only its latest change, so fast swings never leave a gem
+stuck mid-burst. The row has its own handle in `/rb move` (saved as `gemX`, `gemY`) and can sit
+anywhere, apart from the claws. Its Tooth and Claw lines stay
 as the art, and a used claw now fades away over 0.3 s instead of lingering at 20 %. Stacking art
 without its own lines keeps its whole silhouette; the old small replacement arcs are gone.
 
-**C. Sunder Armor (the bar design).** Five 22 px gems over the bar, a 22 pt count on the icon.
-At five stacks the gems, the count and the bar turn gold, and the gems gleam once. In the last
-seconds the alert beats, but never below 75 % (it used to drop to 30 %).
+**C. Sunder Armor (the bar design): kept plain, on Wec's word.** No gems: one large count
+(26 pt) on the icon and the draining bar. At five stacks the count and the bar turn gold. In the
+last seconds the alert beats, but never below 75 % (it used to drop to 30 %).
 
 **D. Animation, as the game's own overlays** (SpellActivationOverlay.xml): fade in over 0.2 s
 at a steady size; the art (only the art: gems, icons and numbers hold still) pulses 100 to 108 %
@@ -44,7 +48,7 @@ the design's own animation, the 130 % pop is gone, and the ring design no longer
 with stacks no longer dims with its time left: the count matters more.
 
 **E. Seeing it.** `/rb test` and the settings preview now play the stacks: Gore Drinker spends
-a charge every two seconds, Sunder climbs to five and turns gold.
+a charge every two seconds, Sunder counts up to five and turns gold.
 
 ## Still to check in game
 

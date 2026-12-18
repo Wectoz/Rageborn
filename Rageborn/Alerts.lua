@@ -71,11 +71,15 @@ local function apply(a)
         f:ClearAllPoints()
         f:SetPoint("CENTER", UIParent, "CENTER", (opt.x or 0) / scale, (opt.y or 0) / scale)
         -- stack gems keep their size on screen whatever the alert's size (Gore Drinker is drawn at 75 %)
-        if a.style.gems then a.style.gems:SetScale(1 / scale) end
+        if a.style.gems then
+            a.style.gems:SetScale(1 / scale)
+            a.style.gems:SetOffset((opt.gemX or 0) / scale, (opt.gemY or 0) / scale)
+        end
     end
     local s, c, all = a.style, opt.color, ns.DB:Profile()
     Styles.Call(s, "SetColor", c.r, c.g, c.b, opt.recolor)
-    Styles.Call(s, "SetStackColor", c.r, c.g, c.b)
+    local own = Data.BY_KEY[a.key].stackColor       -- the gems' own colour (Gore Drinker: blood red), else the alert's
+    if own then Styles.Call(s, "SetStackColor", own[1], own[2], own[3]) else Styles.Call(s, "SetStackColor", c.r, c.g, c.b) end
     Styles.Call(s, "SetPlace", opt.place)
     Styles.Call(s, "SetSpread", opt.spread)
     Styles.Call(s, "SetSides", opt.side)
@@ -201,6 +205,18 @@ function Alerts:Name(key)
     if own then return own end
     local id = highestSpell(key)
     return U.SpellName(id) or key
+end
+
+-- Where the alert's stack gems are, as an offset from the screen centre, for move mode; nil
+-- for an alert without charges to count or a design that draws no gems.
+function Alerts:GemsAt(key)
+    local def, opt = Data.BY_KEY[key], ns.DB:Alert(key)
+    if not (def and def.maxStacks and opt) then return nil end
+    self:Frame(key)
+    local gems = alerts[key].style.gems
+    if not gems then return nil end
+    local scale = math.max(0.1, (opt.size or 1) * (ns.DB:Profile().scale or 1))
+    return (opt.x or 0) + gems.x * scale + (opt.gemX or 0), (opt.y or 0) + gems.y * scale + (opt.gemY or 0)
 end
 
 function Alerts:Frame(key)

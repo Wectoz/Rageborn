@@ -259,19 +259,34 @@ return {
   s.SetStacks(12); on, lit = gems(); assert(on == 1 and lit == 1 and s.gems.count.calls.SetText[1] == 12)   -- too many: one gem and the count
   Stub.now = 0 end},
 {"a gem gained pops in from 75 % past 110 % to its size; at the cap the gems turn gold and gleam", function()
-  local s = build("bar", "sunder")
+  local s = build("square", "sunder")
   Stub.now = 10; s.SetStacks(1, 5); s.SetStacks(2, 5)
   local sl = s.gems.slots[2]; assert(sl.came == 10)
-  s.gems:Animate(10); assert(math.abs(sl.gem.calls.SetSize[1] - 22 * 0.75) < 0.01)
-  s.gems:Animate(10.08); assert(math.abs(sl.gem.calls.SetSize[1] - 22 * 1.1) < 0.01)
-  s.gems:Animate(10.2); assert(sl.gem.calls.SetSize[1] == 22)
+  s.gems:Animate(10); assert(math.abs(sl.gem.calls.SetSize[1] - 26 * 0.75) < 0.01)
+  s.gems:Animate(10.08); assert(math.abs(sl.gem.calls.SetSize[1] - 26 * 1.1) < 0.01)
+  s.gems:Animate(10.2); assert(sl.gem.calls.SetSize[1] == 26)
   s.SetStacks(5, 5, true); assert(s.gems.capped and sl.gem.calls.SetVertexColor[2] == 0.83)
   for i = 1, 5 do assert(s.gems.slots[i].came == 10) end
   s.SetStacks(4, 5, false); assert(not s.gems.capped)
   Stub.now = 0 end},
 {"a design reused for another alert shows that alert's sockets: five for Sunder, then three for Gore Drinker", function()
-  local s = build("bar", "sunder"); s.SetStacks(3, 5); s.SetStacks(3, 3)
+  local s = build("square", "sunder"); s.SetStacks(3, 5); s.SetStacks(3, 3)
   local on = 0; for _, sl in ipairs(s.gems.slots) do if sl.on then on = on + 1 end end; assert(on == 3) end},
+{"the bar shows stacks as one large count, gold at the cap", function()
+  local s = build("bar", "sunder"); s.SetStacks(3, 5, false)
+  assert(s.count.calls.SetText[1] == 3 and s.count.calls.SetTextColor[2] == 1 and #s.gems.slots == 0)
+  s.SetStacks(5, 5, true); assert(s.count.calls.SetText[1] == 5 and s.count.calls.SetTextColor[2] == 0.83)
+  s.SetStacks(nil); assert(s.count.calls.SetText[1] == "") end},
+{"charges spent and won back within a moment: each gem plays only its latest change; the row moves as a whole", function()
+  local s = build("gameArt", "goreDrinker"); Stub.now = 30; s.SetStacks(3, 3)
+  Stub.now = 30.1; s.SetStacks(2, 3); Stub.now = 30.2; s.SetStacks(1, 3); Stub.now = 30.3; s.SetStacks(0 + 1, 3)
+  Stub.now = 30.35; s.SetStacks(3, 3)                    -- all three back before the bursts are over
+  for i = 2, 3 do local sl = s.gems.slots[i]; assert(sl.lit and sl.went == nil and sl.came == 30.35, i) end
+  s.gems:Animate(30.6); for i = 1, 3 do assert(shownState(s.gems.slots[i].gem) and s.gems.slots[i].came == nil) end
+  Stub.now = 30.7; s.SetStacks(2, 3); assert(s.gems.slots[3].went == 30.7 and s.gems.slots[3].came == nil)
+  s.gems:SetOffset(40, -20); local p = s.gems.slots[2].socket.calls.SetPoint
+  assert(p[4] == 40 and p[5] == -88 - 20)
+  Stub.now = 0 end},
 {"gems keep their size on screen whatever the alert's size", function()
   local s = build("gameArt", "goreDrinker"); s.SetStacks(3, 3)
   s.gems:SetScale(1 / 0.75); assert(math.abs(s.gems.slots[1].socket.calls.SetSize[1] - 26 / 0.75) < 0.01) end},
@@ -297,10 +312,14 @@ return {
       s.SetColor(1, 0.5, 0.2, false); s.SetStackColor(1, 0.5, 0.2); s.SetStacks(2, 3)
       local lit, dim = 0, 0
       for _, sl in ipairs(s.gems.slots) do if sl.on then if sl.lit then lit = lit + 1 else dim = dim + 1 end end end
-      assert(lit == 2 and dim == 1, d.key .. " " .. alert.key .. " " .. lit .. " " .. dim)
-      assert(s.gems.slots[1].gem.calls.SetVertexColor[2] == 0.5, d.key)
-      s.SetStacks(nil); for _, sl in ipairs(s.gems.slots) do assert(not shownState(sl.socket), d.key) end
-      s.SetStacks(nil, 3); assert(s.gems.slots[3].on and s.gems.slots[3].lit, d.key)
+      if d.key == "bar" then        -- plain: one large count on the icon, no gems
+        assert(lit == 0 and dim == 0 and s.count.calls.SetText[1] == 2, d.key)
+      else
+        assert(lit == 2 and dim == 1, d.key .. " " .. alert.key .. " " .. lit .. " " .. dim)
+        assert(s.gems.slots[1].gem.calls.SetVertexColor[2] == 0.5, d.key)
+        s.SetStacks(nil); for _, sl in ipairs(s.gems.slots) do assert(not shownState(sl.socket), d.key) end
+        s.SetStacks(nil, 3); assert(s.gems.slots[3].on and s.gems.slots[3].lit, d.key)
+      end
     end
   end end},
 {"the game's own combo-point art is used where the client has it", function()

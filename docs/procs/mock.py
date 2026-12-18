@@ -40,20 +40,19 @@ def gore(n,burst=None):
     character(c,cx,cy)
     for side,flip in ((-1,False),(1,True)):
         put(c,tex(R+"Art/legacy_goreDrinker_side1.tga",120*S,180*S,flip),cx+side*110*S,cy,add=True,alpha=0.9)
-    gems(c,cx,cy+88*S,n,3,(0.94,0.27,0.2),26*S,31*S,burst=burst)
+    gems(c,cx,cy+88*S,n,3,(0.68,0.04,0.06),26*S,31*S,burst=burst)
     return c
 def bar(n,capped=False,urgent=False):
     w,h=560,150; c=panel(w,h); cx,cy=w/2+20,h/2+12; s=1.8
     icon=np.zeros((int(36*s),int(36*s),4)); icon[...,:3]=(0.45,0.38,0.3); icon[...,3]=1
-    icon[3:-3,3:-3,:3]=(0.62,0.52,0.38)
+    icon[3:-3,3:-3,:3]=(0.34,0.29,0.21)
     put(c,icon,cx-80*s,cy)
     put(c,tex(R+"Textures/bar.tga",128*s,16*s),cx+4*s,cy,tint=(0,0,0),alpha=0.6)
     col=(1,0.83,0.35) if capped else (0.91,0.59,0.22)
     full=tex(R+"Textures/bar.tga",124*s,12*s); frac=0.35 if urgent else 0.8
     full[:,int(full.shape[1]*frac):,3]=0
     put(c,full,cx+4*s,cy,tint=col)
-    gems(c,cx+4*s,cy-24*s,n,5,(0.91,0.59,0.22),22*s,26*s,capped=capped)
-    return c,(cx-70*s,cy-10*s),(cx+70*s,cy),n,(4.2 if urgent else 24)
+    return c,(cx-80*s,cy),(cx+70*s,cy),n,(4.2 if urgent else 24)
 def toimg(c): return Image.fromarray((np.clip(c,0,1)*255).astype('uint8'))
 F="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 def font(n):
@@ -64,11 +63,11 @@ d.text((20,14),"Gore Drinker: three charges",font=font(26),fill=(235,220,190))
 for i,(img,lab) in enumerate(((gore(3),"3 of 3"),(gore(2,burst=2),"one used: it bursts out"))):
     out.paste(toimg(img),(20+i*570,56)); d.text((36+i*570,64),lab,font=font(20),fill=(220,220,220))
 d.text((20,540),"Sunder Armor on your target",font=font(26),fill=(235,220,190))
-for i,(args,lab) in enumerate((((3,),"3 of 5"),((5,True),"5 of 5: the gems turn gold"),((5,True,True),"last seconds: the bar beats"))):
+for i,(args,lab) in enumerate((((3,),"3 of 5"),((5,True),"5 of 5: gold"),((5,True,True),"last seconds: it beats"))):
     c,(nx,ny),(tx,ty),n,tleft=bar(*args); im=toimg(c); dd=ImageDraw.Draw(im)
     capped=len(args)>1
-    dd.text((nx,ny),str(n),font=font(38),fill=(255,212,90) if capped else (255,255,255),stroke_width=3,stroke_fill=(0,0,0),anchor="mm")
+    dd.text((nx,ny),str(n),font=font(46),fill=(255,212,90) if capped else (255,255,255),stroke_width=3,stroke_fill=(0,0,0),anchor="mm")
     dd.text((tx+30,ty),"%g"%tleft,font=font(22),fill=(255,255,255),stroke_width=2,stroke_fill=(0,0,0),anchor="mm")
     x,y=(20+(i%2)*570, 580+(i//2)*200); out.paste(im,(x,y)); d.text((x+16,y+8),lab,font=font(18),fill=(220,220,220))
-d.text((600,830),"Mock-up drawn from the addon's own textures.\nIn game, Gore Drinker keeps its Tooth and Claw art\n(a used claw fades away), and the gems use the\ngame's own combo-point art when the client has it.",font=font(17),fill=(170,170,160))
+d.text((600,830),"Mock-up drawn from the addon's own textures.\nIn game, Gore Drinker keeps its Tooth and Claw art\n(a used claw fades away), and the gems use the\ngame's own combo-point art when the client has it.\nThe gems have their own handle in /rb move.",font=font(17),fill=(170,170,160))
 out.save("/tmp/rbmock/preview.png")

@@ -53,6 +53,7 @@ L.CLASS_GENERIC = "Generic"
 L.ALERT_lowHealth = "Low health"
 L.MOVE_ON = "Drag the labels to move the alerts. Type /rb move again when done."
 L.MOVE_OFF = "Alerts locked in place."
+L.MOVE_STACKS = "%s: charges"
 
 L.SOUNDS_ON = "Sounds on."
 L.SOUNDS_OFF = "Sounds off."

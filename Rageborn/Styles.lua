@@ -184,7 +184,8 @@ function Styles.GameGems()
 end
 function Styles._resetGems() atlasOK = nil end      -- for the tests
 local function Gems(f, o)
-    local g = { slots = {}, colour = { 1, 1, 1 }, n = 0, parts = 0, capped = false, k = 1 }
+    local g = { slots = {}, colour = { 1, 1, 1 }, n = 0, parts = 0, capped = false, k = 1, dx = 0, dy = 0 }
+    g.x, g.y = o.x or 0, o.y or 0          -- where the row is by design, before the player moves it
     local base, baseGap = o.size or 26, o.gap or ((o.size or 26) + 5)
     local size, gap = base, baseGap
     local game = Styles.GameGems()
@@ -235,10 +236,12 @@ local function Gems(f, o)
             local sl = slot(i)
             local lit = many and i == 1 or i <= n
             local wasLit = i <= self.parts and sl.lit
-            if wasLit and not lit and i <= parts then sl.went = now end         -- a charge used: it bursts out
-            if lit and not wasLit and self.parts > 0 then sl.came = now end     -- a charge gained: it pops in
+            -- Charges can go and come back within a moment (three used in half a second, then all
+            -- three back): each gem only ever plays its latest change.
+            if wasLit and not lit and i <= parts then sl.went, sl.came = now, nil end       -- used: it bursts out
+            if lit and not wasLit and self.parts > 0 then sl.came, sl.went = now, nil end   -- gained: it pops in
             sl.lit, sl.on = lit, i <= parts
-            sl.socket:SetPoint("CENTER", f, "CENTER", (o.x or 0) + gap * (i - (parts + 1) / 2), o.y or 0)
+            sl.socket:SetPoint("CENTER", f, "CENTER", g.x + self.dx + gap * (i - (parts + 1) / 2), g.y + self.dy)
             for _, t in ipairs({ sl.glow, sl.gem, sl.shine, sl.burst, sl.shadow }) do
                 t:SetPoint("CENTER", sl.socket, "CENTER", 0, sl.shadow == t and -4 * self.k or 0)
             end
@@ -251,7 +254,7 @@ local function Gems(f, o)
         end
         count:SetText(many and n or "")
         count:SetShown(many)
-        count:SetPoint("CENTER", f, "CENTER", o.x or 0, o.y or 0)
+        count:SetPoint("CENTER", f, "CENTER", g.x + self.dx, g.y + self.dy)
         self.n, self.parts = n, parts
         if self.capped ~= (capped == true) then
             self.capped = capped == true
@@ -259,6 +262,13 @@ local function Gems(f, o)
             -- at the cap: every gem gleams once
             if self.capped then for i = 1, parts do if self.slots[i].lit then self.slots[i].came = now end end end
         end
+    end
+    -- The player's own place for the row: an offset from the design's, in the frame's units.
+    function g:SetOffset(dx, dy)
+        dx, dy = dx or 0, dy or 0
+        if dx == self.dx and dy == self.dy then return end
+        self.dx, self.dy = dx, dy
+        self:Set(self.n, self.parts > 0 and self.parts or nil, self.capped)
     end
     -- k: the gems' size against the frame's own (1 / the alert's scale, so they keep their size on screen)
     function g:SetScale(k)
@@ -460,12 +470,11 @@ local function BuildFrame(f, ctx)
     return s
 end
 
--- Icon with a bar that drains as the time runs out. Stacks (Sunder Armor's) are gems in a row
--- over the bar and a large count on the icon.
+-- Icon with a bar that drains as the time runs out. Stacks (Sunder Armor's) are one large
+-- count on the icon, gold at the cap: plain, read at a glance, no gems.
 local function BuildBar(f, ctx)
-    local s = Base(f, ctx, { icon = 36, iconX = -80, timerSize = 13, timerX = 70, timerY = 0, nameY = -22,
-                             hintX = -80, hintY = 34, stackY = 24, gemSize = 22, gemGap = 26, gemX = 4 })
-    local gems = s.gems                         -- over the bar, not over the icon
+    local s = Base(f, ctx, { icon = 36, iconX = -80, timerSize = 13, timerX = 70, timerY = 0, nameY = 18,
+                             hintX = -80, hintY = 34 })
     local back = Tex(f, TEX .. "bar", 128, 16, "BACKGROUND"); back:SetVertexColor(0, 0, 0, 0.6)
     local bar = CreateFrame("StatusBar", nil, f)
     bar:SetSize(124, 12)
@@ -474,20 +483,21 @@ local function BuildBar(f, ctx)
     bar:SetStatusBarTexture(TEX .. "bar")
     bar:SetMinMaxValues(0, 1)
     bar:SetValue(1)
-    local count = Font(f, 22, -70, -10)        -- the icon's bottom right, as the game shows a count
+    local count = Font(f, 26, -80, 0)           -- over the icon's middle, as large as the icon allows
     count:SetDrawLayer("OVERLAY", 7)
-    local colour = { 1, 1, 1 }
-    function s.SetColor(r, g, b) colour = { r, g, b }; bar:SetStatusBarColor(r, g, b) end
+    s.count = count
+    local colour, gold = { 1, 1, 1 }, false
+    function s.SetColor(r, g, b) colour = { r, g, b }; bar:SetStatusBarColor(unpack(gold and GOLD or colour)) end
     function s.SetTime(rem, dur)
         s.timer:SetText(TimeText(rem))
         bar:SetValue((rem and dur and dur > 0) and math.max(0, math.min(1, rem / dur)) or 1)
     end
-    function s.SetStacks(n, max, capped)
-        if not n and max then n = max end
-        gems:Set(n, max, capped)
+    function s.SetStacks(n, _, capped)
+        gold = capped == true
+        bar:SetStatusBarColor(unpack(gold and GOLD or colour))
         count:SetText(n and n > 0 and n or "")
         if capped then count:SetTextColor(unpack(GOLD)) else count:SetTextColor(1, 1, 1) end
-        bar:SetStatusBarColor(unpack(capped and GOLD or colour))
+        if s.icon then s.icon:SetVertexColor(n and n > 0 and 0.55 or 1, n and n > 0 and 0.55 or 1, n and n > 0 and 0.55 or 1) end   -- dimmed under the count
     end
     return s
 end
