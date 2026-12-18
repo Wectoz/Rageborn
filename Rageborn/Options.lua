@@ -574,6 +574,7 @@ local function KnownOnly(parent, x, y, w)
     return Check(parent, x, y, w, L.OPT_KNOWN_ONLY, function() return ns.DB:Profile().knownOnly end, function(v)
         ns.DB:Profile().knownOnly = v
         applyAll()
+        ns.Mover:Refresh()      -- in move mode: a handle for each alert now shown, none for one that went
         Options:Select(selected.page, selected.key, selected.picking)       -- an alert no longer listed gives way to the first that is
     end)
 end

@@ -105,8 +105,11 @@ return {
     if rawget(w, "tick") and w.text.calls.SetText[1] == ns.L.OPT_KNOWN_ONLY then boxes = boxes + 1 end
   end
   assert(boxes == 2, boxes)
+  local told, refresh = 0, ns.Mover.Refresh        -- the mover hears of it, for its handles
+  ns.Mover.Refresh = function(...) told = told + 1; return refresh(...) end
   box(ns.L.OPT_KNOWN_ONLY).scripts.OnClick()
-  assert(DB:Profile().knownOnly == true and ticked(ns.L.OPT_KNOWN_ONLY))
+  ns.Mover.Refresh = refresh
+  assert(DB:Profile().knownOnly == true and ticked(ns.L.OPT_KNOWN_ONLY) and told == 1)
   local shown = 0
   for _, w in ipairs(made) do
     if w.kind == "Button" and w.shown and rawget(w, "text") and w.text.calls.SetText and w.text.calls.SetText[1] == ns.L.MACRO_CREATE

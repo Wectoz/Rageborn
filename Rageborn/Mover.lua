@@ -98,6 +98,9 @@ end
 
 function Mover:IsOn() return on end
 
+-- Which alerts can be moved changed (the settings' "Only spells I know"): the handles follow.
+function Mover:Refresh() if on then place() end end
+
 function Mover:Toggle(want)
     want = want and true or false
     if want == on then return end
