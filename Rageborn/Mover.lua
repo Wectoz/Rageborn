@@ -124,7 +124,7 @@ end
 function Mover:ResetPosition(key)
     local opt, def = ns.DB:Alert(key), ns.DB.Defaults().alerts[key]
     if not opt then return end
-    opt.x, opt.y, opt.gemX, opt.gemY = def.x, def.y, 0, 0
+    opt.x, opt.y, opt.gemX, opt.gemY = def.x, def.y, def.gemX, def.gemY
     ns.Alerts:Apply(key)
     place()
 end

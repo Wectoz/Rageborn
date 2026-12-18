@@ -295,7 +295,7 @@ local function Gems(f, o)
                     sl.gem:SetShown(true); sl.gem:SetAlpha(1 - k)
                     sl.gem:SetSize(size * (1 - 0.5 * ease(k)), size * (1 - 0.5 * ease(k)))
                     sl.burst:SetShown(true); sl.burst:SetAlpha(1 - k)
-                    sl.burst:SetSize(size * (1 + 1.5 * ease(k)), size * (1 + 1.5 * ease(k)))
+                    sl.burst:SetSize(size * (1 + 0.6 * ease(k)), size * (1 + 0.6 * ease(k)))    -- to 1.6 x, no further
                 end
             elseif sl.on and sl.came then
                 local k = (now - sl.came) / POP_IN
@@ -305,7 +305,7 @@ local function Gems(f, o)
                     -- 75 % up to 110 % in the first half, settling to 100 %
                     local grow = k < 0.5 and 0.75 + 0.35 * ease(k * 2) or 1.1 - 0.1 * ease(k * 2 - 1)
                     sl.gem:SetAlpha(1); sl.gem:SetSize(size * grow, size * grow)
-                    sl.burst:SetShown(true); sl.burst:SetAlpha(0.8 * (1 - k)); sl.burst:SetSize(size * 1.8, size * 1.8)
+                    sl.burst:SetShown(true); sl.burst:SetAlpha(0.8 * (1 - k)); sl.burst:SetSize(size * 1.6, size * 1.6)
                 end
             elseif sl.on then
                 sl.gem:SetAlpha(1)
@@ -391,20 +391,24 @@ local function breathe(t, speed) return 0.5 + 0.5 * sin(t * (speed or 4)) end
 ----------------------------------------------------------------------
 -- Shape styles
 ----------------------------------------------------------------------
--- Icon in a slowly turning ring, the time left swept over the icon
+-- The shape designs share their numbers (docs/procs/design.md): a border at 85 %, a faint steady
+-- glow at 18 % behind it, nothing that moves but the time.
+local EDGE_ALPHA, HALO_ALPHA = 0.85, 0.18
+
+-- Icon in a ring, the time left swept over the icon
 local function BuildRing(f, ctx)
-    local s = Base(f, ctx, { icon = 64, round = true, timerY = 0, nameY = -82 })
-    local glow = Tex(f, TEX .. "glow", 170, 170, "BACKGROUND"); glow:SetBlendMode("ADD")
-    local ring = Tex(f, TEX .. "ring", 104, 104, "BORDER")
+    local s = Base(f, ctx, { icon = 56, round = true, timerY = 0, nameY = -74 })
+    local glow = Tex(f, TEX .. "glow", 104, 104, "BACKGROUND"); glow:SetBlendMode("ADD")
+    local ring = Tex(f, TEX .. "ring", 88, 88, "BORDER")
     local sweep = CreateFrame("Cooldown", nil, f, "CooldownFrameTemplate")
     sweep:SetAllPoints(s.icon)
     sweep:SetDrawEdge(false)
     sweep:SetHideCountdownNumbers(true)
     pcall(sweep.SetSwipeTexture, sweep, TEX .. "mask")
-    sweep:SetSwipeColor(0, 0, 0, 0.6)
+    sweep:SetSwipeColor(0, 0, 0, 0.45)
     s.parts.icon[#s.parts.icon + 1] = sweep
     local shownFor
-    function s.SetColor(r, g, b) ring:SetVertexColor(r, g, b); glow:SetVertexColor(r, g, b, 0.5) end
+    function s.SetColor(r, g, b) ring:SetVertexColor(r, g, b, EDGE_ALPHA); glow:SetVertexColor(r, g, b, HALO_ALPHA) end
     function s.SetTime(rem, dur)
         s.timer:SetText(TimeText(rem))
         if not (rem and dur and dur > 0) then sweep:Clear(); shownFor = nil; return end
@@ -413,60 +417,48 @@ local function BuildRing(f, ctx)
             sweep:SetCooldown(ends - dur, dur); shownFor = ends
         end
     end
-    function s.Animate(_, t) glow:SetAlpha(0.3 + 0.2 * breathe(t)) end
     return s
 end
 
 -- Icon in a square frame: a thin border in the alert's colour and a soft glow behind it
 local function BuildSquare(f, ctx)
     local s = Base(f, ctx, { icon = 56, timerY = 0, nameY = -66 })
-    local glow = Tex(f, TEX .. "glow", 130, 130, "BACKGROUND"); glow:SetBlendMode("ADD")
+    local glow = Tex(f, TEX .. "glow", 96, 96, "BACKGROUND"); glow:SetBlendMode("ADD")
     local edges = {}
     for i, e in ipairs({ { 60, 2, 0, 29 }, { 60, 2, 0, -29 }, { 2, 60, -29, 0 }, { 2, 60, 29, 0 } }) do
         edges[i] = Tex(f, nil, e[1], e[2], "BORDER", e[3], e[4])
         edges[i]:SetColorTexture(1, 1, 1)
     end
     function s.SetColor(r, g, b)
-        for _, e in ipairs(edges) do e:SetVertexColor(r, g, b) end
-        glow:SetVertexColor(r, g, b, 0.5)
+        for _, e in ipairs(edges) do e:SetVertexColor(r, g, b, EDGE_ALPHA) end
+        glow:SetVertexColor(r, g, b, HALO_ALPHA)
     end
-    function s.Animate(_, t) glow:SetAlpha(0.35 + 0.3 * breathe(t)) end
     return s
 end
 
--- Two arcs, left and right of the icon
+-- Two arcs, left and right of the icon: solid and steady
 local function BuildArcs(f, ctx)
     local s = Base(f, ctx, { icon = 44 })
     local left = Tex(f, TEX .. "arc", 64, 128, "ARTWORK", -70, 0)
     local right = Tex(f, TEX .. "arc", 64, 128, "ARTWORK", 70, 0)
     right:SetTexCoord(1, 0, 0, 1)
-    left:SetBlendMode("ADD"); right:SetBlendMode("ADD")
     local spread = 1
     Sides(s, left, right)
-    function s.SetColor(r, g, b) left:SetVertexColor(r, g, b); right:SetVertexColor(r, g, b) end
+    function s.SetColor(r, g, b) left:SetVertexColor(r, g, b, 0.75); right:SetVertexColor(r, g, b, 0.75) end
     function s.SetSpread(k)
         spread = k or 1
         left:SetPoint("CENTER", f, "CENTER", -70 * spread, 0)
         right:SetPoint("CENTER", f, "CENTER", 70 * spread, 0)
     end
-    function s.Animate(_, t)
-        local a = 0.65 + 0.35 * breathe(t, 5)
-        left:SetAlpha(a); right:SetAlpha(a)
-    end
     return s
 end
 
--- A pulsing square frame around the icon
+-- A square frame around the icon
 local function BuildFrame(f, ctx)
     local s = Base(f, ctx, { icon = 56, timerY = 0, nameY = -68 })
     local frame = Tex(f, TEX .. "frame", 84, 84, "BORDER")
-    local glow = Tex(f, TEX .. "glow", 150, 150, "BACKGROUND"); glow:SetBlendMode("ADD")
-    function s.SetColor(r, g, b) frame:SetVertexColor(r, g, b); glow:SetVertexColor(r, g, b) end
-    function s.Animate(_, t)
-        local k = breathe(t, 3.5)
-        frame:SetSize(84 + 6 * k, 84 + 6 * k)
-        glow:SetAlpha(0.2 + 0.35 * k)
-    end
+    local glow = Tex(f, TEX .. "glow", 96, 96, "BACKGROUND"); glow:SetBlendMode("ADD")
+    function s.SetColor(r, g, b) frame:SetVertexColor(r, g, b, EDGE_ALPHA); glow:SetVertexColor(r, g, b, HALO_ALPHA) end
     return s
 end
 
@@ -508,12 +500,11 @@ local function BuildVignette(f, ctx)
     local host = CreateFrame("Frame", nil, f)
     host:SetAllPoints(UIParent)
     host:SetFrameStrata("BACKGROUND")
-    local depth = 180
+    local depth = 96            -- a thin, soft rim: it warns without covering the fight
     local edges = {}
     local function Edge(point, w, h, l, r, t, b, quarterTurns)
         local e = host:CreateTexture(nil, "BACKGROUND")
         e:SetTexture(TEX .. "edge")
-        e:SetBlendMode("ADD")
         if quarterTurns then e:SetRotation(quarterTurns * pi / 2) end
         e:SetTexCoord(l, r, t, b)
         e:SetPoint(point, host, point)
@@ -525,11 +516,11 @@ local function BuildVignette(f, ctx)
     Edge("RIGHT", depth, nil, 1, 0, 0, 1)
     -- top and bottom reuse the same gradient with swapped axes (texcoord corners)
     local top = host:CreateTexture(nil, "BACKGROUND")
-    top:SetTexture(TEX .. "edge"); top:SetBlendMode("ADD")
+    top:SetTexture(TEX .. "edge")
     top:SetTexCoord(0, 0, 1, 0, 0, 1, 1, 1)
     top:SetPoint("TOPLEFT", host, "TOPLEFT"); top:SetPoint("TOPRIGHT", host, "TOPRIGHT"); top:SetHeight(depth)
     local bottom = host:CreateTexture(nil, "BACKGROUND")
-    bottom:SetTexture(TEX .. "edge"); bottom:SetBlendMode("ADD")
+    bottom:SetTexture(TEX .. "edge")
     bottom:SetTexCoord(1, 0, 0, 0, 1, 1, 0, 1)
     bottom:SetPoint("BOTTOMLEFT", host, "BOTTOMLEFT"); bottom:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT")
     bottom:SetHeight(depth)
@@ -537,7 +528,7 @@ local function BuildVignette(f, ctx)
     s.fullScreen = true
     s.host = host
     function s.SetColor(r, g, b) for _, e in ipairs(edges) do e:SetVertexColor(r, g, b) end end
-    function s.Animate(_, t) host:SetAlpha(0.55 + 0.45 * breathe(t, 6)) end
+    function s.Animate(_, t) host:SetAlpha(0.18 + 0.10 * breathe(t, 2 * pi)) end      -- once a second
     return s
 end
 
@@ -560,13 +551,13 @@ local TOP = { [449487] = true, [469752] = true, [449488] = true, [457658] = true
 -- No piece made for another class's signature spell (the paladin sword was rejected).
 local OWN_ART = { overpower = 603339,     -- White Tiger, greyed to steel
                   revenge = 1030393,      -- Bandits Guile, greyed to amber: an attack, not a block
-                  execute = 962497,       -- Raging Blow, greyed to red
+                  execute = 449493,       -- Sudden Death, greyed to amber: the warrior's own, and not Enrage's piece again
                   victoryRush = 460831,   -- Fury of Stormrage, above, greyed to red
                   interrupt = 469752,     -- Serendipity, above, greyed to grey-brown
                   goreDrinker = 774420,   -- Tooth and Claw
                   enrage = 962497,        -- Raging Blow
-                  battleShout = 450923,   -- GenericTop 01, above
-                  lowHealth = 450921,     -- GenericArc 05
+                  battleShout = 449487,   -- Blood Surge, above, greyed to steel (GenericTop 01 vanished against a bright sky)
+                  lowHealth = 450920,     -- GenericArc 04: short spikes pointing inward, unlike Execute's long strokes
                   shieldWall = 449494 }   -- Sword and Board
 Styles.OWN_ART = OWN_ART
 local FALLBACK_ART = 449494
@@ -576,8 +567,9 @@ local function ownFile(alertKey)
     return file and Styles.FileExists(file) and file or FALLBACK_ART
 end
 
-local PULSE = { lowHealth = true }     -- beats once a second, to stand apart from the other red arcs
-local ART_ALPHA = 0.9                   -- steady: the art pulses in size, as the game's own overlays do
+local PULSE = { lowHealth = true }     -- beats once a second in strength (80 to 100 %), never in size
+local ART_ALPHA = 1                     -- steady: how strong a piece is drawn is the alert's opacity alone
+local PAINT_ALPHA = 0.9                 -- painted art is drawn as light: a little under full
 
 -- A piece whose own lines can each be a stack: our masks (Media\\Textures, tools/gen_textures.py),
 -- one per line, outer line first. Each has a mirrored twin, name .. "r", for the right side.
@@ -598,6 +590,22 @@ local function BuildArt(file)
             art[2]:SetTexCoord(1, 0, 0, 1)
         end
         s.left, s.right = art[1], art[2]
+        -- Boost: a tint can only darken, so a dark piece is lifted by a twin drawn as light (additive)
+        -- at that strength. One twin per texture, made when first needed; it follows its texture.
+        local twins, boost = {}, 0
+        local function twin(t, mask)
+            if twins[t] ~= nil then return twins[t] end
+            local ok, lit = pcall(function()
+                local c = Tex(f, file, 1, 1, "ARTWORK")
+                c:SetBlendMode("ADD")
+                c:SetDrawLayer("ARTWORK", 1)
+                if mask then c:AddMaskTexture(mask) end
+                return c
+            end)
+            twins[t] = ok and lit or false
+            return twins[t]
+        end
+        local masksOf = {}                  -- line -> its mask, for the line's twin
         local colour, grey, side, spread, parts, have = { 1, 1, 1 }, false, "both", 1, 0, 0
         -- Where the piece has a mask per line, the lines themselves are the stacks: a copy of the
         -- piece per line, a used one fading away. false once the client has refused a mask.
@@ -615,6 +623,7 @@ local function BuildArt(file)
                         m:SetTexture(TEX .. name .. (p == 2 and "r" or ""), "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
                         m:SetAllPoints(t)
                         t:AddMaskTexture(m)
+                        masksOf[t] = m
                         t:SetDesaturated(grey); t:SetVertexColor(unpack(colour))
                         made[p][i] = t
                     end
@@ -653,6 +662,23 @@ local function BuildArt(file)
         end
         function s.SetSides(v) side = v or "both"; layout() end
         function s.SetSpread(k) spread = k or 1; layout() end
+        function s.SetBoost(k) boost = math.max(0, math.min(1, k or 0)) end
+        s.twins = twins
+        -- Brings a texture's twin in line with it (drawn every frame from Animate): same place,
+        -- size, mirror and colour, at the boost's share of its strength.
+        local function follow(t, w, h, a, flipped)
+            if boost <= 0 and not twins[t] then return end
+            local c = twin(t, masksOf[t])
+            if not c then return end
+            local on = boost > 0 and a > 0 and t:IsShown() ~= false
+            c:SetShown(on)
+            if not on then return end
+            c:ClearAllPoints(); c:SetPoint("CENTER", t, "CENTER", 0, 0)
+            c:SetSize(w, h)
+            if flipped then c:SetTexCoord(1, 0, 0, 1) end
+            c:SetDesaturated(grey); c:SetVertexColor(unpack(colour))
+            c:SetAlpha(a * boost)
+        end
         local setGems = s.SetStacks
         function s.SetStacks(n, max, capped)
             setGems(n, max, capped)
@@ -666,17 +692,22 @@ local function BuildArt(file)
         end
         function s.Animate(_, t)
             -- the art breathes in size, 100 -> 108 % and back once a second, as the game's own
-            -- overlays do (SpellActivationOverlay.xml); low health also beats in strength
-            local grow = 1 + 0.08 * breathe(t - pi / 2 / (2 * pi), 2 * pi)
-            local a = PULSE[ctx.key] and ART_ALPHA * (0.55 + 0.45 * breathe(t, 2 * pi)) or ART_ALPHA
-            for _, tex in ipairs(art) do tex:SetSize(W * grow, H * grow); tex:SetAlpha(a) end
+            -- overlays do (SpellActivationOverlay.xml); low health beats in strength instead
+            local beat = PULSE[ctx.key]
+            local grow = beat and 1 or 1 + 0.08 * breathe(t - 0.25, 2 * pi)
+            local a = beat and ART_ALPHA * (0.8 + 0.2 * breathe(t, 2 * pi)) or ART_ALPHA
+            for p, tex in ipairs(art) do
+                tex:SetSize(W * grow, H * grow); tex:SetAlpha(a)
+                follow(tex, W * grow, H * grow, a, p == 2)
+            end
             local now = GetTime()
-            for _, list in ipairs(lines or {}) do
+            for p, list in ipairs(lines or {}) do
                 for _, tex in ipairs(list) do
                     tex:SetSize(128 * grow, 256 * grow)
                     local la = a
                     if tex.used then la = usedAt[tex] and a * math.max(0, 1 - (now - usedAt[tex]) / LINE_FADE) or 0 end
                     tex:SetAlpha(la)
+                    follow(tex, 128 * grow, 256 * grow, la, p == 2)
                 end
             end
         end
@@ -755,7 +786,7 @@ local function BuildPainted(entry)
         function s.SetSpread(k) spread = k or 1; layout() end
         function s.Animate(_, t)      -- steady light, breathing in size like the game's overlays
             local grow = 1 + 0.08 * breathe(t - pi / 2 / (2 * pi), 2 * pi)
-            for _, tex in ipairs(art) do tex:SetSize(pw * grow, ph * grow); tex:SetAlpha(ART_ALPHA) end
+            for _, tex in ipairs(art) do tex:SetSize(pw * grow, ph * grow); tex:SetAlpha(PAINT_ALPHA) end
         end
         return s
     end

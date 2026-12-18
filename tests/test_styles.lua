@@ -96,7 +96,7 @@ return {
   for _, k in ipairs({"ring", "square", "arcs", "frame", "bar", "vignette"}) do
     local d = Styles.Get(k); assert(d and d.family == "shape" and type(d.build) == "function", k) end end},
 {"arcs has two sides, ring does not", function() assert(Styles.Get("arcs").sides == true); assert(not Styles.Get("ring").sides) end},
-{"the square style takes colour, icon and timer, and breathes", function()
+{"the square style takes colour, icon and timer, and holds still", function()
   local d = Styles.Get("square"); assert(d.label == "Square" and not d.sides and not d.canPlace)
   local s, f = build("square")
   assert(s.icon.calls.SetSize[1] == 56 and s.icon.texture == "icon")
@@ -112,7 +112,7 @@ return {
     elseif t.calls.SetBlendMode then glow = t end
   end
   assert(edges == 4 and glow.calls.SetVertexColor[3] == 1)
-  s.Animate(0.02, 0); local a0 = glow.calls.SetAlpha[1]; s.Animate(0.02, math.pi / 8); assert(glow.calls.SetAlpha[1] > a0)
+  assert(s.Animate == nil and glow.calls.SetVertexColor[4] == 0.18)        -- a faint halo that holds still
   s.SetPart("icon", false); assert(s.icon.calls.SetShown[1] == false) end},
 {"only painted art can be placed", function()
   for _, d in ipairs(Styles.List()) do assert((d.canPlace == true) == (d.family == "painted"), d.key) end end},
@@ -364,4 +364,21 @@ return {
     assert(kind == 2 and bpp == 32, name); assert(w == size[1] and h == size[2], name)
     assert(pow2(w) and pow2(h), name)
   end end},
+{"boost lifts a dark piece: a twin of each texture drawn as light at that share of its strength; none without it", function()
+  local s, f = build("gameArt", "goreDrinker"); s.SetColor(1, 0.85, 0.85, false)
+  s.Animate(0, 0); local n = 0; for _ in pairs(s.twins) do n = n + 1 end; assert(n == 0)
+  s.SetBoost(0.5); s.Animate(0, 0)
+  local lit = s.twins[s.left]; assert(lit and lit.calls.SetBlendMode[1] == "ADD" and lit.calls.SetAlpha[1] == 0.5)
+  assert(lit.calls.SetVertexColor[2] == 0.85 and lit.calls.SetSize[1] == s.left.calls.SetSize[1])
+  assert(s.twins[s.right].calls.SetTexCoord[1] == 1)                                 -- mirrored like its piece
+  s.SetStacks(3, 3); s.Animate(0, 0); n = 0; for t, c in pairs(s.twins) do if t.calls.AddMaskTexture then n = n + 1; assert(c.calls.AddMaskTexture) end end
+  assert(n == 6)                                                                     -- each claw line has its own, behind the same mask
+  s.SetBoost(0); s.Animate(0, 0); assert(lit.calls.SetShown[1] == false) end},
+{"low health beats in strength only, 80 to 100 %, and never in size; the screen's edge is a thin, faint rim", function()
+  local s = build("gameArt", "lowHealth"); s.Animate(0, 0.25)
+  assert(s.left.calls.SetSize[1] == 128 and s.left.calls.SetAlpha[1] == 1)
+  s.Animate(0, 0.75); assert(math.abs(s.left.calls.SetAlpha[1] - 0.8) < 0.001 and s.left.calls.SetSize[1] == 128)
+  local v = build("vignette", "lowHealth"); v.Animate(0, 0.25); assert(math.abs(v.host.calls.SetAlpha[1] - 0.28) < 0.001)
+  v.Animate(0, 0.75); assert(math.abs(v.host.calls.SetAlpha[1] - 0.18) < 0.001) end},
+
 }

@@ -55,3 +55,10 @@ a charge every two seconds, Sunder counts up to five and turns gold.
 - That the `uf-roguecp-*` atlases load in WoW Forever and look right at 22 to 26 px; if they
   don't, the addon falls back to its own gems by itself.
 - Gem placement under the character at the default Gore Drinker position.
+
+## The consistency pass (same day)
+
+The owner then asked for one consistent, calm look across every proc, designed by ASTRA 6.3.
+That design, the measurements behind it and what was built are in [design.md](design.md); the
+brief ASTRA worked from is [astra-brief.md](astra-brief.md). `sigil/` holds a first sketch of a
+cyber sigilism set (drawn from tapered thorns, white so it tints in game), not in the addon yet.

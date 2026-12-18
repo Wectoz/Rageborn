@@ -136,6 +136,11 @@ two things the probe still has no answer for (`docs/probe-results.md`, "Still op
 - [ ] Gore Drinker: three gems under your character, easy to read mid-fight. Each attack empties one gem with a small burst and fades one claw line at each side. Say whether the gems look like the game's combo points (its own art) or plain round gems (the addon's fallback).
 - [ ] Gore Drinker with fast swings: all three charges gone within a second and refilled at once still reads right (no gem stuck half lit).
 - [ ] `/rb move`: the label "Gore Drinker: charges" drags the gems on their own; **Reset position** puts them back.
+- [ ] The look as a whole (`/rb test`): every proc about equally bright, none glaring and none too dark to see, on snow and in a dark room. Amber = press it, steel = protection, blood = Fury buffs, scarlet = now.
+- [ ] Execute shows the Sudden Death art in amber, Battle Shout the Blood Surge art in steel above the head, Low health short red spikes at the sides.
+- [ ] Interrupt, Victory Rush and Battle Shout up together stack upwards instead of covering each other; Low health with Execute sits outside it.
+- [ ] Gore Drinker's claws are clearly visible on dark ground (they are drawn a second time as light). The **Brighten** slider on a game-art alert changes that.
+- [ ] After updating with an old profile: procs you never restyled have the new look; one you recoloured or resized is as you left it.
 - [ ] Procs fade in softly and pulse in size, never flicker in strength.
 - [ ] Press each cooldown you have: Shield Wall, Last Stand, Shield Block, Retaliation, Recklessness, Death Wish, Sweeping Strikes, Berserker Rage, Bloodrage. Each shows from the press and its timer ends when the effect does. Right-click Bloodrage's buff off: its alert goes with it. `/reload` with Shield Wall running: the alert is back with the right time left.
 - [ ] **Low health** under 35 % with Shield Wall or Last Stand ready, **in a fight**: it appears under the threshold and goes above it, and nothing at all shows while you are healthy. New and unseen; if it shows through the whole fight or never, say which.

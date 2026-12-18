@@ -704,6 +704,9 @@ local function BuildAlert()
         function() return style().key ~= "vignette" end)
     p.Add(Slider(p, 370, 242, 150, L.OPT_OPACITY, 0, 100, 5, "%d%%", percent("opacity")))
     when(Slider(p, 200, 280, 150, L.OPT_SPREAD, 50, 200, 5, "%d%%", percent("spread")), sided)
+    -- game art: a second copy drawn as light, to lift a dark piece
+    when(Slider(p, 370, 280, 150, L.OPT_BOOST, 0, 100, 5, "%d%%", percent("boost")),
+        function() return style().family == "game" end)
     -- where the art goes, for a design that can be drawn at the sides or above
     local movable = function() return style().canPlace == true end
     only[Label(p, 370, 280, 11, C.secondary, L.OPT_PLACE:upper())] = movable

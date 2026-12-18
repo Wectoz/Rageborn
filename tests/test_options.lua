@@ -120,7 +120,7 @@ return {
     if w.kind == "Button" and size and size[1] == 80 and size[2] == 26 then w.scripts.OnClick(w); break end
   end
   wheel.swatchFunc(); assert(o.recolor == true and o.color.r == 0.2 and o.color.b == 0.6)
-  wheel.cancelFunc(); assert(o.recolor == false and o.color.r == 0.78) end},
+  wheel.cancelFunc(); assert(o.recolor == false and o.color.g == 0.75) end},
 {"the window keeps its place on screen at any size, and takes its fonts from the profile", function()
   RagebornDB = nil; DB:Init("Bob-Realm"); O:Open()
   local win, bar
@@ -238,10 +238,10 @@ return {
 {"one alert's glow colour or opacity goes onto every alert, each by its own button", function()
   RagebornDB = nil; DB:Init("Bob-Realm"); O:Open(); O:Select("alert", "overpower")
   local o, e = DB:Alert("overpower"), DB:Alert("execute"); o.glowOpacity = 0.4
-  assert(press(ns.L.OPT_GLOW_OPACITY_ALL) == 1 and e.glowOpacity == 1)            -- asked first: nothing yet
-  asked.fn(); assert(e.glowOpacity == 0.4 and e.glowColor.g == 0.25)             -- colours stay
-  assert(press(ns.L.OPT_GLOW_COLOUR_ALL) == 1 and e.glowColor.g == 0.25)
-  asked.fn(); assert(e.glowColor.g == 0.85 and e.glowColor ~= o.glowColor)
+  assert(press(ns.L.OPT_GLOW_OPACITY_ALL) == 1 and e.glowOpacity == 0.65)            -- asked first: nothing yet
+  asked.fn(); assert(e.glowOpacity == 0.4 and e.glowColor.g == 0.66)             -- colours stay
+  o.glowColor.g = 0.5; assert(press(ns.L.OPT_GLOW_COLOUR_ALL) == 1 and e.glowColor.g == 0.66)
+  asked.fn(); assert(e.glowColor.g == 0.5 and e.glowColor ~= o.glowColor)
   RagebornDB = nil; DB:Init("Bob-Realm") end},
 {"the sample button carries the real glow while Glow is ticked and the page is on show", function()
   RagebornDB = nil; DB:Init("Bob-Realm"); O:Open()
@@ -261,7 +261,7 @@ return {
   local frame, world = stagePreview("overpower")
   local function reach() return world.calls.SetScale[1] * frame.calls.SetScale[1] * (150 * o.spread + 64) end
   local near = world.calls.SetScale[1]
-  assert(near > 0.6 and frame.calls.SetScale[1] == 1 and reach() <= 150.01, near)      -- was 0.3 in a 198 px box
+  assert(near > 0.6 and frame.calls.SetScale[1] == 0.9 and reach() <= 150.01, near)      -- was 0.3 in a 198 px box
   o.size, o.spread = 2, 2; O:Refresh(); assert(frame.calls.SetScale[1] == 2 and reach() <= 150.01 and reach() > 149)
   o.size, o.spread = 0.5, 0.5; O:Refresh(); assert(world.calls.SetScale[1] == near)   -- never closer than at the defaults
   DB:Profile().scale = 2; O:Refresh(); assert(frame.calls.SetScale[1] == 1)            -- the profile's scale counts too

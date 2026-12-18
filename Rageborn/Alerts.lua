@@ -69,7 +69,7 @@ local function apply(a)
         local scale = math.max(0.1, (opt.size or 1) * (ns.DB:Profile().scale or 1))
         f:SetScale(scale)
         f:ClearAllPoints()
-        f:SetPoint("CENTER", UIParent, "CENTER", (opt.x or 0) / scale, (opt.y or 0) / scale)
+        f:SetPoint("CENTER", UIParent, "CENTER", (opt.x or 0) / scale, ((opt.y or 0) + (a.lift or 0)) / scale)
         -- stack gems keep their size on screen whatever the alert's size (Gore Drinker is drawn at 75 %)
         if a.style.gems then
             a.style.gems:SetScale(1 / scale)
@@ -81,7 +81,8 @@ local function apply(a)
     local own = Data.BY_KEY[a.key].stackColor       -- the gems' own colour (Gore Drinker: blood red), else the alert's
     if own then Styles.Call(s, "SetStackColor", own[1], own[2], own[3]) else Styles.Call(s, "SetStackColor", c.r, c.g, c.b) end
     Styles.Call(s, "SetPlace", opt.place)
-    Styles.Call(s, "SetSpread", opt.spread)
+    Styles.Call(s, "SetSpread", (opt.spread or 1) * (a.wide or 1))
+    Styles.Call(s, "SetBoost", opt.boost)
     Styles.Call(s, "SetSides", opt.side)
     Styles.Call(s, "SetPart", "icon", opt.showIcon or all.iconAll or false)     -- its own setting, or everywhere
     Styles.Call(s, "SetPart", "name", opt.showName)
@@ -160,6 +161,33 @@ function Alerts:Update(now, elapsed)
     end
 end
 
+-- Cues that would land on one spot while up together make room, as long as they stand where
+-- they came (one the player moved is left alone): the pieces above the head stack upwards,
+-- nearest first, and Low health's arcs step outside Execute's.
+local ABOVE, ABOVE_STEP, WIDE = { "interrupt", "victoryRush", "battleShout" }, 96, 1.4
+local function up(a) return a ~= nil and a.info ~= nil and not a.hiddenAt and not a.off end
+local function atHome(key)
+    local opt, def = ns.DB:Alert(key), ns.DB.Defaults().alerts[key]
+    return opt and def and opt.x == def.x and opt.y == def.y and opt.style == "gameArt"
+end
+local function arrange()
+    local n = 0
+    for _, key in ipairs(ABOVE) do
+        local a = alerts[key]
+        if a then
+            local def = Styles.Get("gameArt")
+            local lift = 0
+            if up(a) and atHome(key) and def and not Styles.Sided(def, key) then lift = ABOVE_STEP * n; n = n + 1 end
+            if a.lift ~= lift then a.lift = lift; apply(a) end
+        end
+    end
+    local low = alerts.lowHealth
+    if low then
+        local wide = up(low) and up(alerts.execute) and atHome("lowHealth") and atHome("execute") and WIDE or 1
+        if low.wide ~= wide then low.wide = wide; apply(low) end
+    end
+end
+
 -- Another target: what appears now is about another enemy, so it pops and sounds as new.
 function Alerts:OnTarget()
     for _, a in pairs(alerts) do a.wentAt = nil end
@@ -169,7 +197,7 @@ end
 function Alerts:OnAlert(key, shown, info)
     local a = alerts[key]
     if not shown then
-        if a and a.info and not a.hiddenAt then a.hiddenAt = GetTime(); a.wentAt = a.hiddenAt end
+        if a and a.info and not a.hiddenAt then a.hiddenAt = GetTime(); a.wentAt = a.hiddenAt; arrange() end
         return
     end
     if not a then
@@ -181,7 +209,7 @@ function Alerts:OnAlert(key, shown, info)
         -- really went, so it neither pops nor sounds again.
         local now = GetTime()
         local back = a.wentAt ~= nil and now - a.wentAt < AGAIN
-        a.hiddenAt = nil
+        a.hiddenAt, a.appeared = nil, true
         if not back or not a.since then a.since = now end
         Styles.Call(a.style, "SetStacks", nil)    -- a new application counts its parts afresh
         a.shownInfo = nil
@@ -189,7 +217,9 @@ function Alerts:OnAlert(key, shown, info)
         if info.veiled then a.body:SetAlpha(0); a.body.veiled = true     -- unseen until the client has had its say
         elseif not back then ns.Sounds.Play(ns.DB:Alert(key).sound) end
     end
-    a.info = info
+    local came = a.info == nil or a.appeared
+    a.info, a.appeared = info, nil
+    if came then arrange() end
 end
 
 -- The alert's icon for lists: its spell or talent as this character knows it.
@@ -229,7 +259,7 @@ function Alerts:Frame(key)
 end
 
 function Alerts:Apply(key)
-    if alerts[key] then apply(alerts[key]) end
+    if alerts[key] then apply(alerts[key]); arrange() end      -- it may have been moved: the others close up
     for _, a in ipairs(previews) do
         if a.key == key then apply(a) end
     end

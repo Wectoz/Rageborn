@@ -49,14 +49,14 @@ return {
   alert("overpower", false); assert(not lit(a) and lit(b))
   alert("revenge", false); assert(not lit(b)) end},
 {"the glow takes the alert's own colour and opacity; a gold glow saved before takes the spell's colour, a chosen one stays", function()
-  local o = DB:Alert("execute"); assert(o.glowColor.g == 0.25 and DB:Alert("overpower").glowColor.g == 0.85)
+  local o = DB:Alert("execute"); assert(o.glowColor.g == 0.66 and DB:Alert("overpower").glowColor.g == 0.66 and DB:Alert("interrupt").glowColor.g == 0.2)   -- amber: press it; scarlet: now
   o.glowOpacity = 0.5; on[5308] = { c }
   alert("execute", true, { spellID = 5308 }); assert(glowOf(c).calls.SetAlpha[1] == 0.5)
   alert("execute", false); on[5308] = nil
   RagebornDB = { profiles = { ["Bob-Realm"] = { defaultsV = 7, alerts = {
     execute = { glowColor = { r = 1, g = 0.85, b = 0.3 } }, revenge = { glowColor = { r = 0, g = 1, b = 0 } } } } } }
   DB:Init("Bob-Realm")
-  assert(DB:Alert("execute").glowColor.g == 0.25 and DB:Alert("revenge").glowColor.g == 1 and DB:Alert("execute").glowOpacity == 1) end},
+  assert(DB:Alert("execute").glowColor.g == 0.66 and DB:Alert("revenge").glowColor.g == 1 and DB:Alert("execute").glowOpacity == 0.65) end},
 {"glow off for the alert: nothing lights; turned on again by a refresh", function()
   DB:Alert("overpower").glow = false
   alert("overpower", true, { spellID = 11585 }); assert(not lit(a))

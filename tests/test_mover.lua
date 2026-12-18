@@ -42,13 +42,13 @@ return {
 {"Gore Drinker's gems have a handle of their own: dropping it saves their offset, the alert stays; reset puts both back", function()
   reset(); M:Toggle(true); local h = handles()["goreDrinker#gems"]; assert(h and h.shown == true and handles()["overpower#gems"] == nil)
   local o = DB:Alert("goreDrinker"); local gx, gy = ns.Alerts:GemsAt("goreDrinker")
-  assert(gx == o.x and gy == o.y - 88 * o.size, gy)
+  assert(o.gemY == -37 and gx == o.x and math.abs(gy - (o.y - 88 * o.size - 37)) < 0.001, gy)    -- under the feet at its small size
   h.GetCenter = function() return 500 + gx + 120, 400 + gy - 28 + 50 end      -- 120 right, 50 up (the handle hangs 28 under)
   local x, y = o.x, o.y
   h.scripts.OnDragStart(h); h.scripts.OnDragStop(h)
-  assert(o.gemX == 120 and o.gemY == 50 and o.x == x and o.y == y, o.gemX .. " " .. o.gemY)
-  local gx2, gy2 = ns.Alerts:GemsAt("goreDrinker"); assert(gx2 == gx + 120 and gy2 == gy + 50)
-  M:ResetPosition("goreDrinker"); assert(o.gemX == 0 and o.gemY == 0) end},
+  assert(o.gemX == 120 and o.gemY == 13 and o.x == x and o.y == y, o.gemX .. " " .. o.gemY)
+  local gx2, gy2 = ns.Alerts:GemsAt("goreDrinker"); assert(gx2 == gx + 120 and math.abs(gy2 - (gy + 50)) < 0.001)
+  M:ResetPosition("goreDrinker"); assert(o.gemX == 0 and o.gemY == -37) end},
 {"entering combat ends move mode", function()
   reset(); M:Toggle(true)
   for _, w in ipairs(made) do if w.calls.RegisterEvent then w.scripts.OnEvent() end end
