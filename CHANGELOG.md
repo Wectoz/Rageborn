@@ -2,6 +2,10 @@
 
 The release workflow takes the section for the version it builds as the release notes on GitHub and CurseForge. Write it for players.
 
+## 0.4.2
+
+- Button glow now works on ConsolePort's controller bar, and on any other action bar addon built on LibActionButton.
+
 ## 0.4.1
 
 - Every alert now starts off when you install Rageborn, so nothing shows up until you turn it on. Type `/rb` and switch on what you want, or pick Arms, Fury or Protection under Profiles for a ready set.

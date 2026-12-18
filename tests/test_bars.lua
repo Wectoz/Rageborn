@@ -74,6 +74,20 @@ return {
           [5] = {"spell", 7384}, [6] = {"spell", 7384} })
   same(Bars:ButtonsFor(11585), b1, b2, attr, lab); same(Bars:ButtonsFor(772), b3)
   same(Bars:ButtonsFor(6572)); same(Bars:ButtonsFor(99999)); same(Bars:ButtonsFor(nil)) end},
+{"buttons with no fixed name are found through LibActionButton (a controller bar), each once", function()
+  local cp1, cp2, cp3 = Stub.widget(), Stub.widget(), Stub.widget()
+  cp1._state_type, cp1._state_action = "action", 3                         -- a slot, as the bars have
+  cp2._state_type, cp2._state_action = "spell", 772                         -- a spell of its own, not a slot
+  cp3._state_type, cp3._state_action = "item", 3                            -- an item ID is no slot
+  cp1.GetName = function() return "CPB_PAD1_" end; cp2.GetName = function() return "CPB_PAD2_" end
+  local buttons = { [cp2] = true, [cp1] = true, [cp3] = true, [lab] = true }   -- lab is Bartender's BT4Button5 too
+  LibStub = { GetLibrary = function(_, name) if name == "LibActionButton-1.0" then
+    return { GetAllButtons = function() return buttons end } end end }
+  fresh({ [3] = {"spell", 772}, [5] = {"spell", 7384} })
+  same(Bars:ButtonsFor(772), b3, cp1, cp2); same(Bars:ButtonsFor(11585), lab)
+  local n = 0; for _, b in ipairs(Bars:Buttons()) do if b == lab then n = n + 1 end end; assert(n == 1)
+  LibStub = { GetLibrary = function() error("broken") end }; fresh({}); same(Bars:ButtonsFor(772))
+  LibStub = nil end},
 {"a macro counts for the spell it shows; for every spell it names only when the setting is on", function()
   fresh({ [1] = {"macro", 7384, "spell", text = "Dance"}, [62] = {"macro", 9}, [3] = {"macro", 10} },
         { Dance = { body = "/cast [stance:1] Overpower; Revenge" }, [9] = { spell = 6572, body = "/cast Revenge\n/cast Rend" },

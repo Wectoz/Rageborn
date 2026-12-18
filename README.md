@@ -77,7 +77,7 @@ You only see alerts for abilities your character actually has.
 
 ## Action bar addons
 
-The glow finds buttons on the default bars, EllesmereUI, Dominos, Bartender4 and ElvUI. I only use EllesmereUI and the default bars myself, so the other three are untested. If the glow doesn't show up on yours, let me know which one you run.
+The glow finds buttons on the default bars, EllesmereUI, Dominos, Bartender4 and ElvUI, and on any bar built on LibActionButton, which includes ConsolePort's controller bar. Playing with a controller on the normal bars works too: the glow sits on the button, however you press it. I only use EllesmereUI and the default bars myself, so the rest are untested. If the glow doesn't show up on yours, let me know which one you run.
 
 ## Good to know
 

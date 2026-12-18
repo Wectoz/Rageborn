@@ -12,7 +12,7 @@ Everything starts off, so installing it changes nothing on screen. Type `/rb` an
 
 - **Alerts** for procs, Battle Shout, Enrage, interrupts, cooldowns, low health and tank debuffs, plus Forever's Gore Drinker, Bloodthrill and Reckless Swings.
 - **Clear looks:** four colours by role, three sizes, and art that doesn't overlap. Pick game art, cyber sigilism, painted art or plain shapes.
-- **Button glow** on your action bars, macros included.
+- **Button glow** on your action bars, macros included, also on bar addons and ConsolePort for controllers.
 - **Stacks and timers** you can read at a glance.
 - **Close to forty macros**, added with one click.
 - **Consumables and Enchanting** lists for damage and tanking, made from Forever's own items.
