@@ -89,10 +89,11 @@ end
 -- client has no such gradient the fill is the plain colour.
 local function Shade(t, c, foot, top)
     foot, top = foot or 0.82, top or 1.25
+    t:SetColorTexture(1, 1, 1, 1)       -- first: the colour, then the shading over it, as the client is known to take them
     local ok = CreateColor and pcall(t.SetGradient, t, "VERTICAL",
         CreateColor(c[1] * foot, c[2] * foot, c[3] * foot, 1),
         CreateColor(math.min(1, c[1] * top), math.min(1, c[2] * top), math.min(1, c[3] * top), 1))
-    if ok then t:SetColorTexture(1, 1, 1, 1) else t:SetColorTexture(c[1], c[2], c[3], 1) end
+    if not ok then t:SetColorTexture(c[1], c[2], c[3], 1) end
 end
 
 -- One of the window's own small marks (tick, arrow, cross), white in the file and coloured here.
@@ -1010,7 +1011,7 @@ local function BuildAlert()
     end), placeable)
     function move.Refresh() move.text:SetText(moveLabel()) end
     when(Button(p, 330, 511, 120, L.OPT_RESET_POS, function() ns.Mover:ResetPosition(key()) end), placeable)
-    p.Add(Button(p, 458, 511, 62, L.OPT_TEST_ALL, toggleTest))      -- it starts test mode for every alert that is on, not this one alone
+    p.Add(Button(p, 458, 511, 70, L.OPT_TEST_ALL, toggleTest))      -- it starts test mode for every alert that is on, not this one alone
 
     local refreshControls = p.Refresh
     function p.Refresh()
@@ -1795,7 +1796,9 @@ local function BuildWindow()
     close:SetScript("OnEnter", function() lit(C.ember) end)
     close:SetScript("OnLeave", function() hot:Hide() end)
     close:SetScript("OnMouseDown", function() lit(C.emberGround) end)
-    close:SetScript("OnMouseUp", function() hot:Hide() end)
+    close:SetScript("OnMouseUp", function()
+        if close.IsMouseOver and close:IsMouseOver() == true then lit(C.ember) else hot:Hide() end
+    end)
     local gap = bar:CreateTexture(nil, "ARTWORK")      -- sets the cross apart from the size slider
     gap:SetColorTexture(C.bar[1] * 1.6, C.bar[2] * 1.6, C.bar[3] * 1.6, 1)
     At(gap, win, 806, 9, 1, 23)

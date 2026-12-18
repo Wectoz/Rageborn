@@ -50,6 +50,7 @@ Drawn outside the game with `tools/ui_mock.py`; the pictures are `docs/ui/mock_*
 - [ ] Buttons are dark red-brown with a lighter top edge and a clear outline, not black. The title bar is one deep red. Hover lightens a button, pressing darkens it and moves its word down a little.
 - [ ] Tick boxes: an empty box when off, red with a dark tick when on. Dropdowns have a small arrow that turns over while the list is open; the list has a tick on the row in use and opens with that row in view.
 - [ ] Sliders are filled from the left up to the thumb. A greyed slider, tick box or colour can still be read.
+- [ ] A scrolled list (the alerts at the left, Macros, Profiles) has a thin rail for its bar and fades out at the top and foot where it goes on; no solid strip hides a row.
 - [ ] The close button is a cross that turns red under the mouse. No word in the window ends in "..." at the default fonts; try Friz Quadrata and Skurri for the text too.
 - [ ] **General**: two columns line up (Enable / Minimap button, Icon / Timer on every alert); the size slider sits beside Move and Test all. "Reset current profile" asks before it resets.
 - [ ] **An alert's page** on Overpower, Battle Shout, Low health and Sunder Armor: no control lies on another, Button glow is under the preview, and a message (press Move in a fight) appears at the bottom right without covering a button.
