@@ -16,6 +16,7 @@ local windows, actives, last, told, recast, held, counted, known
 local shoutExpiry      -- nil = missing
 local target           -- its GUID; nil when there is none or the client hides it
 local testing = false
+local stage            -- a staged scene and its own memory (Dummy.lua); nil = the fight as it is
 
 local AVOID = { DODGE = true, PARRY = true, BLOCK = true }
 -- A debuff cast that the target dodged, parried or was missed by didn't land. The game says the
@@ -30,6 +31,7 @@ function Engine:Reset()
     windows, actives, last, told, recast, held, counted, known = {}, {}, {}, {}, {}, {}, {}, {}
     shoutExpiry, target, landed, failedAt = nil, nil, nil, nil
     testing = false
+    stage = nil
 end
 Engine:Reset()
 
@@ -419,12 +421,61 @@ end
 function Engine:Test(on) testing = on and true or false end
 function Engine:IsTesting() return testing end
 
+----------------------------------------------------------------------
+-- A staged scene (Dummy.lua): a piece of a fight that isn't happening
+----------------------------------------------------------------------
+-- While a scene is staged the subscribers are told only about the scene's alerts, worked out
+-- from what the scene says the game answers (scene.detect, in place of ns.Detect) and from a
+-- memory of the scene's own. Nothing staged is remembered as real. The fight as it is goes on
+-- being read and remembered, unseen (your casts, a shout, another target), and is told again
+-- the moment the scene ends.
+
+-- The engine's memory and the scene's change places; a second call puts them back.
+-- Whatever the engine remembers about the fight belongs in this list.
+local function swap(m)
+    windows, m.windows = m.windows, windows
+    actives, m.actives = m.actives, actives
+    last, m.last = m.last, last
+    recast, m.recast = m.recast, recast
+    held, m.held = m.held, held
+    counted, m.counted = m.counted, counted
+    shoutExpiry, m.shoutExpiry = m.shoutExpiry, shoutExpiry
+    target, m.target = m.target, target
+    landed, m.landed = m.landed, landed
+    failedAt, m.failedAt = m.failedAt, failedAt
+end
+
+-- scene: { keys = { [alert key] = true }, detect = a stand-in for ns.Detect }; nil ends it.
+function Engine:Stage(scene)
+    stage = scene and { keys = scene.keys, detect = scene.detect,
+                        windows = {}, actives = {}, last = {}, recast = {}, held = {}, counted = {} } or nil
+end
+function Engine:IsStaged() return stage ~= nil end
+
+-- Runs fn inside the scene and always comes back out of it, whatever fn does.
+local report
+local function inScene(scene, fn, ...)
+    local real = ns.Detect
+    swap(scene); ns.Detect = scene.detect
+    local ok, err = pcall(fn, ...)
+    ns.Detect = real; swap(scene)
+    if not ok then report(err) end
+end
+
+-- Opens an alert's proc window in the staged scene, as a dodge, a block or a kill would. Not by
+-- OnMiss: that asks the game whether you are in a group, and a staged dodge is yours whatever it says.
+function Engine:Open(key, now)
+    local def = Data.BY_KEY[key]
+    if not (stage and def and def.window) then return end
+    inScene(stage, function() windows[key] = now + def.window end)
+end
+
 -- Evaluates every alert and tells the subscribers what changed.
 -- A subscriber that fails is reported once, to the game's error handler, where an error addon
 -- shows it; the others are still told.
 local reported = {}
 Engine.errors = reported
-local function report(err)
+function report(err)
     err = tostring(err)
     if reported[err] then return end
     reported[err] = true
@@ -432,13 +483,14 @@ local function report(err)
     if handler then pcall(handler, "Rageborn: " .. err) end
 end
 
-function Engine:Tick(now)
+local function tell(self, now, only)
     local D = ns.Detect
     if D and D.Begin then D.Begin() end       -- the reads several alerts share are made once a tick
     for _, def in ipairs(Data.ALERTS) do
         local key = def.key
         -- one alert's failure is told once and leaves the others, and the tick's end, alone
-        local fine, shown, info = pcall(self.Evaluate, self, key, now)
+        local fine, shown, info = true, false, nil
+        if not only or only[key] then fine, shown, info = pcall(self.Evaluate, self, key, now) end
         if not fine then report(shown); shown, info = told[key] and true or false, nil end
         local sig = not fine and told[key] or shown and ((info.hintStance or 0) .. ":" .. (info.stacks or 0) .. ":" .. (info.dim and 1 or 0)
             .. ":" .. (info.urgent and 1 or 0) .. ":" .. (info.veiled and (info.threshold or 0) or -1) .. ":" .. (info.spellID or 0) .. ":" .. (info.expires and math.floor(info.expires * 2) or 0)) or false
@@ -451,6 +503,19 @@ function Engine:Tick(now)
         end
     end
     if D and D.End then D.End() end
+end
+
+function Engine:Tick(now)
+    if not stage then return tell(self, now) end
+    -- the fight as it is: read, remembered and told to nobody
+    local D = ns.Detect
+    if D and D.Begin then D.Begin() end
+    for _, def in ipairs(Data.ALERTS) do
+        local fine, err = pcall(self.Evaluate, self, def.key, now)
+        if not fine then report(err) end
+    end
+    if D and D.End then D.End() end
+    inScene(stage, tell, self, now, stage.keys)
 end
 
 function Engine:Refresh()

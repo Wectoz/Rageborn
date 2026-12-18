@@ -2,6 +2,12 @@
 
 The release workflow takes the section for the version it builds as the release notes on GitHub and CurseForge. Write it for players.
 
+## 0.4.3
+
+- New: the dummy run. Type `/rb dummy`, or click Dummy run on the General page, and Rageborn plays a staged fight: your target "dodges", "casts" and "drops under 20%", Sunder Armor "stacks up", Gore Drinker "spends its charges", your health "drops". Every alert you have switched on comes up one at a time, the way a real fight shows it, with its pop, sound, button glow, stacks and timer, and a caption says what is being staged. It works in a fight too, so you can stand at a training dummy.
+- `/rb dummy execute` (or the Dummy run button on an alert's page) plays one alert over and over while you change its settings. `/rb dummy next` skips ahead, `/rb dummy` again stops.
+- Your real alerts are paused while a run plays and come back the moment it ends. The run stops by itself if something attacks you, and it won't start inside a dungeon or raid.
+
 ## 0.4.2
 
 - Button glow now works on ConsolePort's controller bar, and on any other action bar addon built on LibActionButton.

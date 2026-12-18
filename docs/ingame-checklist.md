@@ -51,6 +51,18 @@ Written and tested outside the game only. Check these first; `/rb status` in a f
 
 **If an error pops up at any point:** copy its first three lines and note what you had just done. That is worth more than the rest of the list.
 
+## Dummy run (unseen in the client)
+
+Written and tested outside the game only. What a training dummy itself does on Forever (dodge, die, go under 20%) is unknown; the run doesn't depend on it.
+
+- [ ] `/rb dummy` out of a fight: a caption box appears up and to the left, and each switched-on alert comes up in turn with its pop, sound and button glow. The caption says what is staged. It ends by itself and lists what was left out (off, spell not learned).
+- [ ] The same while hitting a training dummy: it keeps playing in the fight, with no Lua error and nothing in the taint log. Next and Stop on the caption work in the fight; the box can be dragged.
+- [ ] Overpower shows the stance hint first, then the plain alert. Sunder Armor counts 1 to 5 and then pulses. Gore Drinker's gems empty 3, 2, 1. Rage dump names Heroic Strike, then Cleave.
+- [ ] The last scenes show several alerts together: Interrupt, Victory Rush and Battle Shout stack above the head; Low health's arcs step outside Execute's.
+- [ ] `/rb dummy execute`: Execute alone, again and again; change its colour or size in `/rb` meanwhile. `/rb dummy` stops it.
+- [ ] Real alerts are away during a run and back right after it: cast Sunder Armor on the dummy before and during a run, and the real count is right when it ends.
+- [ ] Let a mob hit you during a run: it stops at once and says so. Inside a dungeon it refuses to start. `/rb test` or `/rb move` during a run ends it.
+
 ## Part 1: it loads (2 minutes)
 
 - [ ] No Lua error at login.

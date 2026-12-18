@@ -61,6 +61,8 @@ local COMMANDS = {
         ns.Sounds.Play(s.key, true)
         say(L.CRIT_SET .. " " .. s.label)
     end,
+    -- /rb dummy [stop | next | <alert>] : a staged fight, one alert at a time (Dummy.lua)
+    dummy = function(arg) if ns.Dummy then ns.Dummy:Command(arg) end end,
 }
 
 SLASH_RAGEBORN1, SLASH_RAGEBORN2 = "/rb", "/rageborn"

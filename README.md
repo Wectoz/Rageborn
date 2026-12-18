@@ -66,6 +66,7 @@ You only see alerts for abilities your character actually has.
 | `/rb reset` | Put the current profile back to its defaults |
 | `/rb sounds` | Turn all sounds on or off |
 | `/rb status` | Show what the game lets the addon read right now, and any errors. Useful in a bug report |
+| `/rb dummy` | Play a staged fight that shows each of your alerts as a real fight would. `/rb dummy execute` plays one alert, `/rb dummy` again stops |
 
 ## Which versions of the game
 

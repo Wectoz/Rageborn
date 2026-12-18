@@ -612,11 +612,19 @@ local function BuildGeneral()
     end))
     function move.Refresh() move.text:SetText(moveLabel()) end
     p.Add(Button(p, 336, 434, 84, L.OPT_TEST_ALL, toggleTest))
-    Label(p, 430, 440, 12, C.secondary, L.OPT_MOVE_HELP, 260)
+    -- the staged fight is something to watch: this window gets out of its way
+    p.Add(Button(p, 428, 434, 96, L.OPT_DUMMY, function()
+        if not ns.Dummy then return end
+        if ns.Dummy:IsOn() then ns.Dummy:Stop() return end
+        local why = ns.Dummy:Start()
+        if why then p.Say(why, true) else Options:Toggle() end
+    end))
+    Label(p, 532, 434, 12, C.secondary, L.OPT_DUMMY_HELP, 160)
+    Label(p, 200, 466, 12, C.secondary, L.OPT_MOVE_HELP, 640)
     p.Add(Check(p, 700, 434, 140, L.OPT_MINIMAP, function() return not prof().minimap.hide end,
         function(v) prof().minimap.hide = not v; if ns.Minimap then ns.Minimap:Apply() end; p.Refresh() end))
 
-    p.statusY = 466
+    p.statusY = 484
     Rule(p, 200, 499, 640)
     p.Add(Button(p, 200, 511, 140, L.OPT_RESET_ALL, function()
         Confirm(L.OPT_RESET_ASK:format(ns.DB:Current()), L.OPT_RESET, function()
@@ -807,6 +815,12 @@ local function BuildAlert()
     function move.Refresh() move.text:SetText(moveLabel()) end
     when(Button(p, 330, 511, 120, L.OPT_RESET_POS, function() ns.Mover:ResetPosition(key()) end), placeable)
     p.Add(Button(p, 458, 511, 64, L.OPT_TEST, toggleTest))
+    -- this alert alone as a fight would show it, over and over, while its settings are changed
+    p.Add(Button(p, 530, 511, 96, L.OPT_DUMMY, function()
+        if not ns.Dummy then return end
+        if ns.Dummy:IsOn() then ns.Dummy:Stop() return end
+        p.Say(ns.Dummy:Start(key()), true)
+    end))
 
     local refreshControls = p.Refresh
     function p.Refresh()
