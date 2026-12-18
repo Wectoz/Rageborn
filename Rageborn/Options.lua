@@ -706,8 +706,9 @@ local function BuildAlert()
     local open
     local swatch = p.Add(Swatch(p, 200, 210, L.OPT_COLOUR, getColour, function(r, g, b, cancelled)
         local o, c = open.opt, open.colour
-        if cancelled then o[open.field] = open.tint
-        elseif open.tints then o[open.field] = true end
+        -- only a Tint the wheel ticks is put back: a shape has none, and a game piece's Grey is
+        -- the player's own tick, also one made while the wheel was open
+        if open.tints then o[open.field] = not cancelled or open.tint end
         c.r, c.g, c.b = r, g, b
         ns.Alerts:Apply(open.key); ns.Engine:Refresh(); p.Refresh()
     end))
@@ -847,7 +848,8 @@ local function BuildAlert()
             if ns.DB:Profile().sounds == false then note = L.OPT_SOUND_MUTED
             elseif d.kind == "lowHealth" then note = L.OPT_SOUND_LOW_HEALTH end
         end
-        -- the same colour, not a near one: Overpower's two ambers do differ when Tint is ticked
+        -- Tint ticked, colour not yet picked: every sigil's own colour is its alert's role colour,
+        -- which is the sigil colour's default too, so nothing shows until one is picked
         local own = st.family == "sigil" and o.tintSigil == true and st.color
         local mine = o.colors.sigil
         if not note and own and math.abs(own[1] - mine.r) + math.abs(own[2] - mine.g) + math.abs(own[3] - mine.b) < 0.05 then

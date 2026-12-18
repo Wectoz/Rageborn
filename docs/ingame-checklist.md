@@ -29,7 +29,7 @@ Checked outside the game on 2026-12-18: every spell, buff and sound the alerts u
 - [ ] Gore Drinker on Arcs, on its game piece and on its sigil, with Icon, Name and Timer ticked: gems, icon, time and name each have their own line.
 - [ ] A painted or sigil design with Icon ticked, proc open in the wrong stance: the stance icon stands beside the spell icon, not on it.
 - [ ] Pick a sound on an alert with Play sounds unticked (General): the page says the sound is silent. On Low health with sounds on: it says the sound can't play in a fight.
-- [ ] Revenge on its sigil, tick **Tint**: nothing changes and the page says the colour is the design's own. Pick a colour: the sigil takes it. Untick Tint: amber again. On Gore Drinker's sigil, ticking Tint alone changes the colour.
+- [ ] Revenge on its sigil, tick **Tint**: nothing changes and the page says the colour is the design's own. Pick a colour: the sigil takes it. Untick Tint: amber again. The same on every sigil: its own colour is the colour Tint starts from.
 
 ## Everything off on install (unseen in the client)
 

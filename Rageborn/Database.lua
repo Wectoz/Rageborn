@@ -16,7 +16,7 @@ local watcher, waiting   -- the frame that hears talent changes; a switch waitin
 -- Where the alerts drawn as buttons go: reminders in a row under the character; under them one
 -- row with the defensives filling leftwards from the middle and the offensives rightwards; the
 -- target's debuffs at the foot. PITCH apart; the rows leave room for the timer under an icon.
-local DEFAULTS_V = 16       -- the newest "once" step in repair
+local DEFAULTS_V = 17       -- the newest "once" step in repair
 local GROUP_Y = { procs = 0, reminders = -150, defensives = -240, offensives = -240, lowHealth = 0, target = -330 }
 local OLD_GROUP_Y = { reminders = -140, defensives = -200, offensives = -260, target = -320 }
 local PITCH = 70
@@ -95,6 +95,13 @@ local function familyOf(style)
     return "shape"
 end
 DB.FamilyOf = familyOf
+-- The one colour an alert had for every design, and its Grey, as the defaults gave them before
+-- each kind of design had its own (repair: what a table that names neither had).
+local function oldLook(def)
+    local style = defaultStyle(def)
+    local art = style == "gameArt"
+    return art and (ART_COLOR[def.key] or { 1, 1, 1 }) or COLOR[style] or role(def), art and ART_GREY[def.key] or false
+end
 -- drawn as a button in its group's row: not art around the character, not the screen's edges,
 -- not glow-only
 local function inRow(def)
@@ -366,28 +373,43 @@ local function repair(name)
             end
         end
     end
-    -- An alert had one colour for every design; now each kind of design has its own. The saved
-    -- colour goes to the kind the alert is drawn in, so nothing on screen changes. A sigil or
-    -- painted piece that wore its own colours never showed it: there it was the game piece's.
+    -- An alert had one colour for every design; now each kind of design has its own. Once, the
+    -- saved colour goes to the kind the alert is drawn in, so nothing on screen changes. A sigil
+    -- or painted piece that wore its own colours never showed it: there it was the game piece's.
     -- Painted art's Tint was the game piece's Grey too: it becomes Tint, and Grey its default.
-    -- (No marker: a colour saved the old way, also in a handful of shared settings, is the sign.)
-    for key, a in pairs(type(saved) == "table" and saved or {}) do
-        local def = Data.BY_KEY[key]
-        if type(a) == "table" and def and a.color ~= nil then
-            local c, family = a.color, familyOf(type(a.style) == "string" and a.style or defaultStyle(def))
-            a.color = nil
-            if type(a.colors) ~= "table" then a.colors = {} end
-            local tinted = family == "sigil" and a.tintSigil == true or family == "painted" and a.recolor == true
-            if type(c) == "table" and type(c.r) == "number" and type(c.g) == "number" and type(c.b) == "number" then
-                local function put(f) if a.colors[f] == nil then a.colors[f] = { r = c.r, g = c.g, b = c.b } end end
+    -- A setting the table lacks (a shared text names only what was changed) is read as the
+    -- default it had then, and only what differs from today's default is written.
+    if type(saved) == "table" and (db.profiles[name].defaultsV or 0) < 17 then
+        local defaults = profileDefaults().alerts
+        local function channel(v, old) return math.max(0, math.min(1, type(v) == "number" and v or old)) end
+        for key, a in pairs(saved) do
+            local def = Data.BY_KEY[key]
+            if type(a) == "table" and def then
+                local was, grey = oldLook(def)
+                local style = type(a.style) == "string" and a.style or defaultStyle(def)
+                local family = familyOf(style)
+                local c = type(a.color) == "table" and a.color or {}
+                local r, g, b = channel(c.r, was[1]), channel(c.g, was[2]), channel(c.b, was[3])
+                if type(a.recolor) == "boolean" then grey = a.recolor end
+                if type(a.colors) ~= "table" then a.colors = {} end
+                -- a kind that already has a colour (a profile carried over before) keeps it
+                local function put(f)
+                    local now = defaults[key].colors[f]
+                    if type(a.colors[f]) ~= "table" and math.abs(r - now.r) + math.abs(g - now.g) + math.abs(b - now.b) > 0.001 then
+                        a.colors[f] = { r = r, g = g, b = b }
+                    end
+                end
                 put(family)
-                if (family == "sigil" or family == "painted") and not tinted then put("game") end
-            end
-            if family == "painted" then
-                if a.tintPainted == nil and type(a.recolor) == "boolean" then a.tintPainted = a.recolor end
-                a.recolor = nil
+                -- a design this client lacks is drawn as a ring (Styles.Resolve): a shape
+                if ns.Styles and not ns.Styles.Get(style) then put("shape") end
+                if family == "sigil" and a.tintSigil ~= true or family == "painted" and not grey then put("game") end
+                if family == "painted" and a.tintPainted == nil then a.tintPainted, a.recolor = grey, nil end
             end
         end
+    end
+    -- the one colour itself is gone, also one an older version wrote back in the meantime
+    for _, a in pairs(type(saved) == "table" and saved or {}) do
+        if type(a) == "table" then a.color = nil end
     end
     db.profiles[name].defaultsV = math.max(DEFAULTS_V, db.profiles[name].defaultsV or 0)    -- a newer version's marker stays
     for key, a in pairs(type(saved) == "table" and saved or {}) do
@@ -686,7 +708,7 @@ function DB:Import(name, text)
     -- aside (fit knows only today's settings) and handed to repair, which puts it where it belongs.
     local legacy = {}
     for key, a in pairs(type(t.alerts) == "table" and t.alerts or {}) do
-        if type(a) == "table" and a.color ~= nil then
+        if type(a) == "table" and a.color ~= nil and Data.BY_KEY[key] then      -- an alert this version lacks is left out anyway
             legacy[key] = type(a.color) == "table" and fit(a.color, { r = 1, g = 1, b = 1 })
             if not legacy[key] then return false, "ERR_IMPORT" end
         end

@@ -205,7 +205,7 @@ return {
   assert(o.colors.game.g == 0.9 and o.size == 1.6 and o.opacity == 1)                    -- chosen: stays, strength and all
   assert(n.colors.game.g == 0.76 and n.size == 0.65 and n.opacity == 0.5 and n.showTimer == false and n.fadeOut == false)   -- the chosen opacity stays
   assert(DB:Alert("lastStand").colors.shape.g == 0.84 and DB:Alert("lastStand").showTimer == true and DB:Alert("recklessness").colors.shape.b == 1)
-  e.size = 2; DB:Init("Bob-Realm"); assert(DB:Alert("execute").size == 2 and DB:Profile().defaultsV == 16)       -- once only
+  e.size = 2; DB:Init("Bob-Realm"); assert(DB:Alert("execute").size == 2 and DB:Profile().defaultsV == 17)       -- once only
   reset() end},
 {"cues above the head stack upwards while up together, Low health steps outside Execute; one the player moved is left alone", function()
   reset(); local function y(key) return A:Frame(key).calls.SetPoint[5] * DB:Alert(key).size end
@@ -353,7 +353,7 @@ return {
   -- Overpower has no gems: its sigil's details stay where the design puts them
   local o = DB:Alert("overpower"); o.style = "sigil:overpower"; A:Apply("overpower"); _, y = iconAt("overpower"); assert(y == -128) end},
 {"a design is drawn in the colour of its own kind: one picked for the sigil leaves the game piece as it was", function()
-  reset(); local o = DB:Alert("revenge")
+  reset(); local o = DB:Alert("revenge"); A:Frame("revenge")
   local seen, call = {}, ns.Styles.Call
   ns.Styles.Call = function(st, m, ...) if m == "SetColor" and st == A:Style("revenge") then seen = { ... } end return call(st, m, ...) end
   A:Apply("revenge"); assert(seen[2] == 0.66 and seen[4] == true)                               -- the game piece: amber, greyed first

@@ -112,7 +112,7 @@ return {
   assert(DB:Alert("overpower").size == 1.5 and DB:Alert("overpower").opacity == 1.5, DB:Alert("overpower").size)
   assert(DB:Profile().scale == 1.5) end},
 {"picking a colour on the wheel tints painted art; cancelling puts it back", function()
-  RagebornDB = nil; DB:Init("Bob-Realm")
+  RagebornDB = nil; DB:Init("Bob-Realm"); O:Open()
   local o = DB:Alert("overpower"); o.style = "paint:legacy_overpower_side1"; O:Select("alert", "overpower")
   assert(ns.Styles.Get(o.style).family == "painted" and o.tintPainted == false and o.recolor == true)
   for _, w in ipairs(made) do                   -- the first colour swatch made is the alert's colour
@@ -404,5 +404,18 @@ return {
   wheel.swatchFunc(); assert(e.colors.sigil.r == 0.2 and e.tintSigil == true and r.colors.sigil.r == rr and r.tintSigil == false)
   assert(e.colors.game.g == 0.49)                                                -- Execute's game piece keeps its own tint
   wheel.cancelFunc(); assert(e.colors.sigil.g == eg and e.tintSigil == false and r.colors.sigil.r == rr and r.tintSigil == false)
+  RagebornDB = nil; DB:Init("Bob-Realm") end},
+{"cancelling the colour wheel leaves Grey alone: only a Tint the wheel ticked is put back", function()
+  RagebornDB = nil; DB:Init("Bob-Realm"); O:Open()
+  local o = DB:Alert("overpower"); o.style = "ring"; O:Select("alert", "overpower")
+  assert(ns.Styles.Get(o.style).family == "shape" and o.recolor == true)
+  for _, w in ipairs(made) do                   -- the first colour swatch made is the alert's colour
+    local size = w.calls.SetSize
+    if w.kind == "Button" and size and size[1] == 80 and size[2] == 26 then w.scripts.OnClick(w); break end
+  end
+  local was = o.colors.shape.g
+  wheel.swatchFunc(); assert(o.colors.shape.r == 0.2 and o.recolor == true)
+  o.style, o.recolor = "gameArt", false                       -- meanwhile: back on the game piece, Grey unticked
+  wheel.cancelFunc(); assert(o.colors.shape.g == was and o.recolor == false)
   RagebornDB = nil; DB:Init("Bob-Realm") end},
 }

@@ -67,7 +67,7 @@ return {
   p.defaultsV, p.scale, p.alerts.execute.size, p.alerts.execute.color, p.alerts.execute.colors.game = "14", "large", false, "red", "red"
   p.alerts.overpower.showTimer = true
   assert(DB:Use(DB:Current()) == true); p = DB:Profile()
-  assert(p.defaultsV == 16 and p.scale == 1 and p.alerts.execute.size == 1.25 and p.alerts.execute.colors.game.r == 1 and p.alerts.execute.color == nil)
+  assert(p.defaultsV == 17 and p.scale == 1 and p.alerts.execute.size == 1.25 and p.alerts.execute.colors.game.r == 1 and p.alerts.execute.color == nil)
   assert(p.alerts.overpower.showTimer == true)                -- nothing "brought up" again
   p.defaultsV = 99; DB:Use(DB:Current()); assert(DB:Profile().defaultsV == 99) end},     -- a newer version's marker stays
 {"the target's bars sit side by side, clear of each other and inside a 768 by 1024 screen", function()
@@ -199,14 +199,14 @@ return {
   assert(DB:Alert("bloodrage").enabled == false); assert(DB:Alert("lowHealth").threshold == 35) end},
 {"an alert with painted art starts on it once styles are loaded", function()
   local n2 = Stub.load("Util.lua", {}); Stub.load("Locale.lua", n2); Stub.load("Data.lua", n2)
-  n2.Styles = { DefaultFor = function(def) return def.key == "overpower" and "paint:overpower_side1" or def.defaultStyle end }
+  n2.Styles = { Get = function() return {} end, DefaultFor = function(def) return def.key == "overpower" and "paint:overpower_side1" or def.defaultStyle end }
   Stub.load("Database.lua", n2); RagebornDB = nil; n2.DB:Init("Bob-Realm")
   assert(n2.DB:Alert("overpower").style == "paint:overpower_side1"); assert(n2.DB:Alert("shieldWall").style == "square")
   -- painted art is the effect alone; a plain shape keeps its icon
   assert(n2.DB:Alert("overpower").showIcon == false and n2.DB:Alert("shieldWall").showIcon == true) end},
 {"a modern painted piece gives way to the game art once; a chosen shape or legacy piece stays", function()
   local n2 = Stub.load("Util.lua", {}); Stub.load("Locale.lua", n2); Stub.load("Data.lua", n2)
-  n2.Styles = { DefaultFor = function(def) return (def.key == "shieldWall" or def.key == "overpower" or def.key == "execute") and "gameArt" or def.defaultStyle end }
+  n2.Styles = { Get = function() return {} end, DefaultFor = function(def) return (def.key == "shieldWall" or def.key == "overpower" or def.key == "execute") and "gameArt" or def.defaultStyle end }
   Stub.load("Database.lua", n2)
   RagebornDB = {profiles = {P = {defaultsV = 2, alerts = {shieldWall = {style = "paint:themed_shieldWall_side1", showIcon = true, x = -70, y = -200},
     overpower = {style = "paint:legacy_overpower_side1"}, execute = {style = "paint:execute_top1", color = {r = 1, g = 1, b = 1}},
@@ -343,7 +343,7 @@ return {
   fresh({profiles = {P = {defaultsV = 14, alerts = {demoShout = {enabled = true, opacity = 0.5}}}}, chars = {["Bob-Realm"] = "P"}})
   assert(DB:Alert("demoShout").enabled == false and DB:Alert("demoShout").opacity == 0.5)    -- it meant the opposite before
   DB:Alert("demoShout").enabled = true; DB:Init("Bob-Realm"); assert(DB:Alert("demoShout").enabled == true)   -- once only
-  fresh(nil); assert(DB:Profile().defaultsV == 16 and DB:Alert("lastStand").showTimer == true and DB:Alert("enrage").showTimer == false and DB:Alert("overpower").showTimer == false and DB:Alert("demoPull").style == "square" and DB:Alert("battleShout").combatOnly == true) end},
+  fresh(nil); assert(DB:Profile().defaultsV == 17 and DB:Alert("lastStand").showTimer == true and DB:Alert("enrage").showTimer == false and DB:Alert("overpower").showTimer == false and DB:Alert("demoPull").style == "square" and DB:Alert("battleShout").combatOnly == true) end},
 {"every alert a preset names exists", function()
   for name, set in pairs(DB.PRESET_ALERTS) do
     for key in pairs(set) do assert(ns.Data.BY_KEY[key], name .. " " .. key) end
@@ -376,7 +376,52 @@ return {
   local e = DB:Alert("enrage"); assert(c("enrage", "painted").g == 0.9 and e.tintPainted == true and c("enrage", "game").g == 0.76 and e.recolor == false)
   local v = DB:Alert("victoryRush"); assert(v.tintPainted == false and c("victoryRush", "game").g == 0.9 and v.recolor == true)   -- Grey back at the piece's default
   assert(c("lastStand", "shape").g == 0.9 and c("lastStand", "game").g == 0.84)
-  assert(c("shieldWall", "game").r == 0.85 and c("interrupt", "shape").g == 0.9)        -- no design named: its default's kind (arcs)
+  assert(c("shieldWall", "game").r == 0.78 and c("interrupt", "shape").g == 0.9)        -- damaged: the default it had (here a square's steel); no design named: its default's kind (arcs)
   c("overpower", "game").g = 0.5; DB:Init("Bob-Realm"); assert(c("overpower", "game").g == 0.5)        -- once only
+  fresh(nil) end},
+{"a shared text or an old file that leaves settings out is carried over as the old defaults read it", function()
+  local green = function() return { r = 0.1, g = 0.9, b = 0.1 } end
+  RagebornDB = { profiles = { P = { defaultsV = 16, alerts = {
+    execute = { style = "paint:legacy_execute_side1", color = green() },         -- no Tint written: Execute's was on
+    enrage = { style = "paint:legacy_overpower_side1", recolor = true },         -- tinted, in the colour it had by default
+    overpower = { style = "gameArt", color = { r = 0.1 } },                      -- part of a colour: the rest was the default's
+    revenge = { style = "ring", color = { r = 5, g = -1, b = 0.5 } },            -- out of range
+    lastStand = { style = "ring", color = green(), colors = { shape = "red" } }, -- damaged
+    victoryRush = { style = "sigil:victoryRush", tintSigil = true },             -- a tinted sigil in the colour it had by default
+    battleShout = { enabled = true } } } }, chars = { ["Bob-Realm"] = "P" } }
+  DB:Init("Bob-Realm")
+  local function c(key, family) return DB:Alert(key).colors[family] end
+  local x = DB:Alert("execute"); assert(x.tintPainted == true and c("execute", "painted").g == 0.9 and c("execute", "game").g == 0.49 and x.recolor == true)
+  local e = DB:Alert("enrage"); assert(e.tintPainted == true and c("enrage", "painted").g == 0.76 and e.recolor == false)
+  assert(c("overpower", "game").r == 0.1 and c("overpower", "game").g == 0.75 and c("overpower", "game").b == 0.35)
+  assert(c("revenge", "shape").r == 1 and c("revenge", "shape").g == 0 and c("revenge", "shape").b == 0.5)
+  assert(c("lastStand", "shape").g == 0.9)
+  assert(c("victoryRush", "sigil").r == 0.83 and c("victoryRush", "game").r == 0.83)
+  assert(c("battleShout", "game").r == 0.78 and c("battleShout", "sigil").r == 0.78 and DB:Profile().defaultsV == 17)
+  fresh(nil) end},
+{"a profile already carried over is left alone: after a spell on an older version, and one saved before the marker", function()
+  fresh(nil); local p = DB:Profile()
+  local e = p.alerts.enrage; e.style, e.tintPainted, e.recolor, e.colors.painted.g = "paint:legacy_overpower_side1", false, true, 0.5
+  e.color = { r = 0.1, g = 0.9, b = 0.1 }                     -- an older version wrote its one colour back
+  DB:Init("Bob-Realm"); e = DB:Alert("enrage")
+  assert(e.color == nil and e.recolor == true and e.tintPainted == false and e.colors.painted.g == 0.5 and e.colors.game.g == 0.76)
+  DB:Profile().defaultsV = 16; DB:Init("Bob-Realm"); e = DB:Alert("enrage")       -- saved by the first build that had a colour per kind
+  assert(e.recolor == true and e.tintPainted == false and e.colors.painted.g == 0.5 and e.colors.game.g == 0.76 and DB:Profile().defaultsV == 17)
+  fresh(nil) end},
+{"a saved design this client lacks is drawn as a ring: the colour it had goes there too", function()
+  ns.Styles = { Get = function(key) return key ~= "art999999" and {} or nil end, DefaultFor = function(def) return def.defaultStyle end }
+  RagebornDB = { profiles = { P = { defaultsV = 16, alerts = {
+    lastStand = { style = "art999999", color = { r = 0.1, g = 0.9, b = 0.1 }, recolor = false },
+    shieldWall = { style = "gameArt", color = { r = 0.1, g = 0.9, b = 0.1 }, recolor = true } } } }, chars = { ["Bob-Realm"] = "P" } }
+  local ok, err = pcall(DB.Init, DB, "Bob-Realm"); ns.Styles = nil; assert(ok, err)
+  local l, w = DB:Alert("lastStand"), DB:Alert("shieldWall")
+  assert(l.colors.shape.g == 0.9 and l.colors.game.g == 0.9 and w.colors.game.g == 0.9 and w.colors.shape.g == 0.84)
+  fresh(nil) end},
+{"import: a bad colour on an alert this version doesn't have is skipped like the rest of it", function()
+  fresh(nil)
+  assert(DB:Import("In", "RB1:(alerts=(removedAlert=(color=5),execute=(enabled=t,color=(g=0.9))))") == true)
+  local x = RagebornDB.profiles.In.alerts
+  assert(x.removedAlert == nil and x.execute.enabled == true and x.execute.color == nil and x.execute.colors.game.g == 0.9 and x.execute.colors.game.r == 1)
+  DB:Delete("In"); refused("RB1:(alerts=(execute=(color=5)))")
   fresh(nil) end},
 }
