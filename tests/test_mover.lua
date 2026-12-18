@@ -346,7 +346,7 @@ return {
   assert(key("W") == true and key("ESCAPE") == true and o.x == 11)
   typingIn = {}; assert(key("LEFT") == true and o.x == 11); typingIn = nil       -- typing in chat: the arrows are the text box's
   local x, y = centre(h.execute); assert(x == 11 and y == 9 - h.execute.dy)     -- the handle went with it
-  M:Nudge(5000, -5000); assert(o.x == 960 and o.y == -540)
+  M:Nudge(5000, -5000); assert(o.x == 949 and o.y == -529)       -- half a label inside the screen's edge
   local g = h["goreDrinker#gems"]; g.scripts.OnMouseDown(g); local a = DB:Alert("goreDrinker"); local ax = a.x
   key("LEFT"); key("DOWN"); assert(a.gemX == -1 and a.gemY == -38 and a.x == ax)
   bar().scripts.OnKeyUp(bar()); assert(bar().calls.SetPropagateKeyboardInput[1] == true)      -- the key let go: every key is the game's again
@@ -354,6 +354,30 @@ return {
   combat = true; key("LEFT"); bar().scripts.OnKeyUp(bar()); combat = false
   assert(bar().calls.SetPropagateKeyboardInput == calls and a.gemX == -1)                    -- in a fight no key is touched
   M:Finish(); M:Nudge(1, 1); assert(a.gemX == -1) end},
+{"a nudge starts from where the alert is drawn: one that makes room above the head keeps its height when nudged sideways", function()
+  reset(); M:Toggle(true); local h = handles().victoryRush; local v = DB:Alert("victoryRush")
+  local x0, y0 = centre(h); assert(select(2, ns.Alerts:At("victoryRush")) == v.y + 96)
+  h.scripts.OnMouseDown(h); key("RIGHT")
+  local x1, y1 = centre(h); assert(x1 == x0 + 1 and y1 == y0, x1 .. " " .. y1)
+  assert(v.x == 1 and v.y == 96 and select(2, ns.Alerts:At("victoryRush")) == 96)      -- the lift is now its own place
+  M:Nudge(0, 0); assert(v.x == 1 and v.y == 96) end},
+{"a nudge keeps the piece the label is on, and the gems, on the screen", function()
+  reset(); M:Toggle(true); local h = handles(); local r = DB:Alert("revenge")
+  h.revenge.scripts.OnMouseDown(h.revenge); assert(h.revenge.ax == 135)
+  M:Nudge(5000, 0); assert(r.x == 949 - 135 and centre(h.revenge) == 960 - 75, r.x)    -- the piece at the edge, not the alert's middle; the label whole on the screen
+  M:Nudge(-5000, 5000); assert(r.x == -949 - 135 and r.y == 529)
+  local g = h["goreDrinker#gems"]; g.scripts.OnMouseDown(g); local a = DB:Alert("goreDrinker")
+  M:Nudge(5000, -5000); local gx, gy = ns.Alerts:GemsAt("goreDrinker")
+  assert(math.abs(gx - 949) <= 0.5 and math.abs(gy + 529) <= 0.5 and a.x == 0, gx .. " " .. gy) end},
+{"a handle that has no room under the bar at the screen's foot is put above it, never off the screen", function()
+  reset(); M:Toggle(true); local h, b = handles(), bar()
+  drag(h.execute, 0, -500)                                       -- 40 above the foot of the screen
+  local strip; for _, w in ipairs(made) do if w.parent == b and w.scripts.OnDragStop then strip = w end end
+  strip.scripts.OnDragStart(strip); b:ClearAllPoints(); b:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 0); strip.scripts.OnDragStop(strip)
+  local _, y = centre(h.execute); assert(y >= -540 + 100 + 11 and DB:Alert("execute").y == -500, y)
+  local lines = Layout.blocked(made); assert(#lines == 0, table.concat(lines, "\n"))
+  for _, w in pairs(h) do if w.shown then local x2, y2 = centre(w); assert(math.abs(y2) <= 529 and math.abs(x2) <= 960 - w.w / 2) end end
+  b:ClearAllPoints(); b:SetPoint("TOP", UIParent, "TOP", 0, -12); strip.scripts.OnDragStop(strip) end},
 {"Undo puts back what move mode changed; Reset the picked alert or gems; Reset all everything", function()
   reset(); local o, g = DB:Alert("execute"), DB:Alert("goreDrinker")
   o.x, o.y = 40, 50                                    -- placed before this round of move mode

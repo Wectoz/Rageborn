@@ -76,22 +76,36 @@ local function place()
         local x, y = bar:GetCenter()
         if x then spots[1] = { x - UIParent:GetWidth() / 2, y - UIParent:GetHeight() / 2, BAR_W, bar.h } end
     end
-    local function put(h, x, y)
-        x, y = round(x), round(y)       -- on whole steps, so its text is drawn sharp
-        local top, again = y, true
+    -- y moved past whatever is in the way at x: downwards (dir -1) or upwards (1).
+    local function clear(w, x, y, dir)
+        local again = true
         while again do
             again = false
             for _, s in ipairs(spots) do
                 local reach = (s[4] + HANDLE_H) / 2 + 2
-                if math.abs(s[1] - x) < (s[3] + h.w) / 2 and math.abs(s[2] - y) < reach then
-                    y, again = math.floor(s[2] - reach), true
+                if math.abs(s[1] - x) < (s[3] + w) / 2 and math.abs(s[2] - y) < reach then
+                    y, again = dir < 0 and math.floor(s[2] - reach) or math.ceil(s[2] + reach), true
                 end
             end
         end
-        spots[#spots + 1] = { x, y, h.w, HANDLE_H }
-        h.dy = top - y
+        return y
+    end
+    -- The client holds a handle in on the screen, so a place off it is no place: what is in
+    -- the way at the screen's foot is passed upwards instead.
+    local halfW, halfH = (UIParent:GetWidth() or math.huge) / 2, (UIParent:GetHeight() or math.huge) / 2
+    local function put(h, x, y)
+        local edgeX, edgeY = math.max(0, halfW - h.w / 2), halfH - HANDLE_H / 2
+        x = round(math.max(-edgeX, math.min(edgeX, x)))        -- on whole steps, so its text is drawn sharp
+        y = round(math.max(-edgeY, math.min(edgeY, y)))
+        local at = clear(h.w, x, y, -1)
+        if at < -edgeY then
+            local up = clear(h.w, x, y, 1)
+            at = up <= edgeY and up or math.max(-edgeY, at)
+        end
+        spots[#spots + 1] = { x, at, h.w, HANDLE_H }
+        h.dy = y - at
         h:ClearAllPoints()
-        h:SetPoint("CENTER", UIParent, "CENTER", x, y)
+        h:SetPoint("CENTER", UIParent, "CENTER", x, at)
     end
     for _, def in ipairs(ns.Data.ALERTS) do
         local h = handles[def.key]
@@ -420,16 +434,24 @@ function Mover:Picked()
     return nil
 end
 
--- Moves the picked alert (or gems) by so many screen units; it stays on the screen.
+-- Moves the picked alert (or gems) by so many screen units, from where it is drawn: an alert
+-- that makes room above the head stays at its height when it is nudged sideways. The piece
+-- the label is on (or the gems) stays on the screen.
 function Mover:Nudge(dx, dy)
     if drag or not (on and picked) then return end
+    if dx == 0 and dy == 0 then place() return end
     local opt = ns.DB:Alert(picked.key)
+    local w, h = UIParent:GetWidth() / 2 - HANDLE_H / 2, UIParent:GetHeight() / 2 - HANDLE_H / 2
+    local function within(v, limit) return math.max(-limit, math.min(limit, v)) end
     if picked.gems then
-        opt.gemX, opt.gemY = (opt.gemX or 0) + dx, (opt.gemY or 0) + dy
+        local gx, gy = ns.Alerts:GemsAt(picked.key)
+        if not gx then return end
+        opt.gemX = round((opt.gemX or 0) + within(gx + dx, w) - gx)
+        opt.gemY = round((opt.gemY or 0) + within(gy + dy, h) - gy)
     else
-        local w, h = UIParent:GetWidth() / 2, UIParent:GetHeight() / 2
-        opt.x = round(math.max(-w, math.min(w, opt.x + dx)))
-        opt.y = round(math.max(-h, math.min(h, opt.y + dy)))
+        local x, y = ns.Alerts:At(picked.key)
+        opt.x = round(within(x + picked.ax + dx, w) - picked.ax)
+        opt.y = round(within(y + picked.ay + dy, h) - picked.ay)
     end
     ns.Alerts:Apply(picked.key)
     place()
