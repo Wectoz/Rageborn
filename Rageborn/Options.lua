@@ -1300,7 +1300,7 @@ local function BuildProfiles()
     local p = Page(L.OPT_LIBRARY, L.OPT_PROFILES)
     local DB = ns.DB
     local target      -- the profile New/Copy/Rename/Delete/Export work on; never switched to by itself
-    local preset = "standard"
+    local preset = DB.FIRST_PRESET
     local function names()
         local items = {}
         for _, name in ipairs(DB:List()) do items[#items + 1] = { key = name, label = name } end

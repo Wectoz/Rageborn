@@ -160,6 +160,10 @@ local function set(...)
     return s
 end
 DB.PRESETS = { "standard", "arms", "fury", "prot", "empty" }
+-- A profile the player didn't start from a preset or a copy (the first one on a new
+-- character, a reset, New without a preset) has every alert off: installing the addon
+-- changes nothing on screen until the player switches on what they want.
+DB.FIRST_PRESET = "empty"
 DB.PRESET_ALERTS = {
     arms = set("overpower", "execute", "rend", "sweepingStrikes", "recklessness", "retaliation"),
     fury = set("execute", "deathWish", "recklessness", "berserkerRage", "bloodrage", "rageDump", "queued", "goreDrinker", "enrage", "recklessSwings"),
@@ -376,7 +380,9 @@ function DB:Init(key)
     if type(name) ~= "string" or db.profiles[name] == nil then name = key end
     db.chars[key] = name
     current = name
+    DB.fresh = db.profiles[name] == nil         -- a character the addon hasn't seen: everything starts off
     repair(name)
+    if DB.fresh then applyPreset(db.profiles[name], DB.FIRST_PRESET) end
     -- which profile each talent tree uses, per character
     if type(db.specs) ~= "table" then db.specs = {} end
     if type(db.lastSpec) ~= "table" then db.lastSpec = {} end
@@ -433,7 +439,7 @@ function DB:Create(name, copyFrom, preset)
     if preset ~= nil and not isPreset(preset) then return false, "ERR_NO_PRESET" end
     profiles[name] = copyFrom and U.DeepCopy(profiles[copyFrom]) or {}
     repair(name)
-    if preset and not copyFrom then applyPreset(profiles[name], preset) end
+    if not copyFrom then applyPreset(profiles[name], preset or DB.FIRST_PRESET) end
     changed()
     return true
 end
@@ -486,6 +492,7 @@ end
 
 function DB:Reset()
     RagebornDB.profiles[current] = profileDefaults()
+    applyPreset(RagebornDB.profiles[current], DB.FIRST_PRESET)
     changed()
 end
 

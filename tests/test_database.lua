@@ -177,8 +177,19 @@ return {
 {"fresh install creates the character's own profile", function()
   fresh(nil); assert(DB:Current() == "Bob-Realm"); assert(DB:Profile().enabled == true)
   assert(RagebornDB.chars["Bob-Realm"] == "Bob-Realm") end},
+{"a fresh install starts with every alert off; a character already saved keeps what it has", function()
+  fresh(nil); assert(DB.fresh == true and DB:Profile().preset == "empty")
+  for _, def in ipairs(ns.Data.ALERTS) do assert(DB:Alert(def.key).enabled == false, def.key) end
+  assert(DB:Profile().sounds == false)
+  DB:ApplyPreset("prot"); DB:Init("Bob-Realm")             -- the next login: nothing switched off again
+  assert(DB.fresh == false and DB:Alert("revenge").enabled == true) end},
+{"New without a preset and Reset start with every alert off too; Standard still has each alert's own default", function()
+  fresh(nil); assert(DB:Create("Plain") == true and DB:Use("Plain"))
+  for _, def in ipairs(ns.Data.ALERTS) do assert(DB:Alert(def.key).enabled == false, def.key) end
+  DB:ApplyPreset("standard"); assert(DB:Alert("battleShout").enabled == true)
+  DB:Reset(); for _, def in ipairs(ns.Data.ALERTS) do assert(DB:Alert(def.key).enabled == false, def.key) end end},
 {"alert defaults come from the alert's definition", function()
-  fresh(nil); local a = DB:Alert("battleShout")
+  fresh(nil); DB:ApplyPreset("standard"); local a = DB:Alert("battleShout")
   assert(a.enabled == true and a.style == "square" and a.threshold == 3)
   assert(DB:Alert("bloodrage").enabled == false); assert(DB:Alert("lowHealth").threshold == 35) end},
 {"an alert with painted art starts on it once styles are loaded", function()

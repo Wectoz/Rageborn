@@ -16,7 +16,7 @@ local function handles()
   for _, w in ipairs(made) do if type(rawget(w, "key")) == "string" then t[w.key .. (w.gems == true and "#gems" or "")] = w end end
   return t
 end
-local function reset() M:Toggle(false); RagebornDB = nil; DB:Init("Bob-Realm"); E:Reset() end
+local function reset() M:Toggle(false); RagebornDB = nil; DB:Init("Bob-Realm"); DB:ApplyPreset("standard"); E:Reset() end
 
 return {
 {"move mode shows a handle for enabled, placeable alerts only, and test mode with it", function()
