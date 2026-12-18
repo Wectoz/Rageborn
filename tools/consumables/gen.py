@@ -1,5 +1,6 @@
 # Writes Rageborn/Consumables.lua and the Consumables block of Rageborn/Locale.lua.
 # Run from the repo root: python3 tools/consumables/gen.py
+# Then run tools/consumables/buffs.py: the raid-ready check needs the buff of every new row.
 # Needs each client's data tables as CSV in /tmp/wowf (Forever) and /tmp/wowera (Era), from
 # https://wago.tools/db2/<Table>/csv?build=<build>: ItemSparse, SpellName, SpellEffect,
 # SkillLine, SkillLineAbility, SpellReagents. Builds used: 1.60.1.71091 and 1.15.9.70576.

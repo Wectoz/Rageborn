@@ -25,6 +25,8 @@ Alerts.lua
 Mover.lua
 Macros.lua
 Consumables.lua
+ReadyData.lua
+Ready.lua
 Options.lua
 Minimap.lua
 Bars.lua

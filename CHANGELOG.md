@@ -2,6 +2,10 @@
 
 The release workflow takes the section for the version it builds as the release notes on GitHub and CurseForge. Write it for players.
 
+## 0.4.3
+
+- New: a raid-ready check. On a ready check or a pull countdown it warns you when your flask, elixirs, food or weapon stone is missing or about to run out, with the item to use and how many you carry. Lines go away as you put them right. It is off until you switch it on under Raid ready in `/rb`; `/rb ready` checks at any time.
+
 ## 0.4.2
 
 - Button glow now works on ConsolePort's controller bar, and on any other action bar addon built on LibActionButton.

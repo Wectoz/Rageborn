@@ -14,10 +14,12 @@ ColorPickerFrame = { SetupColorPickerAndShow = function(_, info) wheel = info en
 
 local ns = Stub.load("Util.lua", {})
 for _, f in ipairs({"Locale.lua", "Data.lua", "Database.lua", "ArtList.lua", "PaintedList.lua", "SigilList.lua", "Styles.lua",
-                    "Sounds.lua", "Engine.lua", "Alerts.lua", "Glow.lua", "Mover.lua", "Macros.lua", "Consumables.lua", "Options.lua"}) do Stub.load(f, ns) end
+                    "Sounds.lua", "Engine.lua", "Alerts.lua", "Glow.lua", "Mover.lua", "Macros.lua", "Consumables.lua", "ReadyData.lua", "Ready.lua", "Options.lua"}) do Stub.load(f, ns) end
 ns.Say = function() end
+ns.Ready.Line = function() end
 local combat = false
-ns.Detect = setmetatable({ IsKnown = function(id) return id ~= 871 end, InCombat = function() return combat end },
+ns.Detect = setmetatable({ IsKnown = function(id) return id ~= 871 end, InCombat = function() return combat end,
+                           BuffsLeft = function() return {}, false end },
   { __index = function() return function() end end })
 local O, DB = ns.Options, ns.DB
 RagebornDB = nil; DB:Init("Bob-Realm")
@@ -85,7 +87,24 @@ return {
   for _, d in ipairs(ns.Data.ALERTS) do
     O:Select("alert", d.key); O:Select("gallery", d.key)
   end
-  O:Select("macros"); O:Select("consumables"); O:Select("enchanting"); O:Select("profiles"); O:Select("nonsense"); O:Select("general") end},
+  O:Select("ready"); O:Select("macros"); O:Select("consumables"); O:Select("enchanting"); O:Select("profiles"); O:Select("nonsense"); O:Select("general") end},
+{"the Raid ready page: its boxes write the profile, what belongs to an unticked box is greyed, and it says what is on you now", function()
+  RagebornDB = nil; DB:Init("Bob-Realm"); O:Open(); O:Select("ready")
+  local r, L = DB:Profile().ready, ns.L
+  local function says(text)
+    for _, w in ipairs(Stub.regions) do if w.calls.SetText and w.calls.SetText[1] == text then return true end end
+  end
+  assert(r.enabled == false and not ticked(L.READY_ENABLE) and box(L.READY_PARTY).on == false)
+  assert(press(L.READY_ENABLE) == 1 and r.enabled == true and ticked(L.READY_ENABLE) and box(L.READY_PARTY).on == true)
+  assert(press(L.READY_PARTY) == 1 and r.party == true)
+  assert(says("Flask missing") and says("Elixirs missing") and says("Food missing"))
+  assert(press(L.READY_KIND_flask) == 1 and r.flask == false and says(L.READY_OFF:format(L.READY_KIND_flask)))
+  assert(box(L.READY_MAIN_HAND).on == true and press(L.READY_KIND_weapon) == 1 and r.weapon == false and box(L.READY_MAIN_HAND).on == false)
+  press(L.READY_MAIN_HAND); assert(r.mainHand == true)          -- greyed: a click changes nothing
+  assert(pick("3") and r.elixirs == 3)
+  local shown = 0
+  local was = ns.Ready.Test; ns.Ready.Test = function() shown = shown + 1 end
+  assert(press(L.READY_TEST) == 1 and shown == 1); ns.Ready.Test = was end},
 {"the macros page lists what the character knows and Create reports instead of failing", function()
   O:Select("macros")
   assert(press(ns.L.MACRO_CREATE) == #ns.Macros.Available(ns.Detect.IsKnown) and press(ns.L.MACRO_CREATE) > 0) end},

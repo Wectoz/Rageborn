@@ -129,6 +129,12 @@ end
 
 local function profileDefaults()
     local p = { preset = "standard", enabled = true, scale = 1, iconAll = false, timerAll = false, defaultsV = DEFAULTS_V, sounds = false, critSound = "none", critChannel = "Master", glowEveryMacroSpell = false, consPatch = "now", window = { x = 0, y = 0, scale = 1, headFont = "friz", textFont = "arial" }, minimap = { angle = 200, hide = false }, alerts = {} }
+    -- The raid-ready check (Ready.lua): off until the player wants it, like every alert. What it
+    -- looks at, how many elixirs that count it asks for, under how many minutes a buff is "about
+    -- to run out", whether a 5-man group counts, whether the main hand needs a stone (not when a
+    -- shaman's totem puts Windfury on it), and where its warning stands.
+    p.ready = { enabled = false, flask = true, elixir = true, food = true, weapon = true, elixirs = 2,
+                minutes = 5, party = false, mainHand = true, x = 0, y = 230 }
     -- A row fills from the middle outwards, the alerts that start switched on first, so what
     -- most players see sits together. Reminders and the target's row go left and right in turn.
     local index, place = {}, {}
@@ -541,7 +547,8 @@ end
 local MAX_IMPORT, MAX_DEPTH = 65536, 8
 local RANGE = { size = { 0.5, 2 }, spread = { 0.5, 2 }, scale = { 0.5, 2 }, opacity = { 0, 1 }, threshold = { 0, 100 },
                 r = { 0, 1 }, g = { 0, 1 }, b = { 0, 1 }, x = { -5000, 5000 }, y = { -5000, 5000 },
-                gemX = { -5000, 5000 }, gemY = { -5000, 5000 }, boost = { 0, 1 }, glowOpacity = { 0, 1 } }
+                gemX = { -5000, 5000 }, gemY = { -5000, 5000 }, boost = { 0, 1 }, glowOpacity = { 0, 1 },
+                minutes = { 1, 15 }, elixirs = { 1, 3 } }      -- the raid-ready check
 
 local function pack(v)
     local t = type(v)
