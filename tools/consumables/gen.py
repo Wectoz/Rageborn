@@ -2,28 +2,33 @@
 # Run from the repo root: python3 tools/consumables/gen.py
 # Needs each client's data tables as CSV in /tmp/wowf (Forever) and /tmp/wowera (Era), from
 # https://wago.tools/db2/<Table>/csv?build=<build>: ItemSparse, SpellName, SpellEffect,
-# SkillLine, SkillLineAbility, SpellReagents. Builds used: 1.60.1.71091 and 1.15.9.70576.
+# SkillLine, SkillLineAbility, SpellReagents. Builds used: 1.60.1.71542 and 1.15.9.70576.
 # The order of items, their notes and the "from" texts are written by hand below. Forever's
 # sources come from community sites read on 2026-11-25 (wow.gg, warcraft.wiki.gg, zockify,
 # the Blizzard forums); "unconfirmed" marks a Classic source nobody has verified on Forever.
+# 2026-12-18, after Hyjal Summit, the Barrow Deeps and Onyxia's Lair opened (9 December) and the
+# hotfixes up to 17 December: effects and durations checked against build 1.60.1.71542; the new
+# sources come from Wowhead's Forever pages and guides (Icy Veins, Method, ConquestCapped).
+# Stacking, as the guides and players report it: one elixir per stat (the highest counts) and
+# only one elixir's crit, so the lists put elixirs that add to each other first.
 import csv,re
 csv.field_size_limit(10**9)
 names={d:{r['ID']:r['Display_lang'] for r in csv.DictReader(open(f'/tmp/{d}/ItemSparse.csv',encoding='utf-8'))} for d in ('wowf','wowera')}
 F={
  "dps": [
-  ("flask", [(274274,"+30 Stamina; +2% crit in Hyjal zones"),(274275,"+30 Stamina; in Hyjal 2% less dodged, parried"),(274273,"+30 Stamina; +2% hit in Hyjal zones"),(274276,"+30 Stamina; +2% haste in Hyjal zones"),(13510,"+1200 health, 2 hours")]),
-  ("elixir", [(250351,"+25 Strength, +2% crit, 30 min"),(13452,"+25 Agility, +2% crit, 30 min"),(250350,"+18 Strength, +18 Agility, 30 min"),(9206,"+25 Strength, 1 hour"),(8410,"+25 Strength, 1 hour"),(13453,"+18 Strength, +18 Stamina, 1 hour"),(12820,"+35 attack power, 20 min"),(246948,"+35 attack power; same buff as Winterfall"),(9187,"+25 Agility, 1 hour; not with Mongoose"),(8412,"+25 Agility, 1 hour")]),
+  ("flask", [(274274,"+30 Stamina; +2% crit in Hyjal, Barrow Deeps"),(274275,"+30 Stamina; 2% less dodged, parried in Hyjal, Barrow Deeps"),(274273,"+30 Stamina; +2% hit in Hyjal, Barrow Deeps"),(274276,"+30 Stamina; +2% haste in Hyjal, Barrow Deeps"),(13510,"+1200 health, 2 hours")]),
+  ("elixir", [(250351,"+25 Strength, +2% crit, 1 hour"),(9187,"+25 Agility, 1 hour"),(13452,"+25 Agility, +2% crit, 1 hour; crit not with Grizzly"),(12820,"+35 attack power, 30 min"),(246948,"+35 attack power; same buff as Winterfall"),(250350,"+18 Strength, +18 Agility, 1 hour"),(9206,"+25 Strength, 1 hour"),(8410,"+25 Strength, 1 hour"),(13453,"+18 Strength, +18 Stamina, 1 hour"),(8412,"+25 Agility, 1 hour")]),
   ("food", [(20452,"+20 Strength"),(250070,"+20 Strength"),(250071,"+20 Strength"),(13934,"+40 attack power"),(13928,"+1% crit"),(250069,"+20 Agility"),(250072,"+20 Agility"),(18045,"+15 Agility"),(13810,"+10 Strength, 10 min")]),
   ("weapon", [(18262,"+2% crit, 30 min"),(12404,"+8 damage, sharp weapons"),(12643,"+8 damage, blunt weapons"),(23122,"+100 attack power against undead")]),
-  ("combat", [(13442,"Rage and +60 Strength for 20 sec"),(250943,"+80 attack power for 30 sec"),(250942,"+56 attack power for 30 sec"),(5634,"Immune to stuns and slows for 30 sec"),(20008,"Removes stuns and slows; immune 5 sec"),(3387,"Immune to physical attacks for 6 sec"),(13446,"Restores 1400 health"),(11951,"Restores 800 health"),(10646,"600 fire damage around you"),(14530,"Heals 250 over 8 sec")]),
+  ("combat", [(13442,"Rage and +60 Strength for 20 sec"),(250943,"+80 attack power for 30 sec"),(250942,"+56 attack power for 30 sec"),(5634,"Immune to stuns and slows for 30 sec"),(20008,"Removes stuns and slows; immune 5 sec"),(3387,"Immune to physical attacks for 6 sec"),(13446,"Restores 1750 health"),(11951,"Restores 1000 health"),(13457,"Absorbs 2600 fire damage, 2 min; for Onyxia"),(10646,"600 fire damage around you"),(14530,"Heals 2504 over 8 sec")]),
   ("extra", [(10310,"+17 Strength, 30 min"),(10309,"+17 Agility, 30 min"),(252488,"Attack power and armor on chest, legs, hands or feet"),(6043,"On a two-handed weapon: faster attacks"),(18641,"400 fire damage in an area"),(15993,"400 fire damage and a 3 sec stun"),(8956,"50 fire damage around you every 3 sec")]),
  ],
  "tank": [
-  ("flask", [(13510,"+1200 health, 2 hours"),(274273,"+30 Stamina; +2% hit in Hyjal zones"),(274275,"+30 Stamina; in Hyjal 2% less dodged, parried")]),
-  ("elixir", [(20079,"+50 Stamina, 2 hours"),(250329,"+400 health, +500 armor, 30 min"),(250335,"+400 health, 30 min"),(13445,"+450 armor, 1 hour"),(13453,"+18 Strength, +18 Stamina, 1 hour"),(21151,"+15 Stamina, 15 min"),(18269,"+10 Stamina, 15 min"),(250334,"+200 health, 30 min"),(9088,"Attackers may take a disease"),(20004,"20 health every 5 sec, 1 hour")]),
+  ("flask", [(13510,"+1200 health, 2 hours"),(274273,"+30 Stamina; +2% hit in Hyjal, Barrow Deeps"),(274275,"+30 Stamina; 2% less dodged, parried in Hyjal, Barrow Deeps")]),
+  ("elixir", [(20079,"+50 Stamina, 2 hours"),(250329,"+400 health, +500 armor, 1 hour"),(13453,"+18 Strength, +18 Stamina, 1 hour"),(250335,"+400 health, 1 hour"),(13445,"+450 armor, 1 hour"),(21151,"+15 Stamina, 15 min"),(18269,"+10 Stamina, 15 min"),(250334,"+200 health, 1 hour"),(9088,"Attackers may take a disease"),(20004,"20 health every 5 sec, 1 hour")]),
   ("food", [(21023,"+25 Stamina"),(250068,"+20 Stamina"),(20452,"+20 Strength"),(250070,"+20 Strength")]),
   ("weapon", [(18262,"+2% crit, 30 min"),(12404,"+8 damage, sharp weapons"),(12643,"+8 damage, blunt weapons")]),
-  ("combat", [(13455,"+2000 armor for 2 min"),(3387,"Immune to physical attacks for 6 sec"),(13446,"Restores 1400 health"),(11951,"Restores 800 health"),(5634,"Immune to stuns and slows for 30 sec"),(20008,"Removes stuns and slows; immune 5 sec"),(13442,"Rage and +60 Strength for 20 sec"),(14530,"Heals 250 over 8 sec")]),
+  ("combat", [(13455,"+2000 armor for 2 min"),(3387,"Immune to physical attacks for 6 sec"),(13446,"Restores 1750 health"),(11951,"Restores 1000 health"),(13457,"Absorbs 2600 fire damage, 2 min; for Onyxia"),(5634,"Immune to stuns and slows for 30 sec"),(20008,"Removes stuns and slows; immune 5 sec"),(13442,"Rage and +60 Strength for 20 sec"),(14530,"Heals 2504 over 8 sec")]),
   ("extra", [(10305,"+240 armor, 30 min"),(10307,"+16 Stamina, 30 min"),(279258,"Defense and Stamina on chest, legs, hands or feet"),(15564,"Stamina and armor on chest, legs, hands or feet"),(12645,"On the shield: damage on every block"),(8956,"50 fire damage around you every 3 sec"),(15993,"400 fire damage and a 3 sec stun")]),
  ]}
 E={
@@ -45,22 +50,25 @@ E={
  ]}
 ENCH={"wowera":{"dps":[20034,23799,20030,20025,20010,20013,25080,13890,20023,13882],
       "tank":[20034,23800,20026,20025,20011,25072,20020,13890,20015,25086,20017]},
- # Forever: its new enchants in; Gloves - Threat, Superior Agility and Cloak - Dodge out (no source in the game yet)
- "wowf":{"dps":[20034,1248668,23799,20025,20010,20013,20023,1328948,13882,1249019],
-      "tank":[20034,1248760,23800,20026,20011,1248665,20020,1328948,20015,20017,1249060]}}
+ # Forever: its new enchants in; Gloves - Threat, Superior Agility and Cloak - Dodge out (no source in the game yet),
+ # and so are Grand Crusader and 2H Grand Inquisitor (in the data, but nobody has reported a source)
+ "wowf":{"dps":[20034,1248668,23799,20025,20010,1248640,20013,20023,1328948,1219587,13882,1249019,1249059],
+      "tank":[20034,1248760,23800,20026,20011,1248665,1248640,20020,1328948,20015,1219587,1219581,20017,1220623,1249060]}}
 # Forever enchants: gear slot, short name (shown until the game has the spell's own) and effect.
-# Effects are the enchantment's numbers from SpellItemEnchantment (build 1.60.1.71091).
+# Effects are the enchantment's numbers from SpellItemEnchantment (build 1.60.1.71542).
 SLOTS=["weapon","twohand","shield","chest","cloak","bracer","gloves","boots","necklace"]
 ENCH_INFO={20034:("weapon","Crusader","Chance on hit: a heal and +100 Strength for a short time"),
  23799:("weapon","Strength","+15 Strength"),23800:("weapon","Agility","+15 Agility"),1248760:("weapon","Recovery","When parried or dodged: heals 5% of your health (once per 10 sec)"),
  1248668:("twohand","Strength","+25 Strength"),20017:("shield","Greater Stamina","+9 Stamina"),
+ 1219581:("shield","Excellent Stamina","+12 Stamina"),1220623:("shield","Critical Strike","+1% crit"),
  20025:("chest","Greater Stats","+4 to all stats"),20026:("chest","Major Stamina","+10 Stamina"),
- 13882:("cloak","Lesser Agility","+3 Agility"),20015:("cloak","Superior Defense","+70 armor"),
+ 1219587:("cloak","Agility","+5 Agility"),13882:("cloak","Lesser Agility","+3 Agility"),20015:("cloak","Superior Defense","+70 armor"),
  20010:("bracer","Superior Strength","+9 Strength"),20011:("bracer","Superior Stamina","+9 Stamina"),1248665:("bracer","Superior Deflection","+9 Defense"),
- 20013:("gloves","Greater Strength","+10 Strength"),
+ 1248640:("gloves","Superior Strength","+15 Strength"),20013:("gloves","Greater Strength","+10 Strength"),
  20023:("boots","Greater Agility","+7 Agility"),20020:("boots","Greater Stamina","+7 Stamina"),1328948:("boots","Speed","+8% run speed"),
- 1249019:("necklace","Strength","+5 Strength"),1249060:("necklace","Deflection","+5 Defense")}
-ENCH_FROM={1248760:"favor45",1249019:"favor120F",1249060:"favor120F",1328948:"favor180H",1248665:"favor240H"}
+ 1249019:("necklace","Strength","+5 Strength"),1249059:("necklace","Agility","+5 Agility"),1249060:("necklace","Deflection","+5 Defense")}
+ENCH_FROM={1248760:"favor45",1249019:"favor120F",1249059:"favor120F",1249060:"favor120F",1328948:"favor180H",1248665:"favor240H",
+ 1248640:"favor240H",1219587:"favor240H",1219581:"hyjal_e",1220623:"hyjal_e"}
 
 PREF=["Alchemy","Cooking","Blacksmithing","Engineering","First Aid"]
 # recipe skill where the data has no recipe item (taught by a trainer); standard Classic values,
@@ -70,12 +78,12 @@ EXTRA={13510:"CONS_X_lab"}
 FROM_ERA={12450:"eko",18251:"mc_e",8410:"blasted",8412:"blasted",12451:"eko",12460:"eko",12820:"furbolg",13810:"argent",23122:"argent",18269:"diremaul",21151:"wreckage",20079:"zandalar",11951:"felwood"}
 FROM_F={250351:"favor240H",250350:"favor180H",250329:"favor180H",250335:"favor120F",13510:"drakk",12820:"furbolg",13934:"vendor",
  274273:"hyjal",274274:"hyjal",274275:"hyjal",274276:"hyjal",250068:"unknown",250069:"unknown",250070:"unknown",250071:"unknown",250072:"unknown",
- 18262:"mc",20079:"zg",8410:"blasted_u",8412:"blasted_u",18269:"diremaul_u",21151:"wreckage_u"}
+ 18262:"steelbark",20079:"zg",8410:"blasted_u",8412:"blasted_u",18269:"diremaul_u",21151:"wreckage_u"}
 # content a Forever row waits for (Consumables.PATCHES); remove an item when its patch is out
-PATCH_F={274273:"hyjal",274274:"hyjal",274275:"hyjal",274276:"hyjal",18262:"mc",20079:"zg"}
+PATCH_F={20079:"zg"}
 FROM_TEXT={"mc_e":"Leatherworking pattern from Molten Core","favor45":"recipe: 45 Merchant's Favor","favor120F":"recipe: 120 Merchant's Favor (Friendly)","favor180H":"recipe: 180 Merchant's Favor (Honored)","favor240H":"recipe: 240 Merchant's Favor (Honored)",
- "drakk":"recipe from General Drakkisath","vendor":"vendor recipe","hyjal":"recipe source unknown; Death Lotus grows in Mount Hyjal","unknown":"recipe source not known yet",
- "mc":"plans from Molten Core, which isn't open","zg":"from Zul'Gurub, which isn't in Forever yet","blasted_u":"Blasted Lands quest turn-ins (unconfirmed on Forever)","diremaul_u":"Dire Maul North vendor (unconfirmed on Forever)","wreckage_u":"Fishing (unconfirmed on Forever)","blasted":"Blasted Lands quest turn-ins","eko":"Winterspring: E'ko turn-ins","furbolg":"Drops from Winterfall furbolgs","argent":"Argent Dawn quartermaster","diremaul":"Dire Maul North vendor, after a tribute run","wreckage":"Fishing: floating wreckage","zandalar":"Zandalar Tribe: Zandalar Honor Token","felwood":"Felwood: cleansed plants"}
+ "drakk":"recipe from General Drakkisath","vendor":"vendor recipe","hyjal":"recipe: Guardians of Hyjal quest A Useful Concoction (Friendly); you pick one flask","hyjal_e":"formula: Guardians of Hyjal quest Dust to Dust (Friendly); you pick one formula","unknown":"recipe source not known yet",
+ "steelbark":"plans drop from Steelbark Ancients in Hyjal Summit","zg":"from Zul'Gurub, which isn't in Forever yet","blasted_u":"Blasted Lands quest turn-ins (unconfirmed on Forever)","diremaul_u":"Dire Maul North vendor (unconfirmed on Forever)","wreckage_u":"Fishing (unconfirmed on Forever)","blasted":"Blasted Lands quest turn-ins","eko":"Winterspring: E'ko turn-ins","furbolg":"Drops from Winterfall furbolgs","argent":"Argent Dawn quartermaster","diremaul":"Dire Maul North vendor, after a tribute run","wreckage":"Fishing: floating wreckage","zandalar":"Zandalar Tribe: Zandalar Honor Token","felwood":"Felwood: cleansed plants"}
 T={}
 def tables(d):
     if d in T: return T[d]

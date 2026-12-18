@@ -1133,7 +1133,7 @@ local function BuildLibraryList(title, enchanting)
                 local items = {}
                 for _, k in ipairs(Cons.PATCHES) do items[#items + 1] = { key = k, label = L["CONS_PATCH_" .. k] } end
                 return items
-            end, function() return ns.DB:Profile().consPatch end,
+            end, function() return Cons.Patch(ns.DB:Profile().consPatch) end,
             function(v) ns.DB:Profile().consPatch = v; sf.pos = 0; p.Refresh() end))
     end
 

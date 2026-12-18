@@ -32,8 +32,13 @@ return {
     return false
   end
   for _, k in ipairs(C.PATCHES) do assert(rawget(ns.L, "CONS_PATCH_" .. k), k) end
-  assert(not has(nil, 274274) and not has("now", 18262) and not has("gone", 20079) and has(nil, 13510))
-  assert(has("mc", 18262) and not has("mc", 20079) and has("zg", 20079) and not has("zg", 274274) and has("hyjal", 274274))
+  -- Hyjal Summit, the Barrow Deeps and Onyxia's Lair are open: their flasks, the sharpening stone
+  -- whose plans drop there and a fire potion for Onyxia are in the game now; Zul'Gurub is not
+  assert(has(nil, 274274) and has("now", 18262) and has("now", 13457) and has(nil, 13510))
+  assert(not has(nil, 20079) and not has("gone", 20079) and has("zg", 20079))
+  -- a choice saved for content that has since come out reads as "now"
+  assert(C.Patch("hyjal") == "now" and C.Patch("mc") == "now" and C.Patch(nil) == "now" and C.Patch("zg") == "zg")
+  for _, k in ipairs({"hyjal", "mc"}) do assert(not has(k, 20079), k) end
   for _, lists in pairs(C.LISTS.forever) do for _, sec in ipairs(lists) do for _, row in ipairs(sec[2]) do
     assert(row.patch == nil or (row.patch ~= "now" and has(row.patch, row[1])), tostring(row[1])) end end end end},
 {"Forever lists use Forever's items and names", function()
@@ -47,7 +52,15 @@ return {
   local grizzly = find(F, 250351)
   assert(grizzly.prof == "alchemy" and grizzly.skill == 300 and #grizzly.mats == 3)
   assert(find(F, 8410).from:find("unconfirmed"))    -- a Classic source nobody has confirmed on Forever
-  assert(grizzly.from:find("240") and find(F, 13510).extra == nil) end},
+  assert(grizzly.from:find("240") and find(F, 13510).extra == nil)
+  assert(find(F, 274274).from:find("A Useful Concoction") and find(F, 18262).from:find("Hyjal Summit")) end},
+{"elixirs that add to each other come first: one per stat, and only one elixir's crit counts", function()
+  local ns = load(); local C = ns.Consumables
+  local function top(role) for _, sec in ipairs(C.List(role, "now")) do if sec[1] == "elixir" then return sec[2] end end end
+  local dps, tank = top("dps"), top("tank")
+  assert(dps[1][1] == 250351 and dps[2][1] == 9187, "Grizzly, then Agility without a second crit")
+  assert(tank[1][1] == 250329 and tank[2][1] == 13453, "Phalanx, then Brute Force rather than the same health again")
+  assert(ns.L.CONS_STACK_forever:find("crit") and ns.L.CONS_F_250351:find("1 hour")) end},
 {"every role and every text of the page exists", function()
   local ns = load()
   for _, role in ipairs(ns.Consumables.ROLES) do assert(rawget(ns.L, "CONS_ROLE_" .. role), role) end
@@ -57,7 +70,7 @@ return {
 {"the short list keeps the best of each section, a healing potion and a way out of a stun", function()
   local C = load().Consumables
   for _, role in ipairs(C.ROLES) do
-    local short, full = C.List(role, "hyjal"), C.List(role, "hyjal", true)
+    local short, full = C.List(role, "zg"), C.List(role, "zg", true)
     for i, sec in ipairs(short) do
       local all = full[i]
       assert(sec[1] == all[1] and #sec[2] + sec[3] == #all[2], role .. " " .. sec[1])
@@ -89,7 +102,10 @@ return {
       end
     end
     assert(seen[20034], role)      -- Crusader for both
-  end end},
+  end
+  local function first(role, slot) for _, sec in ipairs(C.Enchants(role)) do if sec[1] == slot then return sec[2][1] end end end
+  assert(first("dps", "gloves").spell == 1248640 and first("dps", "cloak").spell == 1219587)
+  assert(first("tank", "shield").spell == 1219581 and first("tank", "shield").from:find("Dust to Dust")) end},
 {"the generated locale block has an end mark, so regenerating it keeps the strings after it", function()
   local f = assert(io.open("Rageborn/Locale.lua")); local s = f:read("*a"); f:close()
   local a, b = s:find("\n%-%- Consumables page\n"), s:find("%-%- End of the consumables page\n")

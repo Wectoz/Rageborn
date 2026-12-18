@@ -1,7 +1,7 @@
 local ADDON, ns = ...
 
 -- Rageborn: warrior consumables and enchants, best first, as data. Generated from the Forever
--- client's own data tables (build 1.60.1.71091): names, effects, professions, skill levels and
+-- client's own data tables (build 1.60.1.71542): names, effects, professions, skill levels and
 -- materials; ranked by the effect numbers.
 -- A row: { item, name (shown until the game has sent the item), note,
 --          prof = profession, skill = level its recipe needs (nil = not in the data),
@@ -24,9 +24,17 @@ Consumables.LISTS = LISTS
 
 @ENCHANTS@Consumables.ENCHANTS = ENCHANTS
 
--- Content in the order it is expected; "now" is what Forever has today. Update when a patch
--- lands: drop its key from the rows' patch (tools/consumables/gen.py, PATCH_F).
-Consumables.PATCHES = { "now", "mc", "zg", "hyjal" }
+-- Content in the order it is expected; "now" is what Forever has today: Hyjal Summit, the Barrow
+-- Deeps and Onyxia's Lair are open. Update when a patch lands: drop its key from the rows' patch
+-- (tools/consumables/gen.py, PATCH_F).
+Consumables.PATCHES = { "now", "zg" }
+
+-- The content a saved choice stands for: the key itself, or "now" for one that is no longer in
+-- PATCHES because its content has come out.
+function Consumables.Patch(key)
+    for _, k in ipairs(Consumables.PATCHES) do if k == key then return k end end
+    return "now"
+end
 
 -- The short list: how many of the best rows each section shows until "Show all" is ticked,
 -- and the rows it always shows (a healing potion and Free Action against stuns next to the

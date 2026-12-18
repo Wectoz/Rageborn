@@ -2,6 +2,14 @@
 
 The release workflow takes the section for the version it builds as the release notes on GitHub and CurseForge. Write it for players.
 
+## 0.4.3
+
+- Consumables and Enchanting are up to date with Hyjal Summit, the Barrow Deeps and Onyxia's Lair. The Natural flasks and Elemental Sharpening Stone are no longer hidden as upcoming content, and each says where its recipe comes from.
+- Only one elixir's crit counts, and of two elixirs with the same stat only the higher one. The lists now put elixirs that add to each other first: Grizzly with Greater Agility for damage, Phalanx with Brute Force for tanking.
+- The numbers follow the December hotfixes: stat and health elixirs last an hour, Firewater 30 minutes, healing potions and bandages heal more, and flasks, elixirs and potions cost fewer herbs.
+- New on the Enchanting page: Gloves - Superior Strength, Cloak - Agility, Necklace - Agility, and the two shield enchants from the Guardians of Hyjal.
+- A Greater Fire Protection Potion is on the list for Onyxia.
+
 ## 0.4.2
 
 - Button glow now works on ConsolePort's controller bar, and on any other action bar addon built on LibActionButton.
