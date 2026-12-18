@@ -1388,9 +1388,11 @@ local function BuildProfiles()
     out:SetScript("OnTextChanged", function(self, user) if user then self:SetText(text) end end)
     out:SetScript("OnMouseUp", function(self) self:HighlightText() end)
     p.Add(Button(f, 0, 498, 80, L.OPT_PROFILE_EXPORT, function()
-        text = DB:Export(target) or ""
+        local made, err = DB:Export(target)
+        text = made or ""
         out:SetText(text)
         out:SetCursorPosition(0)
+        if not made then p.Say(L[err], true) return end
         p.Say(L.OPT_PROFILE_EXPORTED:format(#text))
     end))
     p.Add(Button(f, 0, 530, 80, L.OPT_PROFILE_IMPORT, function()
