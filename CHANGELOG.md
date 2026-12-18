@@ -2,6 +2,11 @@
 
 The release workflow takes the section for the version it builds as the release notes on GitHub and CurseForge. Write it for players.
 
+## 0.4.3
+
+- More sounds for your crits: swords clashing, a steel parry, an axe clash, a greatsword on plate, a crushing blow, a shield block and more, taken from the game's own weapon sounds. They are in every sound list under "Combat", and the best of them are starred at the top of the crit sound list.
+- The starred crit sounds are now the ones you hear the moment the hit lands. Whirlwind, Sinister Strike and Devastate lost their star because they come in late or play quietly. They are still in the list, and a profile that uses one keeps it.
+
 ## 0.4.2
 
 - Button glow now works on ConsolePort's controller bar, and on any other action bar addon built on LibActionButton.

@@ -15,10 +15,9 @@ local function reset() RagebornDB = nil; DB:Init("Bob-Realm"); DB:Profile().soun
 local function alpha(key) return A:Frame(key).calls.SetAlpha[1] end
 
 return {
-{"sound list: none, ten game sounds, then spell sounds of all nine classes; unique keys", function()
-  assert(#ns.Sounds.LIST == 104 and ns.Sounds.LIST[1].key == "none" and ns.Sounds.LIST[1].kit == nil)
-  local crit = ns.Sounds.CritList()       -- every sound once: none, the starred blows, the rest
-  assert(#crit == 104 and crit[1].key == "none" and crit[2].label == "* Execute" and crit[2].key == "kit3133" and crit[9].label:sub(1, 1) ~= "*")
+{"sound list: none, ten game sounds, combat sounds, then spell sounds of all nine classes; unique keys", function()
+  assert(#ns.Sounds.LIST == 126 and ns.Sounds.LIST[1].key == "none" and ns.Sounds.LIST[1].kit == nil)
+  assert(ns.Sounds.LIST[12].label == "Combat: Sword clash" and ns.Sounds.LIST[12].kit == 154 and ns.Sounds.Find("combat: sword clash").key == "kit154")
   local classes, n = {}, 0
   for _, s in ipairs(ns.Sounds.LIST) do
     if s.class then
@@ -26,12 +25,28 @@ return {
       if not classes[s.class] then classes[s.class] = true; n = n + 1 end
     end
   end
-  assert(n == 10 and classes.WARRIOR and classes.WARLOCK)
-  local seen = {}
+  assert(n == 11 and classes.COMBAT and classes.WARRIOR and classes.WARLOCK)
+  local seen, kits = {}, {}
   for i, s in ipairs(ns.Sounds.LIST) do
     assert(not seen[s.key] and type(s.label) == "string" and not s.label:match("^SOUND_"), s.key); seen[s.key] = true
     assert(i == 1 or type(s.kit) == "number", s.key)
+    if s.class then assert(not kits[s.kit], s.label); kits[s.kit] = true end      -- no sound listed under two names
   end end},
+{"crit list: none, the starred favourites (steel first, then the warrior's own), then every other sound once", function()
+  local crit, stars, seen = ns.Sounds.CritList(), 0, {}
+  assert(#crit == #ns.Sounds.LIST and crit[1].key == "none")
+  assert(crit[2].label == "* Sword clash" and crit[2].key == "kit154")
+  for i, s in ipairs(crit) do
+    assert(not seen[s.key], s.key); seen[s.key] = true
+    if s.label:sub(1, 2) == "* " then
+      stars = stars + 1
+      assert(i == stars + 1 and not s.label:find(": ", 1, true), s.label)        -- together at the top, without the group's name
+    end
+  end
+  assert(stars == 11 and seen.kit3133 and seen.kit998 and crit[stars + 2].label:sub(1, 1) ~= "*")
+  for _, s in ipairs(ns.Sounds.LIST) do assert(seen[s.key], s.key) end
+  -- a sound that lost its star is still there to choose, so a profile that had it keeps it
+  reset(); DB:Profile().critSound = "kit5530"; ns.Sounds.OnCombat("target", "WOUND", "CRITICAL", 1); assert(played[1] == 5530) end},
 {"Play plays the kit; none and unknown keys are silent", function()
   reset(); ns.Sounds.Play("none"); ns.Sounds.Play("gone"); ns.Sounds.Play(nil); assert(#played == 0)
   ns.Sounds.Play("raidWarning"); assert(played[1] == 8959) end},

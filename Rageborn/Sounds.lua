@@ -39,7 +39,19 @@ local CLASS_SOUNDS = {
     { "WARLOCK", "Fear", 3231, "Immolate", 38, "Soulstone", 7354, "Curse", 5694, "Death Coil", 743, "Demon Armor", 1365, "Infernal", 7315, "Metamorphosis", 13874 },
     { "DEATHKNIGHT", "Death Strike", 13243, "Howling Blast", 13167, "Death and Decay", 13104, "Hysteria", 12998, "Anti-Magic Zone", 13004 },
 }
-for _, row in ipairs(CLASS_SOUNDS) do
+
+-- Weapons meeting weapons, armour and shields, and a few blows no class owns: the game's own
+-- hit sounds, mostly the ones it plays on a critical hit. Same shape as a class row, and listed
+-- like one ("Combat: Sword clash"). Chosen by measuring the files (Forever build 1.60.1.71542):
+-- each starts within a tenth of a second and is over in about a second, or rings out quietly.
+local COMBAT_SOUNDS = { "COMBAT",
+    "Sword clash", 154, "Steel parry", 998, "Axe clash", 182, "Great axe clash", 168, "Greatsword clash", 140,
+    "Greatsword on plate", 134, "Greatsword on shield", 136, "Sword through mail", 146, "Great axe on plate", 162,
+    "Great axe blow", 158, "Mace on plate", 960, "Crushing blow", 956, "Dagger through mail", 1150,
+    "Shield block", 3261, "Critical punch", 49, "Savage blow", 3111, "Decisive strike", 3218, "Strike", 3217,
+    "Ringing blades", 13913, "Anvil", 4614, "Gong", 4654, "Cannon", 1400 }
+
+for _, row in ipairs({ COMBAT_SOUNDS, unpack(CLASS_SOUNDS) }) do
     for i = 2, #row, 2 do
         Sounds.LIST[#Sounds.LIST + 1] = { key = "kit" .. row[i + 1], kit = row[i + 1], class = row[1],
                                           label = L["CLASS_" .. row[1]] .. ": " .. row[i] }
@@ -49,10 +61,14 @@ end
 local byKey = {}
 for _, s in ipairs(Sounds.LIST) do byKey[s.key] = s end
 
--- The ones that suit a warrior's critical hit: blades and heavy blows. Listed first, starred,
--- where the crit sound is chosen.
-local CRIT_STARS = { "kit3133", "kit3112", "kit14663", "kit5674", "kit3134", "kit5530", "kit3264" }
--- Execute, Cleave, Devastate, Whirlwind, Rend, Sinister Strike, Eviscerate
+-- The ones that suit a warrior's critical hit: steel on steel, heavy blows, and the warrior's own
+-- finishers. Listed first, starred, where the crit sound is chosen. Each one is heard at once:
+-- a sound that swells late (Whirlwind, Sinister Strike) or plays quietly (Devastate) reads as
+-- lagging behind the hit, so those stay in the list below without a star.
+local CRIT_STARS = { "kit154", "kit998", "kit168", "kit134", "kit956", "kit3261", "kit3111",
+                     "kit3133", "kit3112", "kit3134", "kit3264" }
+-- Sword clash, Steel parry, Great axe clash, Greatsword on plate, Crushing blow, Shield block,
+-- Savage blow, Execute, Cleave, Rend, Eviscerate
 
 -- The sounds for the crit dropdown: none, the starred ones, then the rest.
 function Sounds.CritList()

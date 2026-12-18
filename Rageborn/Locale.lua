@@ -50,6 +50,7 @@ L.CLASS_WARLOCK = "Warlock"
 L.CLASS_DEATHKNIGHT = "Death Knight"
 L.CLASS_MONK = "Monk"
 L.CLASS_GENERIC = "Generic"
+L.CLASS_COMBAT = "Combat"
 
 L.ALERT_lowHealth = "Low health"
 L.MOVE_ON = "Drag the labels to move the alerts. Type /rb move again when done."

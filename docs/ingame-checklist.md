@@ -101,8 +101,9 @@ Written and tested outside the game only. Check these first; `/rb status` in a f
 ### Sounds
 
 - [ ] A new profile is silent: "Play sounds" off, every alert's sound None, crit sound None.
-- [ ] A sound list holds the ten game sounds, then class spell sounds ("Mage: Frost Nova" ...), and scrolls with the wheel.
-- [ ] Press Play down the list. Note any that is silent, wrong for its name, or too long. (About 100; do a sample of each class if short of time.)
+- [ ] A sound list holds the ten game sounds, then the combat sounds ("Combat: Sword clash" ...), then class spell sounds ("Mage: Frost Nova" ...), and scrolls with the wheel.
+- [ ] Press Play down the list. Note any that is silent, wrong for its name, or too long. (About 125; do the combat sounds and a sample of each class if short of time.)
+- [ ] The crit sound list starts with None and the starred favourites, "* Sword clash" first. Play each star: every one is heard at once and none is faint next to the others. The weapon sounds are the game's own hit sounds, never played by an addon before here: note any that is silent.
 - [ ] `/rb sounds` turns all sounds on and off; `/rb crit bell` sets and plays the crit sound.
 
 ### Macros
