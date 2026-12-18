@@ -8,11 +8,16 @@ local function say(text) print("|cffc69b6dRageborn|r: " .. text) end
 ns.Say = say
 
 local COMMANDS = {
-    test = function() if ns.Engine then ns.Engine:Test(not ns.Engine:IsTesting()) end end,
+    test = function()
+        if not ns.Engine then return end
+        if ns.Mover and ns.Mover:IsOn() then say(L.MOVE_BUSY) return end       -- move mode shows the alerts itself
+        ns.Engine:Test(not ns.Engine:IsTesting())
+    end,
     move = function()
         if not ns.Mover then return end
         if InCombatLockdown() and not ns.Mover:IsOn() then say(L.ERR_IN_COMBAT) return end     -- as the settings window has it
-        ns.Mover:Toggle(not ns.Mover:IsOn())
+        local why = ns.Mover:Toggle(not ns.Mover:IsOn())
+        if why then say(why) end
     end,
     reset = function()
         if InCombatLockdown() then say(L.ERR_IN_COMBAT) return end      -- as the settings window has it

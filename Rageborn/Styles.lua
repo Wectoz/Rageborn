@@ -488,6 +488,7 @@ local function BuildBar(f, ctx)
     local count = Font(f, 26, -80, 0)           -- over the icon's middle, as large as the icon allows
     count:SetDrawLayer("OVERLAY", 7)
     s.count = count
+    s.noGems = true                             -- the gems every design starts with are never lit here: nothing to move
     local colour, gold = { 1, 1, 1 }, false
     function s.SetColor(r, g, b) colour = { r, g, b }; bar:SetStatusBarColor(unpack(gold and GOLD or colour)) end
     function s.SetTime(rem, dur)

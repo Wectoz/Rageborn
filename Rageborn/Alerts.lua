@@ -269,13 +269,13 @@ function Alerts:Anchor(key)
 end
 
 -- Where the alert's stack gems are, as an offset from the screen centre, for move mode; nil
--- for an alert without charges to count or a design that draws no gems.
+-- for an alert without charges to count or a design that draws no gems (the bar: one number).
 function Alerts:GemsAt(key)
     local def, opt = Data.BY_KEY[key], ns.DB:Alert(key)
     if not (def and def.maxStacks and opt) then return nil end
     self:Frame(key)
     local gems = alerts[key].style.gems
-    if not gems then return nil end
+    if not gems or alerts[key].style.noGems then return nil end
     local scale = math.max(0.1, (opt.size or 1) * (ns.DB:Profile().scale or 1))
     local x, y = self:At(key)
     return x + gems.x * scale + (opt.gemX or 0), y + gems.y * scale + (opt.gemY or 0)

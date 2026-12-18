@@ -17,14 +17,16 @@ ns.Mover = Mover
 local HANDLE_W, HANDLE_H = 150, 22     -- HANDLE_W: where the client can't measure the name
 local HANDLE_MIN = 70
 local GEM_DROP = 28         -- a gems handle sits this far under its gems, so they stay in view
-local SNAP = 8              -- a drag this near a centre line lands on it (Shift: wherever it is let go)
+local SNAP = 6              -- a drag this near a line lands on it (Shift: wherever it is let go)
+local DIM = 0.3             -- the other labels while one is dragged: the alerts behind them show
 local BIG_STEP = 10         -- an arrow key with Shift
-local BAR_W, BAR_H = 470, 112
+local BAR_W, BAR_H = 470, 100         -- BAR_H: where the client can't measure the help text
 local ARROWS = { LEFT = { -1, 0 }, RIGHT = { 1, 0 }, UP = { 0, 1 }, DOWN = { 0, -1 } }
 
 local on, startedTest, reopen = false, false, false
 local handles, gemHandles, watcher = {}, {}, nil
 local bar, guides, picked, before
+local drag                  -- the drag under way: its handle, where both began, the lines it lands on
 
 local function round(v) return math.floor(v + 0.5) end
 local function shift() return IsShiftKeyDown ~= nil and IsShiftKeyDown() and true or false end
@@ -36,6 +38,7 @@ local function movable(key)
     local opt, def = ns.DB:Alert(key), ns.Data.BY_KEY[key]
     local has = def.kind == "lowHealth" or ns.Data.Known(def, ns.Detect.IsKnown) ~= nil
     return has and opt.enabled and opt.onScreen ~= false and ns.Styles.Resolve(opt.style) ~= "vignette"
+        and ns.DB:Profile().enabled ~= false       -- the addon switched off draws nothing, in test mode too
 end
 
 -- Every handle there is: the alerts' in the order of the list, each followed by its gems'.
@@ -46,38 +49,46 @@ local function each(fn)
     end
 end
 
--- The lines a drag snaps to, shown while it is on one: the screen's centre lines for an
--- alert, the alert's own middle for its gems.
-local function showGuides(h)
+-- The lines a drag has landed on, as offsets from the screen centre; nil hides one.
+local function guide(x, y)
     if not guides then return end
-    local opt = h and h.dragging and ns.DB:Alert(h.key)
-    local v = opt and (h.gems and (opt.gemX or 0) == 0 or not h.gems and opt.x == 0)
-    guides.v:SetShown(v and true or false)
-    guides.h:SetShown(opt and not h.gems and opt.y == 0 or false)
-    if v then
+    guides.v:SetShown(x ~= nil)
+    guides.h:SetShown(y ~= nil)
+    if x then
         guides.v:ClearAllPoints()
-        guides.v:SetPoint("TOP", UIParent, "TOP", opt.x or 0, 0)
-        guides.v:SetPoint("BOTTOM", UIParent, "BOTTOM", opt.x or 0, 0)
+        guides.v:SetPoint("TOP", UIParent, "TOP", x, 0)
+        guides.v:SetPoint("BOTTOM", UIParent, "BOTTOM", x, 0)
+    end
+    if y then
+        guides.h:ClearAllPoints()
+        guides.h:SetPoint("LEFT", UIParent, "LEFT", 0, y)
+        guides.h:SetPoint("RIGHT", UIParent, "RIGHT", 0, y)
     end
 end
 
 -- Puts every handle on its alert: on the piece itself where the design stands beside or above
 -- the character (h.ax, h.ay: how far that is from the alert's own place). No handle may lie on
--- another, or the one underneath can't be grabbed: a handle that would is put under the one
--- in its way, h.dy lower. The handle being dragged is left to the mouse.
+-- another or under the bar, where it couldn't be grabbed: a handle that would is put under
+-- what is in its way, h.dy lower. The handle being dragged is left to the mouse.
 local function place()
-    local spots = {}
+    local spots = {}            -- what is taken: middle x, y from the screen centre, width, height
+    if bar then
+        local x, y = bar:GetCenter()
+        if x then spots[1] = { x - UIParent:GetWidth() / 2, y - UIParent:GetHeight() / 2, BAR_W, bar.h } end
+    end
     local function put(h, x, y)
+        x, y = round(x), round(y)       -- on whole steps, so its text is drawn sharp
         local top, again = y, true
         while again do
             again = false
             for _, s in ipairs(spots) do
-                if math.abs(s[1] - x) < (s[3] + h.w) / 2 and math.abs(s[2] - y) < HANDLE_H + 2 then
-                    y, again = s[2] - (HANDLE_H + 2), true
+                local reach = (s[4] + HANDLE_H) / 2 + 2
+                if math.abs(s[1] - x) < (s[3] + h.w) / 2 and math.abs(s[2] - y) < reach then
+                    y, again = math.floor(s[2] - reach), true
                 end
             end
         end
-        spots[#spots + 1] = { x, y, h.w }
+        spots[#spots + 1] = { x, y, h.w, HANDLE_H }
         h.dy = top - y
         h:ClearAllPoints()
         h:SetPoint("CENTER", UIParent, "CENTER", x, y)
@@ -88,7 +99,8 @@ local function place()
             h:SetShown(on and movable(def.key))
             if h:IsShown() then
                 local x, y = ns.Alerts:At(def.key)
-                h.ax, h.ay = ns.Alerts:Anchor(def.key)
+                local ax, ay = ns.Alerts:Anchor(def.key)
+                h.ax, h.ay = round(ax), round(ay)      -- whole steps: a handle let go where it was grabbed moves nothing
                 put(h, x + h.ax, y + h.ay)
             end
         end
@@ -105,39 +117,85 @@ local function place()
     if bar then bar.Refresh() end
 end
 
--- Saves where the handle is as the alert's position (or, for a gems handle, as the gems'
--- offset from where the design puts them). Near a centre line it lands on the line.
-local function save(h)
-    local x, y = h:GetCenter()
-    if not x then return end
-    local opt, free = ns.DB:Alert(h.key), shift()
-    x, y = x - UIParent:GetWidth() / 2, y - UIParent:GetHeight() / 2
-    if h.gems then
-        local gx, gy = ns.Alerts:GemsAt(h.key)
-        if not gx then return end
-        local dx, dy = (opt.gemX or 0) + x - gx, (opt.gemY or 0) + y + GEM_DROP + h.dy - gy
-        if not free and math.abs(dx) <= SNAP then dx = 0 end        -- back under the alert's middle
-        opt.gemX, opt.gemY = round(dx), round(dy)
-    else
-        x, y = x - h.ax, y + h.dy - h.ay
-        if not free then
-            if math.abs(x) <= SNAP then x = 0 end
-            if math.abs(y) <= SNAP then y = 0 end
-        end
-        opt.x, opt.y = round(x), round(y)
+-- The line nearest to v among these, if one is within reach.
+local function nearest(v, lines)
+    local best
+    for _, l in ipairs(lines) do
+        if math.abs(v - l) <= SNAP and (best == nil or math.abs(v - l) < math.abs(v - best)) then best = l end
     end
-    ns.Alerts:Apply(h.key)
-    place()             -- the others may close up, and the bar says where it is now
-    showGuides(h)
+    return best
 end
 
-local function drop(h)
-    if not h.dragging then return end
-    h:StopMovingOrSizing()
-    h:SetScript("OnUpdate", nil)
-    save(h)
-    h.dragging = false
-    showGuides(nil)
+-- A drag begins. What counts from here on is how far the handle has gone, not where it is:
+-- a handle sits beside its alert as often as on it (on its piece, under another handle, held
+-- in by the screen's edge), and none of that may end up in the saved position.
+--   an alert lands on the screen's centre lines and on the other alerts' own lines
+--   gems land under their alert's middle (their offset back at 0)
+local function grab(h)
+    if drag or not on then return end
+    local x, y = h:GetCenter()
+    if not x then return end
+    local opt = ns.DB:Alert(h.key)
+    drag = { h = h, x0 = x, y0 = y, linesX = { 0 }, linesY = { 0 } }
+    if h.gems then
+        local gx = ns.Alerts:GemsAt(h.key)
+        drag.wasX, drag.wasY = opt.gemX or 0, opt.gemY or 0
+        drag.fromX, drag.fromY = drag.wasX, drag.wasY
+        drag.linesY, drag.base = {}, gx - drag.wasX
+    else
+        drag.wasX, drag.wasY = opt.x, opt.y
+        drag.fromX, drag.fromY = ns.Alerts:At(h.key)       -- where it is drawn: it stays under the mouse
+        each(function(o)
+            if o ~= h and not o.gems and o:IsShown() then
+                local other = ns.DB:Alert(o.key)
+                drag.linesX[#drag.linesX + 1], drag.linesY[#drag.linesY + 1] = other.x, other.y
+            end
+        end)
+    end
+    h.dragging = true
+    each(function(o) o:SetAlpha(o == h and 1 or DIM) end)
+    h:StartMoving()
+end
+
+-- The alert (or the gems) follows the handle; the others close up, and the bar says where it is.
+local function follow()
+    local d = drag
+    local x, y = d.h:GetCenter()
+    if not x then return end
+    local mx, my = x - d.x0, y - d.y0
+    local nx, ny, lx, ly = d.wasX, d.wasY, nil, nil         -- back where it began: exactly as it was saved
+    if mx ~= 0 or my ~= 0 then
+        nx, ny = d.fromX + mx, d.fromY + my
+        if not shift() then
+            lx, ly = nearest(nx, d.linesX), nearest(ny, d.linesY)
+            nx, ny = lx or nx, ly or ny
+        end
+        nx, ny = round(nx), round(ny)
+    end
+    guide(lx and (d.base or 0) + lx, ly)
+    local opt = ns.DB:Alert(d.h.key)
+    if d.h.gems then
+        if opt.gemX == nx and opt.gemY == ny then return end
+        opt.gemX, opt.gemY = nx, ny
+    else
+        if opt.x == nx and opt.y == ny then return end
+        opt.x, opt.y = nx, ny
+    end
+    ns.Alerts:Apply(d.h.key)
+    place()
+end
+
+-- The drag ends: with keep, where the handle is now is saved first.
+local function drop(keep)
+    local d = drag
+    if not d then return end
+    if keep then follow() end
+    drag = nil
+    d.h:StopMovingOrSizing()
+    d.h:SetScript("OnUpdate", nil)
+    d.h.dragging = false
+    each(function(o) o:SetAlpha(1) end)
+    guide(nil, nil)
     place()
 end
 
@@ -172,17 +230,20 @@ local function handle(key, gems)
         h.w = type(wide) == "number" and wide > 0 and math.max(HANDLE_MIN, math.ceil(wide) + 16) or HANDLE_W
         h:SetWidth(h.w)
     end
-    function h.Paint(hot) h.edge(picked == h and UI.C.ember or hot and UI.C.ink or UI.C.rule) end
+    function h.Paint(hot)
+        h.edge(picked == h and UI.C.ember or hot and UI.C.ink or UI.C.rule)
+        h:SetFrameLevel(picked == h and 30 or 20)       -- the picked one is drawn over its neighbours
+    end
+    h.Paint(false)
     h:SetScript("OnEnter", function(self) self.Paint(true) end)
     h:SetScript("OnLeave", function(self) self.Paint(false) end)
     h:SetScript("OnMouseDown", function(self) Mover:Pick(self) end)
     h:SetScript("OnDragStart", function(self)
         Mover:Pick(self)
-        self.dragging = true
-        self:StartMoving()
-        self:SetScript("OnUpdate", save)       -- the alert follows the handle
+        grab(self)
+        if drag and drag.h == self then self:SetScript("OnUpdate", follow) end
     end)
-    h:SetScript("OnDragStop", drop)
+    h:SetScript("OnDragStop", function(self) if drag and drag.h == self then drop(true) end end)
     h:Hide()
     return h
 end
@@ -216,26 +277,25 @@ local function buildGuides()
     local f = CreateFrame("Frame", nil, UIParent)
     f:SetAllPoints(UIParent)
     f:SetFrameStrata("HIGH")
+    f:SetFrameLevel(10)         -- under the handles
     guides = { frame = f, v = f:CreateTexture(nil, "OVERLAY"), h = f:CreateTexture(nil, "OVERLAY") }
     local c = UI.C.ember
     guides.v:SetColorTexture(c[1], c[2], c[3], 0.7)
     guides.v:SetWidth(1)
     guides.h:SetColorTexture(c[1], c[2], c[3], 0.7)
     guides.h:SetHeight(1)
-    guides.h:SetPoint("LEFT", UIParent, "LEFT", 0, 0)
-    guides.h:SetPoint("RIGHT", UIParent, "RIGHT", 0, 0)
     guides.v:Hide()
     guides.h:Hide()
 end
 
--- The bar that stands in for the settings window: near the top of the screen, out of the
+-- The bar that stands in for the settings window: at the top of the screen, out of the
 -- alerts' way, and it can be dragged by its red strip.
 local function buildBar()
     local UI = ns.Options.UI
     local C = UI.C
     bar = CreateFrame("Frame", "RagebornMoveBar", UIParent)
     bar:SetSize(BAR_W, BAR_H)
-    bar:SetPoint("TOP", UIParent, "TOP", 0, -90)
+    bar:SetPoint("TOP", UIParent, "TOP", 0, -12)
     bar:SetFrameStrata("DIALOG")
     bar:SetClampedToScreen(true)
     bar:SetMovable(true)
@@ -250,7 +310,7 @@ local function buildBar()
     strip:EnableMouse(true)
     strip:RegisterForDrag("LeftButton")
     strip:SetScript("OnDragStart", function() bar:StartMoving() end)
-    strip:SetScript("OnDragStop", function() bar:StopMovingOrSizing() end)
+    strip:SetScript("OnDragStop", function() bar:StopMovingOrSizing(); place() end)    -- a handle it now covers steps out
     local title = UI.Text(strip, 14, C.ink, true)
     title:SetPoint("LEFT", strip, "LEFT", 10, 0)
     title:SetText(L.MOVE_TITLE)
@@ -258,16 +318,23 @@ local function buildBar()
     where:SetPoint("RIGHT", strip, "RIGHT", -10, 0)
     where:SetJustifyH("RIGHT")
 
-    local help = UI.Text(bar, 12, C.secondary)
-    help:SetPoint("TOPLEFT", bar, "TOPLEFT", 12, -34)
+    local one = UI.Button(bar, 12, 34, 84, L.MOVE_RESET, function() Mover:ResetPicked() end)
+    UI.Button(bar, 102, 34, 84, L.MOVE_RESET_ALL, function() Mover:ResetAll() end)
+    local undo = UI.Button(bar, 192, 34, 76, L.MOVE_UNDO, function() Mover:Undo() end)
+    UI.Button(bar, BAR_W - 12 - 96, 34, 96, L.MOVE_DONE, function() Mover:Finish() end)
+
+    local help = UI.Text(bar, 11, C.secondary)      -- under the buttons: two lines in the window's usual text
+    help:SetPoint("TOPLEFT", bar, "TOPLEFT", 12, -67)
     help:SetWidth(BAR_W - 24)
     help:SetWordWrap(true)
     help:SetText(L.MOVE_HELP)
-
-    local one = UI.Button(bar, 12, 76, 96, L.MOVE_RESET, function() Mover:ResetPicked() end)
-    UI.Button(bar, 114, 76, 96, L.MOVE_RESET_ALL, function() Mover:ResetAll() end)
-    local undo = UI.Button(bar, 216, 76, 76, L.MOVE_UNDO, function() Mover:Undo() end)
-    UI.Button(bar, BAR_W - 12 - 96, 76, 96, L.MOVE_DONE, function() Mover:Finish() end)
+    -- As tall as the help needs in the player's font (measured every time move mode begins).
+    bar.h = BAR_H
+    function bar.Fit()
+        local tall = help:GetStringHeight()
+        bar.h = type(tall) == "number" and tall > 0 and math.ceil(67 + tall + 8) or BAR_H
+        bar:SetHeight(bar.h)
+    end
 
     function bar.Refresh()
         local opt = picked and ns.DB:Alert(picked.key)
@@ -295,7 +362,8 @@ local function buildBar()
         bar:EnableKeyboard(true)
         bar:SetScript("OnKeyDown", function(self, key)
             if locked() then return end
-            local d = on and picked and ARROWS[key]
+            local typing = GetCurrentKeyBoardFocus ~= nil and GetCurrentKeyBoardFocus() ~= nil     -- a text box has the keys
+            local d = on and picked and not drag and not typing and ARROWS[key]
             pcall(self.SetPropagateKeyboardInput, self, not d)
             if d then
                 local step = shift() and BIG_STEP or 1
@@ -317,7 +385,10 @@ local function build()
         watcher:RegisterEvent("PLAYER_REGEN_DISABLED")
         watcher:SetScript("OnEvent", function() Mover:Finish("combat") end)
         ns.DB:OnChange(function()
-            if on and before.profile ~= ns.DB:Profile() then remember() end
+            if on and before.profile ~= ns.DB:Profile() then
+                drop(false)         -- a drag under way was the old profile's: nothing of it goes into this one
+                remember()
+            end
             place()
         end)
         buildGuides()
@@ -328,6 +399,7 @@ local function build()
         if def.maxStacks then gemHandles[def.key] = gemHandles[def.key] or handle(def.key, true) end
     end
     each(function(h) h.Fit() end)
+    bar.Fit()
 end
 
 function Mover:IsOn() return on end
@@ -350,7 +422,7 @@ end
 
 -- Moves the picked alert (or gems) by so many screen units; it stays on the screen.
 function Mover:Nudge(dx, dy)
-    if not (on and picked) then return end
+    if drag or not (on and picked) then return end
     local opt = ns.DB:Alert(picked.key)
     if picked.gems then
         opt.gemX, opt.gemY = (opt.gemX or 0) + dx, (opt.gemY or 0) + dy
@@ -364,11 +436,15 @@ function Mover:Nudge(dx, dy)
 end
 
 -- key: the alert whose handle starts out picked (the alert page's Move button).
+-- Returns nothing when it did as asked, else the reason it could not begin, for the player.
 function Mover:Toggle(want, key)
     want = want and true or false
     if want == on then return end
     if not want then self:Finish() return end
-    if locked() then return end         -- never begun in a fight (the buttons and /rb move say so)
+    if locked() then return L.ERR_IN_COMBAT end         -- never begun in a fight
+    local any = false
+    for _, def in ipairs(ns.Data.ALERTS) do any = any or movable(def.key) end
+    if not any then return L.MOVE_EMPTY end             -- nothing to place: the window stays
     on = true
     build()
     local O = ns.Options
@@ -391,16 +467,13 @@ end
 function Mover:Finish(why)
     if not on then return end
     on = false
-    each(function(h)
-        if h.dragging then drop(h) end       -- let go where it is
-    end)
+    drop(true)                  -- a handle in the hand is let go where it is
     if startedTest then
         ns.Engine:Test(false)
         ns.Engine:Refresh()
     end
     self:Pick(nil)
     place()
-    showGuides(nil)
     if bar.keys and not locked() then pcall(bar.SetPropagateKeyboardInput, bar, true) end
     bar:Hide()
     ns.Say(why == "combat" and L.MOVE_OFF_COMBAT or L.MOVE_OFF)
@@ -414,7 +487,7 @@ end
 
 -- Puts back where everything was when move mode began.
 function Mover:Undo()
-    if not (on and before and before.profile == ns.DB:Profile()) then return end
+    if drag or not (on and before and before.profile == ns.DB:Profile()) then return end
     for key, was in pairs(before.at) do
         local opt = ns.DB:Alert(key)
         opt.x, opt.y, opt.gemX, opt.gemY = was[1], was[2], was[3], was[4]
@@ -422,20 +495,26 @@ function Mover:Undo()
     applyAll()
 end
 
--- The picked alert back to where a new profile has it; picked gems back under their alert.
+-- The picked alert and its gems back to where a new profile has them; picked gems alone
+-- back under their alert.
 function Mover:ResetPicked()
-    if not picked then return end
+    if not picked or drag then return end
     local opt, def = ns.DB:Alert(picked.key), ns.DB.Defaults().alerts[picked.key]
-    if picked.gems then opt.gemX, opt.gemY = def.gemX, def.gemY else opt.x, opt.y = def.x, def.y end
+    if not picked.gems then opt.x, opt.y = def.x, def.y end
+    opt.gemX, opt.gemY = def.gemX, def.gemY
     ns.Alerts:Apply(picked.key)
     place()
 end
 
+-- Every alert that has a handle now; one that is switched off keeps its place.
 function Mover:ResetAll()
+    if drag then return end
     local defaults = ns.DB.Defaults().alerts
     for _, def in ipairs(ns.Data.ALERTS) do
-        local opt, d = ns.DB:Alert(def.key), defaults[def.key]
-        opt.x, opt.y, opt.gemX, opt.gemY = d.x, d.y, d.gemX, d.gemY
+        if movable(def.key) then
+            local opt, d = ns.DB:Alert(def.key), defaults[def.key]
+            opt.x, opt.y, opt.gemX, opt.gemY = d.x, d.y, d.gemX, d.gemY
+        end
     end
     applyAll()
 end

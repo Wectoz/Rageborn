@@ -48,5 +48,8 @@ return {
   b.scripts.OnClick(b, "LeftButton"); assert(toggled == 1 and tested == nil)
   b.scripts.OnClick(b, "RightButton"); assert(tested == true)
   b.scripts.OnClick(b, "RightButton"); assert(tested == false and toggled == 1)
+  ns.Mover = { IsOn = function() return true end }             -- move mode shows the alerts itself: the right click leaves them
+  b.scripts.OnClick(b, "RightButton"); assert(tested == false)
+  b.scripts.OnClick(b, "LeftButton"); assert(toggled == 2); ns.Mover = nil
   b.scripts.OnEnter(b); assert(GameTooltip.calls.AddLine[1] == ns.L.MINIMAP_DRAG); b.scripts.OnLeave(b) end},
 }

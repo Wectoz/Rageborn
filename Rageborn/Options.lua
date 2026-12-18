@@ -611,7 +611,9 @@ local function BuildGeneral()
     Heading(p, 200, 410, 640, L.OPT_PLACEMENT)
     local move = p.Add(Button(p, 200, 434, 128, moveLabel(), function()
         if inCombat() then p.Say(L.ERR_IN_COMBAT, true) return end
-        ns.Mover:Toggle(not ns.Mover:IsOn()); p.Refresh()
+        local why = ns.Mover:Toggle(not ns.Mover:IsOn())
+        if why then p.Say(why, true) return end         -- nothing to move yet: it says so and the window stays
+        p.Refresh()
     end))
     function move.Refresh() move.text:SetText(moveLabel()) end
     p.Add(Button(p, 336, 434, 84, L.OPT_TEST_ALL, toggleTest))
@@ -805,7 +807,9 @@ local function BuildAlert()
     local placeable = function() return style().key ~= "vignette" end
     local move = when(Button(p, 200, 511, 122, moveLabel(), function()
         if inCombat() then p.Say(L.ERR_IN_COMBAT, true) return end
-        ns.Mover:Toggle(not ns.Mover:IsOn(), key()); p.Refresh()       -- this page's alert is the one picked
+        local why = ns.Mover:Toggle(not ns.Mover:IsOn(), key())        -- this page's alert is the one picked
+        if why then p.Say(why, true) return end
+        p.Refresh()
     end), placeable)
     function move.Refresh() move.text:SetText(moveLabel()) end
     when(Button(p, 330, 511, 120, L.OPT_RESET_POS, function() ns.Mover:ResetPosition(key()) end), placeable)

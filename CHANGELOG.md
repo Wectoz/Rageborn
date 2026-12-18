@@ -6,9 +6,10 @@ The release workflow takes the section for the version it builds as the release 
 
 - Moving alerts no longer fights the settings window: press Move and the window steps aside, then comes back when you are done.
 - A small bar takes its place while you move, with Done, Undo, Reset and Reset all. Escape also finishes.
+- Each label now sits on its own alert and is only as wide as its name, so labels no longer pile up or cover each other.
+- A dragged alert snaps to the middle of the screen and into line with your other alerts. Hold Shift to place it freely.
 - Click a label to pick an alert, then use the arrow keys to nudge it one step at a time, or ten with Shift. The bar shows its exact position.
-- A dragged alert snaps to the middle of the screen. Hold Shift to place it freely.
-- Labels no longer sit on top of each other, so every alert can be grabbed.
+- With nothing switched on yet, Move tells you so instead of showing an empty screen.
 
 ## 0.4.2
 

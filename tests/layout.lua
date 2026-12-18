@@ -11,6 +11,9 @@ local STRATA = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULL
 local TAKES_MOUSE = { Button = true, CheckButton = true, Slider = true, EditBox = true }
 local MOUSE_SCRIPTS = { "OnClick", "OnMouseDown", "OnMouseUp", "OnEnter", "OnLeave", "OnDragStart" }
 
+-- The size of the screen in the game's units (a test that wants another, and puts it back).
+function Layout.screen(w, h) SCREEN_W, SCREEN_H = w or 1920, h or 1080 end
+
 function Layout.widget(kind, parent)
     local w = Stub.widget()
     w.kind, w.parent, w.points, w.scale = kind, parent, {}, 1
