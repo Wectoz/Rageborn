@@ -1,12 +1,12 @@
 -- The macro library: its data, and Create against a fake of the game's macro list.
-local inCombat, unknown, mine, made, offHand, bags = false, nil, {}, nil, nil, {}
-local ITEMS = { [10] = { "Worn Buckler", "INVTYPE_SHIELD" }, [11] = { "Rusty Sword", "INVTYPE_WEAPON" } }
+local inCombat, unknown, mine, made, offHand, bags, mainHand = false, nil, {}, nil, nil, {}, nil
+local ITEMS = { [10] = { "Worn Buckler", "INVTYPE_SHIELD" }, [11] = { "Rusty Sword", "INVTYPE_WEAPON" }, [12] = { "Big Axe", "INVTYPE_2HWEAPON" } }
 InCombatLockdown = function() return inCombat end
 IsPlayerSpell = function(id) return id ~= unknown end
 GetNumMacros = function() return 3, #mine end
 GetMacroInfo = function(i) return mine[i - 120] end
 CreateMacro = function(...) made = { ... }; return 121 end
-GetInventoryItemID = function() return offHand end
+GetInventoryItemID = function(_, slot) if slot == 17 then return offHand end return mainHand end
 C_Item = { GetItemInfoInstant = function(id) return id, nil, nil, ITEMS[id][2] end,
            GetItemNameByID = function(id) return ITEMS[id][1] end }
 C_Container = { GetContainerNumSlots = function(bag) return bags[bag] and #bags[bag] or 0 end,
@@ -15,7 +15,8 @@ C_Container = { GetContainerNumSlots = function(bag) return bags[bag] and #bags[
 local ns = Stub.load("Util.lua", {})
 for _, f in ipairs({"Locale.lua", "Data.lua", "Detect.lua", "Bars.lua", "Macros.lua"}) do Stub.load(f, ns) end
 local Macros, Bars, L = ns.Macros, ns.Bars, ns.L
-local function fresh() inCombat, unknown, mine, made, offHand, bags = false, nil, {}, nil, nil, {} end
+local function fresh() inCombat, unknown, mine, made, offHand, bags, mainHand = false, nil, {}, nil, nil, {}, nil end
+local function offered() local n = 0; for _, m in ipairs(Macros.LIST) do if not m.without then n = n + 1 end end return n end
 local function refused(key, err)
   local ok, got = Macros.Create(key)
   assert(ok == false and got == err, tostring(got)); assert(made == nil, "a macro was created")
@@ -24,7 +25,7 @@ end
 return {
 {"every body is at most 255 characters and every name fits the game's 16", function()
   for _, m in ipairs(Macros.LIST) do
-    assert(#m.body + 40 <= 255, m.key)            -- 40: room for a long shield name
+    assert(#m.body + 40 <= 255, m.key)            -- 40: room for long item names; Body checks the real text
     assert(#("RB " .. m.name) <= 16, m.key)
   end end},
 {"on another language's client the bodies use its spell names; a name the client lacks stays English", function()
@@ -44,7 +45,7 @@ return {
   C_Spell = nil
   assert(Macros.Body(Macros.BY_KEY.overpowerAny):find("Battle Stance; Overpower", 1, true)) end},
 {"every body parses to at least one spell", function()
-  for _, m in ipairs(Macros.LIST) do assert(#Bars.MacroSpells(m.body) > 0, m.key) end end},
+  for _, m in ipairs(Macros.LIST) do assert(m.gear or #Bars.MacroSpells(m.body) > 0, m.key) end end},
 {"every macro has a description, every required spell a list, every refusal a text", function()
   for _, m in ipairs(Macros.LIST) do
     assert(rawget(L, "MACRO_" .. m.key), m.key)
@@ -54,11 +55,14 @@ return {
     assert(rawget(L, k), k)
   end end},
 {"Available hides macros with an unknown spell", function()
-  fresh(); assert(#Macros.Available(ns.Detect.IsKnown) == #Macros.LIST)
+  fresh(); assert(#Macros.Available(ns.Detect.IsKnown) == offered())
   unknown = 355                                   -- Taunt
   local list = Macros.Available(ns.Detect.IsKnown)
-  assert(#list == #Macros.LIST - 1)
-  for _, m in ipairs(list) do assert(m.key ~= "tauntMouseover") end end},
+  assert(#list == offered() - 2)
+  for _, m in ipairs(list) do assert(m.key ~= "tauntMouseover" and m.key ~= "tauntAll") end
+  unknown = 20252; local low = {}                 -- Intercept not learned yet: the plain Charge is offered instead
+  for _, m in ipairs(Macros.Available(function(id) return id ~= 20252 and id ~= 20616 and id ~= 20617 end)) do low[m.key] = true end
+  assert(low.chargeOnly and not low.chargeIntercept and not low.interceptAny) end},
 {"a spec tab lists that spec's macros and the ones for every spec", function()
   fresh(); local all, prot = Macros.Available(ns.Detect.IsKnown), Macros.Available(ns.Detect.IsKnown, "prot")
   local seen = {}; for _, m in ipairs(prot) do seen[m.key] = true end
@@ -67,10 +71,11 @@ return {
     for _, s in ipairs(m.spec or {}) do assert(s == "arms" or s == "fury" or s == "prot", m.key) end
   end end},
 {"Charge macros allow Defensive Stance only with the Vanguard talent", function()
-  fresh(); assert(Macros.Body(Macros.BY_KEY.chargeIntercept):find("[stance:1/2,nocombat] Charge", 1, true))
+  fresh(); assert(Macros.Body(Macros.BY_KEY.chargeIntercept):find("[nocombat,stance:1/2] Charge", 1, true))
   unknown = 1310317
   local body = Macros.Body(Macros.BY_KEY.chargeMouseover)
-  assert(body:find("stance:1] Charge", 1, true) and not body:find("<", 1, true) and not body:find("1/2", 1, true)) end},
+  assert(body:find("[nocombat,nostance:1] Battle Stance", 1, true) and not body:find("<", 1, true) and not body:find("1/2", 1, true))
+  assert(body:find("[combat,nostance:3] Berserker Stance", 1, true) and not body:find("/startattack", 1, true)) end},     -- it switches, and leaves your target alone
 {"a macro's icon is its main spell, at the rank the character knows", function()
   fresh(); assert(Macros.IconSpell(Macros.BY_KEY.overpowerAny, ns.Detect.IsKnown) == 11585)
   assert(Macros.IconSpell(Macros.BY_KEY.burst, ns.Detect.IsKnown) == 12328 and Macros.IconSpell(Macros.BY_KEY.rageShout, ns.Detect.IsKnown) == 25289)
@@ -96,4 +101,16 @@ return {
   assert(not made[3]:find("<", 1, true))
   bags = {}; offHand = 10
   assert(select(2, Macros.Body(Macros.BY_KEY.shieldBash)) == nil) end},
+{"a shield macro equips a one-hander too when the character has one, and goes without when not", function()
+  fresh(); offHand = 10
+  assert(not Macros.Body(Macros.BY_KEY.shieldWall):find("16", 1, true))          -- none: the shield alone
+  mainHand = 12; bags = { [1] = { 11 } }
+  local body, why = Macros.Body(Macros.BY_KEY.shieldWall)
+  assert(why == nil and body:find("16 Rusty Sword\n/equipslot [noworn:Shields] 17 Worn Buckler\n", 1, true), body) end},
+{"the weapon swap needs all three items; a body over 255 characters is refused", function()
+  fresh(); offHand = 10; mainHand = 11; refused("weaponSwap", "MACRO_NEEDS_WEAPONS")
+  bags = { [0] = { 12 } }
+  assert(Macros.Create("weaponSwap") == true)
+  assert(made[3] == "#showtooltip Defensive Stance\n/equipslot [mod:shift] 16 Big Axe\n/equipslot [nomod:shift] 16 Rusty Sword\n/equipslot [nomod:shift] 17 Worn Buckler", made[3])
+  made = nil; ITEMS[10][1] = ("Shield of Many Words "):rep(9); refused("weaponSwap", "MACRO_TOO_LONG"); ITEMS[10][1] = "Worn Buckler" end},
 }
