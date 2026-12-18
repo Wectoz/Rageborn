@@ -285,5 +285,14 @@ return {
   local p = A:Preview("sunder", widget(), "bar"); A:Update(100.5, 0.02); assert(seen.SetTime[1] == 10 and seen.SetStacks[1] == 1)
   A:Retarget(p, "lowHealth"); A:Update(100.6, 0.02); assert(seen.SetTime[1] == nil)
   ns.Styles.Call = call end},
+{"the screen-edge design stands at the screen's centre at the profile's size, whatever place and size the alert has for other designs", function()
+  reset(); local o = DB:Alert("sunder")
+  assert(o.y == -330 and o.x ~= 0)                              -- its place in the target row, near the screen's foot
+  o.size = 1.5; A:Apply("sunder")
+  local f = A:Frame("sunder"); assert(f.calls.SetPoint[5] == -330 / 1.5 and f.calls.SetScale[1] == 1.5)
+  o.style = "vignette"; A:Apply("sunder")                       -- icon, time and name would be under the screen's foot there
+  assert(f.calls.SetPoint[4] == 0 and f.calls.SetPoint[5] == 0 and f.calls.SetScale[1] == 1)
+  assert(o.y == -330 and o.size == 1.5)                         -- kept for the design it goes back to
+  o.style = "bar"; A:Apply("sunder"); assert(f.calls.SetPoint[5] == -330 / 1.5 and f.calls.SetScale[1] == 1.5) end},
 
 }

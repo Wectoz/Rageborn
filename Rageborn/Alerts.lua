@@ -100,10 +100,14 @@ local function apply(a)
     if not a.preview then
         a.off = opt.onScreen == false           -- sound and button glow only: nothing is drawn
         if a.info then f:SetShown(not a.off) end
-        local scale = math.max(0.1, (opt.size or 1) * (ns.DB:Profile().scale or 1))
+        -- A design that fills the screen has no place or size of its own (the settings offer
+        -- neither): its icon, time and name stand under the character, not where the alert sits
+        -- for another design (a row near the screen's foot would put them under it).
+        local full = a.style.fullScreen
+        local scale = math.max(0.1, (full and 1 or opt.size or 1) * (ns.DB:Profile().scale or 1))
         f:SetScale(scale)
         f:ClearAllPoints()
-        f:SetPoint("CENTER", UIParent, "CENTER", (opt.x or 0) / scale, ((opt.y or 0) + (a.lift or 0)) / scale)
+        f:SetPoint("CENTER", UIParent, "CENTER", full and 0 or (opt.x or 0) / scale, full and 0 or ((opt.y or 0) + (a.lift or 0)) / scale)
         -- stack gems keep their size on screen whatever the alert's size (Gore Drinker is drawn at 75 %)
         if a.style.gems then
             a.style.gems:SetScale(1 / scale)
