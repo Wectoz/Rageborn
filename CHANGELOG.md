@@ -2,6 +2,12 @@
 
 The release workflow takes the section for the version it builds as the release notes on GitHub and CurseForge. Write it for players.
 
+## 0.4.3
+
+- A profile you export under Profiles is now a short text: a few hundred characters for most setups instead of more than eleven thousand, so it fits in one Discord message. It holds only what you changed from the defaults. Export tells you how long it is.
+- Texts exported by older versions still import, and the new short ones import in 0.4.0 and later.
+- Import no longer needs a name first: without one the new profile is called "Imported". Rageborn then asks whether to use it right away.
+
 ## 0.4.2
 
 - Button glow now works on ConsolePort's controller bar, and on any other action bar addon built on LibActionButton.

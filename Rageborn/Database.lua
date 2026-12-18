@@ -193,9 +193,10 @@ local function changed()
     for _, fn in ipairs(listeners) do fn() end
 end
 
--- A profile that can be used: a table, with everything the defaults have.
-local function repair(name)
-    local db = RagebornDB
+-- A profile that can be used: a table, with everything the defaults have. store: where the
+-- profile is kept when that is not the saved settings (Export works on a copy).
+local function repair(name, store)
+    local db = store or RagebornDB
     if type(db.profiles[name]) ~= "table" then db.profiles[name] = {} end
     -- a marker that is not a number (a file edited by hand) would stop everything below: such a
     -- profile counts as up to date, so nothing the player set is "brought up" a second time
@@ -537,6 +538,10 @@ end
 -- A profile as text: "RB1:" and the table written as (key=value,...), with 'text', numbers,
 -- t and f. Printable ASCII only. Reading it never runs anything: the text is walked letter
 -- by letter, and only what the defaults also have, with the same type, is kept.
+-- The text holds what differs from the defaults (the profile's preset deciding which alerts
+-- are on), so it is short enough to paste into a chat message; reading it fills in the rest,
+-- as it does for a profile saved by an older version. A text with everything in it, as
+-- versions up to 0.4.2 wrote, reads the same way.
 ----------------------------------------------------------------------
 local MAX_IMPORT, MAX_DEPTH = 65536, 8
 local RANGE = { size = { 0.5, 2 }, spread = { 0.5, 2 }, scale = { 0.5, 2 }, opacity = { 0, 1 }, threshold = { 0, 100 },
@@ -623,13 +628,60 @@ local function fit(src, defaults)
     return out
 end
 
+-- What of v its default doesn't already say; nil when that is nothing. A table of plain
+-- values (a colour) goes whole when any of it differs: half a colour laid over another
+-- version's default would be a third colour.
+local function changes(v, default)
+    if type(v) ~= "table" then
+        if v == default then return nil end
+        return v
+    end
+    if type(default) ~= "table" then return v end
+    local out, plain, any = {}, true, false
+    for k, x in pairs(v) do
+        if type(x) == "table" then plain = false end
+        local c = changes(x, default[k])
+        if c ~= nil then out[k], any = c, true end
+    end
+    if not any then return nil end
+    return plain and v or out
+end
+
 -- The profile as text. The settings window's place, size and fonts are not included.
 function DB:Export(name)
-    local profile = RagebornDB.profiles[name or current]
-    if type(profile) ~= "table" then return nil, "ERR_NO_PROFILE" end
-    local shared = {}
-    for k, v in pairs(profile) do if k ~= "window" and k ~= "minimap" then shared[k] = v end end
+    local saved = RagebornDB.profiles[name or current]
+    if type(saved) ~= "table" then return nil, "ERR_NO_PROFILE" end
+    -- a copy, brought up to date first: a profile no character has used since an update still
+    -- has the older version's settings, which the defaults of this one can't be compared with
+    local store = { profiles = { copy = U.DeepCopy(saved) } }
+    repair("copy", store)
+    local profile = store.profiles.copy
+    local defaults = profileDefaults()
+    if isPreset(profile.preset) then applyPreset(defaults, profile.preset) end
+    local shared = changes(profile, defaults) or {}
+    shared.window, shared.minimap = nil, nil
+    -- always said: the preset fills in the alerts the text leaves out, and the marker tells
+    -- the reader that nothing here needs bringing up to date (repair)
+    shared.preset, shared.defaultsV = profile.preset, profile.defaultsV
+    for key, a in pairs(type(shared.alerts) == "table" and shared.alerts or {}) do
+        local whole = profile.alerts[key]
+        if type(a) == "table" and type(whole) == "table" then
+            a.enabled = whole.enabled       -- an alert the text names says whether it is on: repair fills in only the ones it doesn't name
+            if a.opacity ~= nil then a.onScreen = whole.onScreen end    -- repair takes an opacity without it for the old "Show on screen"
+        end
+    end
     return "RB1:" .. pack(shared)
+end
+
+-- A name no profile has: base, else "base 2", "base 3" ...
+function DB:FreeName(base)
+    base = trim(base) or "Profile"
+    local name, n = base, 1
+    while RagebornDB.profiles[name] ~= nil do
+        n = n + 1
+        name = base .. " " .. n
+    end
+    return name
 end
 
 -- Creates a new profile from text made by Export. Never overwrites one.

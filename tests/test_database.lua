@@ -103,6 +103,73 @@ return {
   assert(DB:Import("Wrapped", " " .. text:sub(1, 200) .. "\r\n  " .. text:sub(201) .. "\n") == true)
   assert(same(RagebornDB.profiles.Wrapped.alerts, copy.alerts))
   assert(DB:Export("Copy") == DB:Export()); assert(select(2, DB:Export("Nope")) == "ERR_NO_PROFILE") end},
+{"a shared text holds only what differs from the defaults: short enough for a chat message", function()
+  fresh(nil); assert(DB:Export() == "RB1:(defaultsV=" .. DB:Profile().defaultsV .. ",preset='empty')")
+  DB:ApplyPreset("fury"); assert(DB:Export() == "RB1:(defaultsV=" .. DB:Profile().defaultsV .. ",preset='fury')")
+  -- an alert the text names says whether it is on, even when that is what its preset says
+  local e, o, r = DB:Alert("execute"), DB:Alert("overpower"), DB:Alert("racial")
+  e.size, o.x = 1.5, 120; r.enabled = false
+  local text = DB:Export(); assert(#text < 200, #text)
+  assert(text:find("execute=(enabled=t,size=1.5)", 1, true) and text:find("overpower=(enabled=f,x=120)", 1, true))
+  assert(text:find("racial=(enabled=f)", 1, true) and not text:find("revenge") and not text:find("scale"))
+  -- a colour goes whole; an opacity takes "Show on screen" with it (alone, it reads as the old switch)
+  e.color.g = 0.25; assert(r.onScreen == false); r.opacity = 0.5; text = DB:Export()
+  assert(text:find("color=%(b=[%d%.]+,g=0.25,r=[%d%.]+%)") and text:find("racial=(enabled=f,onScreen=f,opacity=0.5)", 1, true))
+  assert(DB:Import("Copy", text) == true); local copy = RagebornDB.profiles.Copy
+  assert(copy.alerts.racial.onScreen == false and copy.alerts.racial.opacity == 0.5 and copy.alerts.revenge.enabled == false)
+  copy.window, copy.minimap = DB:Profile().window, DB:Profile().minimap; assert(same(copy, DB:Profile())) end},
+{"whatever is changed, export then import gives the profile back, in under 2000 characters", function()
+  local styles, longest = { "square", "ring", "gameArt", "bar", "vignette", "paint:execute_side1" }, 0
+  local seed = 7       -- the same changes at every run: a small generator of its own
+  local function rnd(n) seed = (seed * 1103515245 + 12345) % 2147483648; return math.floor(seed / 65536) % n + 1 end
+  for round = 1, 60 do
+    fresh(nil); DB:ApplyPreset(DB.PRESETS[rnd(#DB.PRESETS)]); local p = DB:Profile()
+    if round % 10 == 0 then p.preset = "aLaterPreset" end
+    for _ = 1, rnd(40) do
+      local a, what = p.alerts[ns.Data.ALERTS[rnd(#ns.Data.ALERTS)].key], rnd(12)
+      if what == 1 then a.enabled = not a.enabled elseif what == 2 then a.x, a.y = rnd(1600) - 800, rnd(800) - 400
+      elseif what == 3 then a.color.g = rnd(100) / 100 elseif what == 4 then a.size = 0.5 + rnd(150) / 100
+      elseif what == 5 then a.opacity = (rnd(101) - 1) / 100 elseif what == 6 then a.onScreen = not a.onScreen
+      elseif what == 7 then a.style = styles[rnd(#styles)] elseif what == 8 then a.glowColor = { r = rnd(100) / 100, g = 0.5, b = 0 }
+      elseif what == 9 then a.showTimer = not a.showTimer elseif what == 10 then a.threshold = rnd(100)
+      elseif what == 11 then a.sound, p.sounds = "bell", true else p.scale, a.side = 0.5 + rnd(150) / 100, "left" end
+    end
+    local text = DB:Export(); longest = math.max(longest, #text); assert(not text:find("[^\33-\126]"))
+    assert(DB:Import("Copy", text) == true, round); local copy = RagebornDB.profiles.Copy
+    copy.window, copy.minimap = p.window, p.minimap; assert(same(copy, p), round); assert(DB:Export("Copy") == text)
+  end
+  assert(longest < 2000, longest) end},
+{"a text with everything in it, as 0.4.2 wrote, still imports; exported again it is short", function()
+  fresh(nil); local f = assert(io.open("tests/fixtures/profile-0.4.2.txt")); local old = f:read("*a"); f:close()
+  assert(#old > 11000 and DB:Import("Old", old) == true); local p = RagebornDB.profiles.Old
+  assert(p.preset == "fury" and p.scale == 1.35 and p.critSound == "bell" and p.sounds == true)
+  local e = p.alerts.execute; assert(e.size == 1.5 and e.x == -212 and e.y == 40 and e.color.g == 0.25 and e.showName == true)
+  assert(p.alerts.overpower.enabled == true and p.alerts.deathWish.glowColor.b == 0.3 and p.alerts.sunder.enabled == false)
+  local text = DB:Export("Old"); assert(#text < 400, #text); assert(DB:Import("Again", text) == true)
+  assert(same(RagebornDB.profiles.Again, p)) end},
+{"a profile no character has used since an update is exported as it would be used", function()
+  -- from the first betas: icon and timer everywhere, rings for cooldowns, gold glows
+  fresh({ profiles = { Old = { scale = 1.2, alerts = { overpower = { enabled = true, showIcon = true, showTimer = true, style = "gameArt" },
+          shieldWall = { enabled = true, style = "ring", x = 35, y = -200 }, revenge = { enabled = false, size = 1.4 } } } }, chars = {} })
+  local before = ns.U.DeepCopy(RagebornDB.profiles.Old)
+  local text = DB:Export("Old"); assert(same(RagebornDB.profiles.Old, before))      -- exporting changes nothing
+  assert(DB:Import("In", text) == true); assert(DB:Use("Old") == true)
+  local old, new = RagebornDB.profiles.Old, RagebornDB.profiles.In
+  new.window, new.minimap = old.window, old.minimap; assert(same(new, old))
+  assert(new.scale == 1.2 and new.alerts.revenge.size == 1.4 and new.alerts.shieldWall.style == "square")
+  -- saved whole before the preset was remembered: the text names the preset it turns out to be
+  local alerts = {}
+  for _, def in ipairs(ns.Data.ALERTS) do alerts[def.key] = { enabled = DB.PRESET_ALERTS.prot[def.key] == true } end
+  fresh({ profiles = { Tank = { defaultsV = 16, alerts = alerts } }, chars = {} })
+  text = DB:Export("Tank"); assert(RagebornDB.profiles.Tank.preset == nil and text:find("preset='prot'", 1, true) and #text < 60, text)
+  assert(DB:Import("In", text) == true and DB:Use("Tank") == true)
+  RagebornDB.profiles.In.window, RagebornDB.profiles.In.minimap = RagebornDB.profiles.Tank.window, RagebornDB.profiles.Tank.minimap
+  assert(same(RagebornDB.profiles.In, RagebornDB.profiles.Tank)) end},
+{"a free name: the one asked for, else numbered", function()
+  fresh(nil); assert(DB:FreeName("Imported") == "Imported" and DB:FreeName(" Imported ") == "Imported")
+  DB:Create("Imported"); assert(DB:FreeName("Imported") == "Imported 2")
+  DB:Create("Imported 2"); assert(DB:FreeName("Imported") == "Imported 3" and DB:FreeName("Bob-Realm") == "Bob-Realm 2")
+  assert(DB:FreeName("") == "Profile" and DB:FreeName(nil) == "Profile") end},
 {"import keeps what it knows, fills the rest, ignores unknown keys and limits numbers", function()
   fresh(nil)
   assert(DB:Import("In", "RB1:(junk=(a=(b=(c=1))),scale=9,sounds=f,alerts=(nope=(size=1),overpower=(size=-3,sound='b%65ll',color=(r=7))))") == true)

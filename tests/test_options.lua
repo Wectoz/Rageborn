@@ -173,6 +173,24 @@ return {
   assert(RagebornDB.profiles.Pasted == nil)
   assert(press(ns.L.OPT_PROFILE_IMPORT) == 1 and RagebornDB.profiles.Pasted.alerts.overpower.enabled == true)
   assert(DB:Current() == "Bob-Realm"); name.GetText, paste.GetText = nil, nil end},
+{"profiles: Import without a name makes 'Imported', then asks whether to use it", function()
+  RagebornDB = nil; DB:Init("Bob-Realm"); DB:ApplyPreset("prot"); DB:Alert("revenge").size = 1.5
+  local text = DB:Export(); O:Select("profiles")
+  local name, paste
+  for _, w in ipairs(made) do
+    if w.kind == "EditBox" and w.calls.SetMaxLetters and not w.calls.SetMultiLine then
+      if w.calls.SetMaxLetters[1] == 40 then name = w elseif not w.scripts.OnTextChanged then paste = w end
+    end
+  end
+  name.GetText = function() return "  " end; paste.GetText = function() return "hello" end; asked = nil
+  assert(press(ns.L.OPT_PROFILE_IMPORT) == 1 and #DB:List() == 1 and asked == nil)      -- not a profile: nothing made, nothing asked
+  paste.GetText = function() return text end
+  assert(press(ns.L.OPT_PROFILE_IMPORT) == 1 and RagebornDB.profiles.Imported.alerts.revenge.size == 1.5)
+  assert(asked and asked.text:find("'Imported'", 1, true) and DB:Current() == "Bob-Realm"); asked = nil     -- asked, not answered
+  assert(press(ns.L.OPT_PROFILE_IMPORT) == 1 and RagebornDB.profiles["Imported 2"] ~= nil and asked.text:find("'Imported 2'", 1, true))
+  combat = true; asked.fn(); combat = false; assert(DB:Current() == "Bob-Realm")       -- nothing changes in combat
+  asked.fn(); asked = nil; assert(DB:Current() == "Imported 2" and DB:Alert("revenge").size == 1.5)
+  DB:Use("Bob-Realm"); name.GetText, paste.GetText = nil, nil end},
 {"the wheel over anything in a scrolled list moves the list", function()
   RagebornDB = nil; DB:Init("Bob-Realm"); O:Open()
   O:Select("gallery", "overpower"); O:Select("macros"); O:Select("consumables"); O:Select("enchanting"); O:Select("profiles")

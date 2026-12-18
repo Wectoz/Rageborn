@@ -1391,14 +1391,21 @@ local function BuildProfiles()
         text = DB:Export(target) or ""
         out:SetText(text)
         out:SetCursorPosition(0)
-        p.Say(L.OPT_PROFILE_EXPORTED)
+        p.Say(L.OPT_PROFILE_EXPORTED:format(#text))
     end))
     p.Add(Button(f, 0, 530, 80, L.OPT_PROFILE_IMPORT, function()
-        local name = typed()
-        if run(DB.Import, name, paste:GetText()) then target = trimmed(name); paste:SetText(""); p.Refresh() end
+        -- the Name box is further up the page, out of sight from here: without a name typed
+        -- there, the profile is called "Imported" ("Imported 2" ...)
+        local name = trimmed(typed())
+        if name == "" then name = DB:FreeName(L.OPT_PROFILE_IMPORTED_NAME) end
+        if not run(DB.Import, name, paste:GetText()) then return end
+        target = name; paste:SetText(""); p.Refresh()
+        p.Say(L.OPT_PROFILE_IMPORTED:format(name))
+        -- made, never switched to by itself: asked, as someone handed a text wants to see it
+        Confirm(L.OPT_PROFILE_IMPORT_USE_ASK:format(name), L.OPT_PROFILE_IMPORT_USE, function() run(DB.Use, name) end)
     end))
     Label(f, 0, 564, 12, C.secondary, L.OPT_PROFILE_SHARE_HELP, 624)
-    f.h = 604
+    f.h = 620
     sf.Sync()
 
     p.statusY = 445
