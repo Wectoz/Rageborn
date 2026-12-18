@@ -289,10 +289,12 @@ local function build()
     panel.hint = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     panel.hint:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 10, 6)
     panel.hint:SetText(L.READY_HINT)
-    -- dragged: where it stands is kept; clicked: closed
-    local dragged = false
-    panel:SetScript("OnDragStart", function(self) dragged = true; self:StartMoving() end)
+    -- dragged: where it stands is kept; clicked: closed. The release that ends a drag is no
+    -- click, whichever of the two the client tells first.
+    local dragging, droppedAt = false, -1
+    panel:SetScript("OnDragStart", function(self) dragging = true; self:StartMoving() end)
     panel:SetScript("OnDragStop", function(self)
+        dragging, droppedAt = false, GetTime()
         self:StopMovingOrSizing()
         local x, y = self:GetCenter()
         if x and y then
@@ -303,7 +305,7 @@ local function build()
         place()
     end)
     panel:SetScript("OnMouseUp", function()
-        if dragged then dragged = false return end
+        if dragging or GetTime() - droppedAt < 0.3 then return end
         Ready:Hide()
     end)
     -- its time is up, or something changed on you while it stands: looked at again, at most
@@ -419,8 +421,9 @@ function Ready:Start()
     local frame = CreateFrame("Frame")
     -- what the events carry is not read: the client may hide it
     local FIRES = { READY_CHECK = true, START_PLAYER_COUNTDOWN = true }
+    -- the last one: an item's name and icon arrive a moment after they are first asked for
     local CHANGES = { UNIT_AURA = true, UNIT_INVENTORY_CHANGED = true, PLAYER_EQUIPMENT_CHANGED = true,
-                      WEAPON_ENCHANT_CHANGED = true, BAG_UPDATE_DELAYED = true }
+                      WEAPON_ENCHANT_CHANGED = true, BAG_UPDATE_DELAYED = true, GET_ITEM_INFO_RECEIVED = true }
     for event in pairs(FIRES) do pcall(frame.RegisterEvent, frame, event) end       -- not every client has every event
     pcall(frame.RegisterEvent, frame, "PLAYER_REGEN_DISABLED")
     for event in pairs(CHANGES) do

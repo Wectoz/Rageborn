@@ -260,11 +260,13 @@ return {
 {"Test shows made-up lines that nothing on you changes; a click closes it, a drag keeps its place", function()
   local opt = fresh(); R:Test()
   local p = panel(); assert(p.shown and R:IsShown() == "test")
-  fire("UNIT_AURA", "player"); Stub.now = Stub.now + 1; p.scripts.OnUpdate(p); assert(R:IsShown() == "test")
+  me.buffs = { [TITANS] = 90 * MIN, [GRIZZLY] = 50 * MIN, [AGILITY] = 50 * MIN }; me.food = 14 * MIN; me.stones[16] = 25 * MIN
+  fire("UNIT_AURA", "player"); Stub.now = Stub.now + 1; p.scripts.OnUpdate(p)
+  assert(R:IsShown() == "test" and p.title.calls.SetText[1] == ns.L.READY_TITLE)     -- you lack nothing: the made-up lines stay
   p.GetCenter = function() return 700, 500 end
-  p.scripts.OnDragStart(p); p.scripts.OnDragStop(p); p.scripts.OnMouseUp(p)
-  assert(opt.x == 200 and opt.y == 100 and p.shown)     -- the release that ends a drag is no click
-  p.scripts.OnMouseUp(p); assert(not p.shown); p.GetCenter = nil end},
+  p.scripts.OnDragStart(p); p.scripts.OnMouseUp(p); p.scripts.OnDragStop(p); p.scripts.OnMouseUp(p)
+  assert(opt.x == 200 and opt.y == 100 and p.shown)     -- the release that ends a drag is no click, told before or after
+  Stub.now = Stub.now + 1; p.scripts.OnMouseUp(p); assert(not p.shown); p.GetCenter = nil end},
 
 D("buffs: the seconds left of each; one that ran out is not there, one without an end lasts", function(Detect)
   Stub.now = 1000

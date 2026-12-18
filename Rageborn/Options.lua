@@ -1133,11 +1133,12 @@ local function BuildReady()
     p.Add(Button(p, 520, 384, 120, L.READY_CHECK_NOW, function() Ready:Run(true) end))
     p.Add(Button(p, 648, 384, 120, L.READY_TEST, function() Ready:Test() end))
     Label(p, 520, 418, 12, C.secondary, L.READY_TEST_HELP, 320)
-    -- a drink, a meal, a stone, another weapon: the lines follow
+    -- a drink, a meal, a stone, another weapon: the lines follow. Not in a fight: buffs change
+    -- all the time there and the game hides them anyway.
     local watch = CreateFrame("Frame", nil, p)
     for _, event in ipairs({ "UNIT_AURA", "UNIT_INVENTORY_CHANGED" }) do pcall(watch.RegisterUnitEvent, watch, event, "player") end
     pcall(watch.RegisterEvent, watch, "BAG_UPDATE_DELAYED")
-    watch:SetScript("OnEvent", function() if p:IsVisible() then p.Refresh() end end)
+    watch:SetScript("OnEvent", function() if p:IsVisible() and not inCombat() then p.Refresh() end end)
     return p
 end
 
