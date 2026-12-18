@@ -77,7 +77,11 @@ local function apply(a)
         end
     end
     local s, c, all = a.style, opt.color, ns.DB:Profile()
-    Styles.Call(s, "SetColor", c.r, c.g, c.b, opt.recolor)
+    -- a sigil piece wears its own colour until the player tints it: its own switch, so the
+    -- alert's game piece (greyed and tinted by default) is left as it was
+    local tint = opt.recolor
+    if Styles.Get(styleKey).family == "sigil" then tint = opt.tintSigil == true end
+    Styles.Call(s, "SetColor", c.r, c.g, c.b, tint)
     local own = Data.BY_KEY[a.key].stackColor       -- the gems' own colour (Gore Drinker: blood red), else the alert's
     if own then Styles.Call(s, "SetStackColor", own[1], own[2], own[3]) else Styles.Call(s, "SetStackColor", c.r, c.g, c.b) end
     Styles.Call(s, "SetPlace", opt.place)
@@ -166,16 +170,23 @@ end
 -- nearest first, and Low health's arcs step outside Execute's.
 local ABOVE, ABOVE_STEP, WIDE = { "interrupt", "victoryRush", "battleShout" }, 96, 1.4
 local function up(a) return a ~= nil and a.info ~= nil and not a.hiddenAt and not a.off end
+-- The art that stands around the character as a game piece does: the alert's own game piece,
+-- or a piece of the sigil set.
+local function artStyle(key)
+    local opt = ns.DB:Alert(key)
+    local def = opt and Styles.Get(opt.style)
+    return def and (def.key == "gameArt" or def.family == "sigil") and def or nil
+end
 local function atHome(key)
     local opt, def = ns.DB:Alert(key), ns.DB.Defaults().alerts[key]
-    return opt and def and opt.x == def.x and opt.y == def.y and opt.style == "gameArt"
+    return opt and def and opt.x == def.x and opt.y == def.y and artStyle(key) ~= nil
 end
 local function arrange()
     local n = 0
     for _, key in ipairs(ABOVE) do
         local a = alerts[key]
         if a then
-            local def = Styles.Get("gameArt")
+            local def = artStyle(key)
             local lift = 0
             if up(a) and atHome(key) and def and not Styles.Sided(def, key) then lift = ABOVE_STEP * n; n = n + 1 end
             if a.lift ~= lift then a.lift = lift; apply(a) end

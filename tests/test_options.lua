@@ -13,7 +13,7 @@ ColorPickerFrame = { SetupColorPickerAndShow = function(_, info) wheel = info en
                      GetColorRGB = function() return 0.2, 0.4, 0.6 end }
 
 local ns = Stub.load("Util.lua", {})
-for _, f in ipairs({"Locale.lua", "Data.lua", "Database.lua", "ArtList.lua", "PaintedList.lua", "Styles.lua",
+for _, f in ipairs({"Locale.lua", "Data.lua", "Database.lua", "ArtList.lua", "PaintedList.lua", "SigilList.lua", "Styles.lua",
                     "Sounds.lua", "Engine.lua", "Alerts.lua", "Glow.lua", "Mover.lua", "Macros.lua", "Consumables.lua", "Options.lua"}) do Stub.load(f, ns) end
 ns.Say = function() end
 local combat = false
@@ -306,7 +306,34 @@ return {
   O:Select("gallery", "overpower", true)                                       -- from the alert's "Browse designs": a click picks
   other.scripts.OnClick(other); assert(DB:Alert("overpower").style == other.style.key and other.current)
   local marked = 0; for _, t in ipairs(tiles) do if t.current then marked = marked + 1 end end; assert(marked == 1)
-  assert(press(ns.L.OPT_ERA_legacy) == 1 and press(ns.L.OPT_ERA_modern) == 1)
+  for _, c in ipairs(ns.Styles.CATEGORIES) do assert(press(ns.L["OPT_CAT_" .. c]) == 1, c) end
+  RagebornDB = nil; DB:Init("Bob-Realm") end},
+{"the gallery has a menu per category; Sigilism lists the alert's own piece first and picking it shows on the alert's page", function()
+  RagebornDB = nil; DB:Init("Bob-Realm"); O:Open(); O:Select("gallery", "execute", true)
+  for _, p in ipairs(ns.SIGIL) do assert(ns.Data.BY_KEY[p.alert], p.alert) end          -- each made for an alert there is
+  local function shownTiles()
+    local list = {}
+    for _, w in ipairs(made) do if rawget(w, "stage") and w.shown then list[#list + 1] = w end end
+    return list
+  end
+  for _, t in ipairs(shownTiles()) do assert(t.style.category == "game", t.style.key) end   -- opens on its current design's menu
+  assert(press(ns.L.OPT_CAT_sigil) == 1)
+  local tiles = shownTiles(); assert(#tiles == #ns.SIGIL)
+  local own, top = nil, math.huge
+  for _, t in ipairs(tiles) do
+    assert(t.style.family == "sigil", t.style.key)
+    local y = -t.calls.SetPoint[5]; if t.style.key == "sigil:execute" then own = y end; top = math.min(top, y)
+  end
+  assert(own == top and own == 22)                                                       -- under the first heading, alone in its row
+  for _, t in ipairs(tiles) do if t.style.key ~= "sigil:execute" then assert(-t.calls.SetPoint[5] > own + 214, t.style.key) end end
+  for _, t in ipairs(tiles) do if t.style.key == "sigil:execute" then t.scripts.OnClick(t) end end
+  assert(DB:Alert("execute").style == "sigil:execute")
+  local named
+  for _, w in ipairs(Stub.regions) do
+    local text = w.calls.SetText and w.calls.SetText[1]
+    if type(text) == "string" and text == "Execute  (" .. ns.L.OPT_CAT_sigil .. ")" then named = true end
+  end
+  assert(named)
   RagebornDB = nil; DB:Init("Bob-Realm") end},
 {"the Rend macro leaves Berserker Stance only, and its text says it stays in Defensive Stance", function()
   assert(ns.Macros.BY_KEY.rendAny.body:find("/cast [stance:3] Battle Stance; Rend", 1, true))

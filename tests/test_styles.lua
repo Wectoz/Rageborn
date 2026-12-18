@@ -11,6 +11,7 @@ CreateFrame = function()
 end
 Stub.load("ArtList.lua", ns)
 Stub.load("PaintedList.lua", ns)
+Stub.load("SigilList.lua", ns)
 missing[ns.ART[2][1]] = true
 Stub.load("Styles.lua", ns)
 local Styles = ns.Styles
@@ -163,7 +164,7 @@ return {
   assert(not pcall(Styles.Register, {key = "nobuild", family = "shape"})) end},
 {"List puts the alert's own game piece first, shape styles next, the other game art last", function()
   local seenGame = false
-  assert(Styles.List()[1].key == "gameArt" and Styles.List("overpower", "legacy")[1].key == "gameArt")
+  assert(Styles.List()[1].key == "gameArt" and Styles.List("overpower", "game")[1].key == "gameArt")
   for _, d in ipairs(Styles.List()) do
     if d.key == "gameArt" then elseif d.family == "game" then seenGame = true else assert(not seenGame, d.key .. " after game art") end
   end
@@ -191,7 +192,7 @@ return {
 {"every game piece has a class with a name; the gallery lists the warrior's first, each class together", function()
   for _, a in ipairs(ns.ART) do assert(rawget(ns.L, "CLASS_" .. a[3]), a[2]) end
   local seen, last, first = {}, nil, nil
-  for _, d in ipairs(Styles.List("overpower", "legacy")) do
+  for _, d in ipairs(Styles.List("overpower", "game")) do
     if d.class then
       first = first or d.class
       if d.class ~= last then assert(not seen[d.class], d.class .. " listed twice"); seen[d.class] = true; last = d.class end
@@ -214,33 +215,64 @@ return {
     end
     assert(sides >= 2 and tops >= 1, key)
   end end},
-{"List for an alert: its own painted art, other painted, shapes, game art", function()
-  local rank, lastRank = {own = 1, painted = 2, shape = 3, game = 4}, 0
-  local own = 0
+{"List for an alert: the art made for it (sigil, then painted), the art made for others, shapes, game art", function()
+  local rank, lastRank = {own = 1, others = 2, shape = 3, game = 4}, 0
+  local own, firstOwn = 0, nil
   for _, d in ipairs(Styles.List("overpower")) do
     if d.key ~= "gameArt" then      -- the alert's own game piece comes first, before the ranks
-      local r = d.family == "painted" and (d.alert == "overpower" and rank.own or rank.painted) or rank[d.family]
+      local r = d.alert and (d.alert == "overpower" and rank.own or rank.others) or rank[d.family]
       assert(r >= lastRank, d.key); lastRank = r
-      if r == 1 then own = own + 1 end
+      if r == 1 then own = own + 1; firstOwn = firstOwn or d.key end
     end
   end
-  assert(own >= 3 and lastRank == 4) end},
+  assert(own >= 4 and lastRank == 4 and firstOwn == "sigil:overpower") end},
 {"List without an alert still lists everything once", function()
   local seen = {}
   for _, d in ipairs(Styles.List()) do assert(not seen[d.key], d.key); seen[d.key] = true end
   assert(seen["paint:legacy_overpower_side1"] and seen.ring and seen.gameArt)
   -- the modern set is not shipped
   assert(not seen["paint:overpower_side1"] and not Styles.Get("paint:overpower_side1")) end},
-{"every design is in one menu: shapes and each alert's own game piece modern, the other game art legacy", function()
-  local n = {modern = 0, legacy = 0}
+{"every design is in exactly one gallery menu, its family's, and every menu has a name and designs", function()
+  local n, total = {}, 0
+  for _, c in ipairs(Styles.CATEGORIES) do n[c] = 0; assert(rawget(ns.L, "OPT_CAT_" .. c), c) end
   for _, d in ipairs(Styles.List()) do
-    n[d.era] = n[d.era] + 1
-    if d.family == "shape" then assert(d.era == "modern", d.key) end
-    if d.family == "game" then assert(d.era == "legacy", d.key) end
+    assert(n[d.category] and d.category == d.family, d.key)
+    n[d.category] = n[d.category] + 1
   end
-  for _, p in ipairs(ns.PAINTED) do assert(Styles.Get("paint:" .. p.file).era == (p.legacy and "legacy" or "modern"), p.file) end
-  assert(#Styles.List("overpower", "modern") == n.modern and #Styles.List("overpower", "legacy") == n.legacy)
-  for _, d in ipairs(Styles.List("overpower", "legacy")) do assert(d.era == "legacy", d.key) end end},
+  for _, c in ipairs(Styles.CATEGORIES) do
+    local list = Styles.List("overpower", c)
+    assert(#list == n[c] and n[c] > 0, c); total = total + #list
+    for _, d in ipairs(list) do assert(d.category == c, d.key) end
+  end
+  assert(total == #Styles.List("overpower")) end},
+{"the sigil set is registered from its list: one piece per alert, every file a 32-bit TGA of its layout's size", function()
+  assert(#ns.SIGIL == 10)
+  for _, p in ipairs(ns.SIGIL) do
+    local d = Styles.Get("sigil:" .. p.alert); assert(d and d.family == "sigil" and d.alert == p.alert and d.label == p.label, p.file)
+    assert(d.sides == (p.layout == "sides") and not d.canPlace, p.file)
+    assert(p.scale > 0.3 and p.scale <= 1 and #p.color == 3, p.file)
+    local f = assert(io.open("Rageborn/Media/Art/" .. p.file .. ".tga", "rb"), p.file .. " missing")
+    local h = f:read(18); local len = f:seek("end"); f:close()
+    local w, hh = h:byte(13) + h:byte(14) * 256, h:byte(15) + h:byte(16) * 256
+    local want = ({sides = {256, 512}, top = {512, 256}})[p.layout]
+    assert(h:byte(3) == 2 and h:byte(17) == 32 and w == want[1] and hh == want[2] and len == 18 + w * hh * 4, p.file)
+  end end},
+{"a sigil piece is drawn solid at its own smaller size, in its own colour until Tint is on, and is not turned", function()
+  local entry; for _, p in ipairs(ns.SIGIL) do if p.alert == "execute" then entry = p end end
+  local s = build("sigil:execute", "execute")
+  assert(s.left.calls.SetBlendMode[1] == "BLEND" and s.SetPlace == nil)
+  local size = s.left.calls.SetSize
+  assert(math.abs(size[1] - 128 * entry.scale) < 0.01 and math.abs(size[2] - 256 * entry.scale) < 0.01)
+  assert(s.left.calls.SetPoint[4] == -150 and s.right.calls.SetPoint[4] == 150)                -- where a game piece stands
+  s.SetColor(0.1, 0.2, 0.3, false); local c = s.left.calls.SetVertexColor
+  assert(c[1] == entry.color[1] and c[2] == entry.color[2] and c[3] == entry.color[3])
+  assert(s.left.calls.SetDesaturated[1] == false)
+  s.SetColor(0.1, 0.2, 0.3, true); c = s.right.calls.SetVertexColor; assert(c[1] == 0.1 and c[2] == 0.2 and c[3] == 0.3)
+  s.Animate(nil, 0); assert(s.left.calls.SetAlpha[1] == 1)
+  local low = build("sigil:lowHealth", "lowHealth"); low.Animate(nil, 0)
+  assert(math.abs(low.left.calls.SetAlpha[1] - 0.55) < 1e-9)                                   -- the faint one
+  local top = build("sigil:interrupt", "interrupt"); local ts = top.left.calls.SetSize
+  assert(ts[1] > ts[2] and top.left.calls.SetPoint[5] == 130 and top.right.calls.SetShown[1] == false) end},
 {"stacks on a game piece: the whole piece stays, a gem per stack under the character, a used one emptied", function()
   local s, f = build("gameArt", "enrage")
   local function gems() local on, lit = 0, 0 for _, sl in ipairs(s.gems.slots) do if sl.on then on = on + 1; if sl.lit then lit = lit + 1 end end end return on, lit end

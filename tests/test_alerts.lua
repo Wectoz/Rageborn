@@ -7,7 +7,7 @@ local channel
 PlaySound = function(kit, ch) played[#played + 1] = kit; channel = ch end
 
 local ns = Stub.load("Util.lua", {})
-for _, f in ipairs({"Locale.lua", "Data.lua", "Database.lua", "ArtList.lua", "PaintedList.lua", "Styles.lua",
+for _, f in ipairs({"Locale.lua", "Data.lua", "Database.lua", "ArtList.lua", "PaintedList.lua", "SigilList.lua", "Styles.lua",
                     "Sounds.lua", "Alerts.lua"}) do Stub.load(f, ns) end
 local A, DB = ns.Alerts, ns.DB
 -- sounds are off in a new profile; these tests turn them on
@@ -215,6 +215,13 @@ return {
   DB:Alert("battleShout").y = 40; A:Apply("battleShout"); A:OnAlert("interrupt", false); A:OnAlert("interrupt", true, { spellID = 6552 })
   assert(math.abs(y("battleShout") - 40) < 0.001)                                   -- moved by hand: where it was put
   for _, key in ipairs({"battleShout", "interrupt"}) do A:OnAlert(key, false) end
+  reset(); DB:Alert("battleShout").style, DB:Alert("interrupt").style = "sigil:battleShout", "sigil:interrupt"   -- the sigil set's top pieces too
+  A:Apply("battleShout"); A:Apply("interrupt")
+  A:OnAlert("interrupt", true, { spellID = 6552 }); A:OnAlert("battleShout", true, { spellID = 6673 })
+  assert(math.abs(y("interrupt")) < 0.001 and math.abs(y("battleShout") - 96) < 0.001)
+  DB:Alert("interrupt").style = "ring"; A:Apply("interrupt"); A:OnAlert("battleShout", false); A:OnAlert("battleShout", true, { spellID = 6673 })
+  assert(math.abs(y("battleShout")) < 0.001)                                        -- a plain shape is not in the way
+  for _, key in ipairs({"battleShout", "interrupt"}) do A:OnAlert(key, false) end
   reset(); A:Apply("lowHealth"); A:Apply("execute")
   local seen, call = {}, ns.Styles.Call
   ns.Styles.Call = function(st, m, v, ...) if m == "SetSpread" then seen[#seen + 1] = v end return call(st, m, v, ...) end
@@ -222,6 +229,17 @@ return {
   A:OnAlert("execute", true, { spellID = 5308 }); assert(math.abs(seen[#seen] - 1.4) < 0.001)      -- Low health's arcs outside Execute's
   A:OnAlert("execute", false); assert(seen[#seen] == 1)
   A:OnAlert("lowHealth", false)
+  ns.Styles.Call = call end},
+
+{"a sigil piece wears its own colour, whatever the game piece's grey-and-tint says, until its own Tint is on", function()
+  reset(); local o = DB:Alert("execute")
+  assert(o.recolor == true and o.tintSigil == false)        -- Execute's game piece is greyed and tinted by default
+  local tint, call = {}, ns.Styles.Call
+  ns.Styles.Call = function(st, m, ...) if m == "SetColor" then tint[#tint + 1] = select(4, ...) end return call(st, m, ...) end
+  A:Apply("execute"); assert(tint[#tint] == true)                                   -- the game piece: as before
+  o.style = "sigil:execute"; A:Apply("execute"); assert(tint[#tint] == false)       -- the sigil: its own colour
+  o.tintSigil = true; A:Apply("execute"); assert(tint[#tint] == true)
+  o.style = "gameArt"; o.recolor = false; A:Apply("execute"); assert(tint[#tint] == false)   -- and the sigil's Tint is not the game piece's
   ns.Styles.Call = call end},
 
 }

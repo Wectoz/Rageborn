@@ -5,7 +5,7 @@ UIParent.GetWidth = function() return 1000 end
 UIParent.GetHeight = function() return 800 end
 
 local ns = Stub.load("Util.lua", {})
-for _, f in ipairs({"Locale.lua", "Data.lua", "Database.lua", "ArtList.lua", "PaintedList.lua", "Styles.lua",
+for _, f in ipairs({"Locale.lua", "Data.lua", "Database.lua", "ArtList.lua", "PaintedList.lua", "SigilList.lua", "Styles.lua",
                     "Sounds.lua", "Engine.lua", "Alerts.lua", "Mover.lua"}) do Stub.load(f, ns) end
 ns.Say = function() end
 local knows = {}      -- spell IDs the character lacks

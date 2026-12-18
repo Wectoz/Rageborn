@@ -66,5 +66,20 @@ drawn by ASTRA 6.3 from the owner's style references: `sigil_astra.py` (Pillow a
 own [NOTES.md](sigil/NOTES.md), kept as it wrote them. This is its third draft
 ([brief-draft3.md](sigil/brief-draft3.md)): draft 1's rich linework, bent around the character
 the way draft 2 was. Draft 1 (`sigil_draft1.py`, liked but upright) and draft 2
-(`sigil_draft2.py`, curved but rejected as too plain) are kept for reference. The set is not in the addon yet and has not been seen in game.
+(`sigil_draft2.py`, curved but rejected as too plain) are kept for reference.
+
+The set is in the addon as the design family `sigil`, one piece per alert, shown in the Gallery
+under **Sigilism**. `tools/make_sigil.py` renders ASTRA's masters into
+`Rageborn/Media/Art/sigil_<alert>.tga` and writes `Rageborn/SigilList.lua`. The owner found
+draft 3 "a bit too large, blocking the screen", so each piece is drawn about a quarter smaller
+than ASTRA's sheet (Execute 0.92 instead of 1.25) at ASTRA's distance from the character, with
+its fine lines thickened to survive the smaller size. A piece wears its role's colour (amber,
+steel, blood or scarlet) until the player ticks Tint, which is a setting of its own
+(`tintSigil`), so the game art's grey-and-tint default does not leak into it. It has not been
+seen in game.
+
+The Gallery sorts designs into four categories (`Styles.CATEGORIES`): Game art, Sigilism,
+Painted and Shapes. Every preview in the settings window stands in a dark forest scene around
+a warrior figure (`tools/gen_stage.py` writes `Media/Textures/stage.tga` and `figure.tga`),
+taken from ASTRA's contact sheet because the owner liked how the designs read on it.
 An earlier sketch drawn without ASTRA was rejected by the owner and removed.

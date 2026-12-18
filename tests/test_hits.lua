@@ -17,7 +17,7 @@ ACCEPT, CANCEL = "Accept", "Cancel"
 ColorPickerFrame = { SetupColorPickerAndShow = function() end, GetColorRGB = function() return 1, 1, 1 end }
 
 local ns = Stub.load("Util.lua", {})
-for _, f in ipairs({"Locale.lua", "Data.lua", "Database.lua", "ArtList.lua", "PaintedList.lua", "Styles.lua",
+for _, f in ipairs({"Locale.lua", "Data.lua", "Database.lua", "ArtList.lua", "PaintedList.lua", "SigilList.lua", "Styles.lua",
                     "Sounds.lua", "Engine.lua", "Alerts.lua", "Glow.lua", "Mover.lua", "Macros.lua", "Consumables.lua", "Options.lua"}) do Stub.load(f, ns) end
 ns.Say = function() end
 ns.Detect = setmetatable({ IsKnown = function() return true end, InCombat = function() return false end },

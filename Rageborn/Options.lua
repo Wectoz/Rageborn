@@ -693,15 +693,19 @@ local function BuildAlert()
     local firstLook = #p.controls + 1       -- the appearance controls: greyed out when nothing is drawn
     -- Painted art keeps its own colours until one is picked on the wheel: picking turns Tint
     -- on, cancelling the wheel puts Tint back as it was.
+    -- (The sigil set has a Tint of its own, off until asked for: an alert's game piece is
+    -- greyed and tinted by default, and a sigil must not inherit that.)
     local getColour, setColour = colour("color")
+    local function tintField() return style().family == "sigil" and "tintSigil" or "recolor" end
     local tintBefore
     local swatch = p.Add(Swatch(p, 200, 210, L.OPT_COLOUR, getColour, function(r, g, b, cancelled)
-        if cancelled then opt().recolor = tintBefore
-        elseif style().family == "painted" then opt().recolor = true end
+        if cancelled then opt()[tintField()] = tintBefore
+        elseif style().family == "painted" or style().family == "sigil" then opt()[tintField()] = true end
         setColour(r, g, b)
     end))
-    function swatch.onOpen() tintBefore = opt().recolor end
+    function swatch.onOpen() tintBefore = opt()[tintField()] end
     when(Check(p, 290, 210, 64, L.OPT_TINT, field("recolor")), function() return style().family == "painted" end)
+    when(Check(p, 290, 210, 64, L.OPT_TINT, field("tintSigil")), function() return style().family == "sigil" end)
     -- game art always takes the colour; greying it first lets a strongly coloured piece take it
     when(Check(p, 290, 210, 64, L.OPT_GREY, field("recolor")), function() return style().family == "game" end)
     local sided = function() return Styles.Sided(style(), key()) end
@@ -819,7 +823,7 @@ local function BuildAlert()
         timer.Able(o.onScreen and not everywhere("timerAll"))
 
         local st = style()
-        styleName:SetText((st.label or st.key) .. "  (" .. L["OPT_ERA_" .. st.era] .. ")")
+        styleName:SetText((st.label or st.key) .. "  (" .. L["OPT_CAT_" .. st.category] .. ")")
         p.Say(st.key ~= o.style and L.OPT_DESIGN_GONE:format(st.label or st.key) or nil)
         if not previews[d.key] then
             previews[d.key] = ns.Alerts:Preview(d.key, stage.world)
@@ -843,7 +847,6 @@ end
 
 ---------------------------------------------------------------- Gallery
 local TILE, TILE_GAP_X, TILE_GAP_Y, PER_ROW = 190, 28, 12, 3       -- a tile is TILE wide, TILE + 24 tall
-local ERAS = { "modern", "legacy" }
 
 local function BuildGallery()
     local p = Page(L.OPT_LIBRARY, L.OPT_GALLERY)
@@ -857,10 +860,10 @@ local function BuildGallery()
     local forAlert = p.Add(Dropdown(p, 290, 101, 222, alertItems, key, function(k) Options:Select("gallery", k) end))
     local back = p.Add(Button(p, 200, 101, 70, L.OPT_BACK, function() Options:Select("alert", key()) end))
     local pickLabel = Label(p, 282, 106, 13, C.ink, L.OPT_PICK_DESIGN)
-    -- two menus: Buttons (era "modern": the shapes) and Procs (era "legacy": all the art); the one in use is underlined
-    local era, eraFor, tabs = "modern", nil, {}
-    for i, e in ipairs(ERAS) do
-        local tab = p.Add(Button(p, 532 + (i - 1) * 96, 101, 90, L["OPT_ERA_" .. e], function() era = e; p.Refresh() end))
+    -- a menu per category of design (Styles.CATEGORIES); the one in use is underlined
+    local era, eraFor, tabs = Styles.CATEGORIES[1], nil, {}
+    for i, e in ipairs(Styles.CATEGORIES) do
+        local tab = p.Add(Button(p, 522 + (i - 1) * 77, 101, 73, L["OPT_CAT_" .. e], function() era = e; p.Refresh() end))
         local line = tab:CreateTexture(nil, "OVERLAY")
         line:SetColorTexture(C.ember[1], C.ember[2], C.ember[3], 1)
         line:SetPoint("BOTTOMLEFT", tab, "BOTTOMLEFT", 0, 0); line:SetPoint("BOTTOMRIGHT", tab, "BOTTOMRIGHT", 0, 0)
@@ -923,7 +926,7 @@ local function BuildGallery()
         p.title:SetText(picking and ns.Alerts:Name(d.key) or L.OPT_GALLERY)
         if eraFor ~= key() then              -- a newly chosen alert opens on the menu its design is in
             eraFor = key()
-            era = Styles.Get(Styles.Resolve(ns.DB:Alert(key()).style)).era
+            era = Styles.Get(Styles.Resolve(ns.DB:Alert(key()).style)).category
         end
         for e, line in pairs(tabs) do line:SetShown(e == era) end
         if shownFor ~= key() .. era then     -- lay the tiles out for this alert and menu
@@ -933,13 +936,16 @@ local function BuildGallery()
             local y, n, family = 0, 0, nil
             local pitchX, pitchY = TILE + TILE_GAP_X, TILE + 24 + TILE_GAP_Y
             for _, style in ipairs(Styles.List(key(), era)) do
-                local section = style.class or style.family       -- game pieces: a heading per class
+                -- game pieces: a heading per class. Art made for one alert each: this alert's
+                -- own first, under its own heading, then the rest.
+                local made = style.alert and (style.alert == key() and "OWN" or "OTHERS")
+                local section = made or style.class or style.family
                 if section ~= family then
                     if family then y = y + 24 + pitchY * math.ceil(n / PER_ROW) end
                     family, n = section, 0
                     -- a heading for whatever family the catalog has, known here or not
-                    heads[family] = heads[family]
-                        or Heading(child, 0, 0, 626, rawget(L, (style.class and "CLASS_" or "OPT_FAMILY_") .. family) or family)
+                    heads[family] = heads[family] or Heading(child, 0, 0, 626,
+                        rawget(L, (made and "OPT_MADE_" or style.class and "CLASS_" or "OPT_FAMILY_") .. family) or family)
                     At(heads[family], child, 0, y, 626, 18):Show()
                 end
                 local t = tiles[style.key] or tile(style)

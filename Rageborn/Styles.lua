@@ -9,8 +9,10 @@ local ADDON, ns = ...
 --   family "shape"  drawn from our own white textures (Media\Textures), tinted in game
 --   family "game"   the game's own proc overlay art, by file ID, offered only when this
 --                   client has the file
--- Each style also has an era, the gallery menu it is listed in: "legacy" (the game's own
--- art and our painted art in the old-game look) or "modern" (everything else).
+--   family "sigil"  the cyber sigilism set (Media\Art, SigilList.lua): white art made for one
+--                   alert each, tinted in game, curved around the character or arched above
+-- Each style also has a category, the gallery menu it is listed in (Styles.CATEGORIES): its
+-- family.
 --
 -- A style is one builder: build(frame, ctx) -> style. frame is BASE_W x BASE_H, centred on
 -- the alert. ctx = { key = alert key, icon = texture }. The style object may have:
@@ -55,7 +57,7 @@ function Styles.Register(def)
     assert(type(def) == "table" and type(def.key) == "string", "style needs a key")
     assert(type(def.build) == "function", "style " .. def.key .. " needs a builder")
     assert(not byKey[def.key], "style " .. def.key .. " registered twice")
-    def.era = def.era or (def.family == "game" and "legacy" or "modern")
+    def.category = def.category or def.family
     catalog[#catalog + 1] = def
     byKey[def.key] = def
 end
@@ -85,23 +87,31 @@ function Styles.Get(key)
     return nil
 end
 
--- For the gallery: the alert's own game piece, the alert's own painted art, the other painted
--- art (only the legacy set is shipped), the shape styles, then the rest of the game art. Without an alert the painted art is simply first.
--- era ("modern" | "legacy") keeps only that gallery menu's designs.
+-- The gallery's menus, in the order of their tabs.
+Styles.CATEGORIES = { "game", "sigil", "painted", "shape" }
+
+-- For the gallery: the alert's own game piece, the art made for this alert (sigil, then
+-- painted), the art made for other alerts, the shape styles, then the rest of the game art.
+-- Without an alert the made-for art is simply first.
+-- category (one of Styles.CATEGORIES) keeps only that gallery menu's designs.
 local ART_CLASSES = { "WARRIOR", "GENERIC", "DEATHKNIGHT", "DRUID", "HUNTER", "MAGE", "MONK", "PALADIN", "PRIEST",
                       "ROGUE", "SHAMAN", "WARLOCK" }
-function Styles.List(alertKey, era)
+function Styles.List(alertKey, category)
     local list = {}
     local function take(test)
         for _, def in ipairs(catalog) do
-            if usable(def) and (era == nil or def.era == era) and test(def) then list[#list + 1] = def end
+            if usable(def) and (category == nil or def.category == category) and test(def) then list[#list + 1] = def end
         end
     end
     -- the alert's own game piece, its default. Not offered to an alert without one: it would
     -- draw the fallback shield there.
     take(function(d) return d.key == "gameArt" and (alertKey == nil or Styles.OWN_ART[alertKey] ~= nil) end)
-    take(function(d) return d.family == "painted" and alertKey ~= nil and d.alert == alertKey end)
-    take(function(d) return d.family == "painted" and (alertKey == nil or d.alert ~= alertKey) end)
+    for _, family in ipairs({ "sigil", "painted" }) do
+        take(function(d) return d.family == family and alertKey ~= nil and d.alert == alertKey end)
+    end
+    for _, family in ipairs({ "sigil", "painted" }) do
+        take(function(d) return d.family == family and (alertKey == nil or d.alert ~= alertKey) end)
+    end
     take(function(d) return d.family == "shape" end)
     for _, class in ipairs(ART_CLASSES) do     -- the warrior's own first, then the plain arcs
         take(function(d) return d.family == "game" and d.key ~= "gameArt" and d.class == class end)
@@ -748,10 +758,14 @@ local ARCH = { 0, 1, 1, 1, 0, 0, 1, 0 }           -- a quarter turn clockwise: t
 local TURN_LEFT = { 1, 0, 0, 0, 1, 1, 0, 1 }      -- a quarter turn the other way: the foot points right
 local TURN_RIGHT = { 1, 1, 0, 1, 1, 0, 0, 0 }     -- TURN_LEFT mirrored: the foot points left
 
+-- entry.blend, entry.w and entry.h, entry.color (white art: its own colour, until the alert's
+-- Tint is on), entry.alpha (drawn that much fainter) and entry.fixed (not turned to another
+-- place) are what the sigil set adds to the painted art's builder.
 local function BuildPainted(entry)
     local file = ART .. entry.file
     local own = entry.layout == "sides" and "sides" or "top"
-    local w, h = SIZE[entry.layout][1], SIZE[entry.layout][2]
+    local w, h = entry.w or SIZE[entry.layout][1], entry.h or SIZE[entry.layout][2]
+    local strength = (entry.color and 1 or PAINT_ALPHA) * (entry.alpha or 1)
     return function(f, ctx)
         local s = Base(f, ctx, { icon = 36, timerY = -150, nameY = -168, hintX = 0, hintY = -120, stackY = -96 })
         s.icon:SetPoint("CENTER", f, "CENTER", 0, -120)   -- under the character's feet, off by default
@@ -760,7 +774,7 @@ local function BuildPainted(entry)
         local left, right = Tex(f, file, w, h, "ARTWORK"), Tex(f, file, w, h, "ARTWORK")
         local art = { left, right }
         s.left, s.right = left, right
-        for _, t in ipairs(art) do t:SetBlendMode("ADD") end
+        for _, t in ipairs(art) do t:SetBlendMode(entry.blend or "ADD") end
         local place, side, spread, pw, ph = own, "both", 1, w, h
         local function layout()
             local pair, turned = place == "sides", place ~= own
@@ -775,18 +789,22 @@ local function BuildPainted(entry)
         end
         layout()
         function s.SetColor(r, g, b, recolor)
-            if not recolor then r, g, b = 1, 1, 1 end
+            if entry.color then
+                if not recolor then r, g, b = entry.color[1], entry.color[2], entry.color[3] end
+            elseif not recolor then r, g, b = 1, 1, 1 end
             for _, t in ipairs(art) do
-                t:SetDesaturated(recolor == true)
+                t:SetDesaturated(recolor == true and not entry.color)
                 t:SetVertexColor(r, g, b)
             end
         end
-        function s.SetPlace(p) place = (p == "sides" or p == "top") and p or own; layout() end
+        if not entry.fixed then
+            function s.SetPlace(p) place = (p == "sides" or p == "top") and p or own; layout() end
+        end
         function s.SetSides(v) side = v or "both"; layout() end
         function s.SetSpread(k) spread = k or 1; layout() end
         function s.Animate(_, t)      -- steady light, breathing in size like the game's overlays
             local grow = 1 + 0.08 * breathe(t - pi / 2 / (2 * pi), 2 * pi)
-            for _, tex in ipairs(art) do tex:SetSize(pw * grow, ph * grow); tex:SetAlpha(PAINT_ALPHA) end
+            for _, tex in ipairs(art) do tex:SetSize(pw * grow, ph * grow); tex:SetAlpha(strength) end
         end
         return s
     end
@@ -794,7 +812,20 @@ end
 
 for _, entry in ipairs(ns.PAINTED or {}) do
     Styles.Register({ key = "paint:" .. entry.file, family = "painted", label = entry.label,
-        era = entry.legacy and "legacy" or nil,
         alert = entry.alert, layout = entry.layout, file = ART .. entry.file,
         sides = entry.layout == "sides", canPlace = true, build = BuildPainted(entry) })
+end
+
+----------------------------------------------------------------------
+-- Cyber sigilism: white art made for one alert each, drawn like a game piece
+----------------------------------------------------------------------
+-- A side piece is a game piece's 128 x 256 (a top piece 256 x 128) times the entry's scale, at
+-- the same place; drawn solid in its own colour, not as light, so it reads on a bright sky.
+for _, entry in ipairs(ns.SIGIL or {}) do
+    local top = entry.layout == "top"
+    local k = entry.scale or 1
+    Styles.Register({ key = "sigil:" .. entry.alert, family = "sigil", label = entry.label,
+        alert = entry.alert, layout = entry.layout, file = ART .. entry.file, sides = not top,
+        build = BuildPainted({ file = entry.file, layout = entry.layout, blend = "BLEND", fixed = true,
+            w = (top and 256 or 128) * k, h = (top and 128 or 256) * k, color = entry.color, alpha = entry.alpha }) })
 end

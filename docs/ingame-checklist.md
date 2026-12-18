@@ -65,16 +65,21 @@ Written and tested outside the game only. Check these first; `/rb status` in a f
 - [ ] The left list shows only alerts the warrior knows, grouped. Every page has one line under its name starting "Press now", "Active effect", "Reminder", "On the target" or "Warning".
 - [ ] With `/rb test` on, change every control: enabled, show on screen, colour, tint, size, opacity, spread, side, icon, name, timer, sound + Play, combat only, stance hint, glow, glow kind, glow colour. The preview follows, and so does the real alert.
 - [ ] **Colour** opens the game's colour wheel; picking recolours the art live and ticks Tint; Cancel puts it back; unticking Tint returns the art's own colours.
-- [ ] The design's menu shows after its name, e.g. "Overpower: sides 1 (Legacy)".
+- [ ] The design's category shows after its name, e.g. "Overpower: sides 1 (Painted)" or "Execute (Sigilism)".
+- [ ] The preview stands in a dark forest around a warrior figure, and the art sits around the figure as it does around your character.
+- [ ] On a Sigilism design, Tint is off and the piece has its own colour; picking a colour ticks Tint, unticking returns its own colour, and going back to the game art leaves that art's colour as it was.
 - [ ] Threshold sliders exist on Battle Shout, Low health, Demo Shout: pull, Sunder and Rage dump, and nowhere else.
 - [ ] Racial ability (under Defensives): "Show on screen" is off and the appearance controls are greyed.
 - [ ] Gore Drinker and Enrage are under Procs (only with the talent) and their pages have no Button glow section.
 
 ### Gallery
 
-- [ ] Browse designs opens the Gallery for that alert; **Modern** and **Legacy** switch the list and the one in use is underlined; an alert opens on the menu its design is in.
+- [ ] Browse designs opens the Gallery for that alert; **Game art**, **Sigilism**, **Painted** and **Shapes** switch the list, all four tabs fit on the row, and the one in use is underlined; an alert opens on the category its design is in.
+- [ ] Sigilism and Painted list "Made for this alert" first, then "Made for other alerts"; every piece can be picked on any alert.
+- [ ] Every tile shows its design in the forest scene around the warrior figure.
+- [ ] The ten Sigilism pieces draw (no green squares), curve around the character, are sharp rather than blurred, and do not cover the middle of the screen. Interrupt, Victory Rush and Battle Shout sit above the head and stack upwards when up together.
 - [ ] The grid scrolls; clicking a tile changes the design and moves the highlight.
-- [ ] Legacy painted art (Overpower, Revenge, Victory Rush, Battle Shout) is bright at 100 % opacity and dims with the slider.
+- [ ] Painted art (Overpower, Revenge, Victory Rush, Battle Shout) is bright at 100 % opacity and dims with the slider.
 - [ ] Painted art sits around and above the character, never over it.
 - [ ] Each shape draws on one alert: Ring, Side arcs, Pulsing frame, Bar, Screen edges. Four game arts draw.
 

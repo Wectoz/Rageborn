@@ -11,7 +11,8 @@ LIFT=180
 # Textures need power-of-two sizes; the addon draws them at the source's proportions.
 set -e
 cd "$(dirname "$0")/.."
-OUT=Rageborn/Media/Art; mkdir -p "$OUT"; rm -f "$OUT"/*.tga
+# The cyber sigilism set (sigil_*.tga) lives there too and is written by tools/make_sigil.py.
+OUT=Rageborn/Media/Art; mkdir -p "$OUT"; find "$OUT" -name '*.tga' ! -name 'sigil_*' -delete
 TMP=$(mktemp -d); LIST="$TMP/list"; : > "$LIST"
 conv() { # src file alert layout w h label [extra list fields] [lift: see png2tga.py]
   cat > "$TMP/p.html" <<HTML

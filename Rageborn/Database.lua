@@ -113,6 +113,7 @@ local function alertDefaults(def, x)
         x = x, y = centred and 0 or GROUP_Y[def.group] or 0, spread = 1,
         gemX = 0, gemY = art and GEM_Y[def.key] or 0,   -- the stack gems' own place: an offset from where the design puts them
         side = ART_SIDE[def.key] or "both", recolor = art and ART_GREY[def.key] or false,   -- two-sided art: which side; painted art: tint it
+        tintSigil = false,                -- sigil art: wear the alert's colour instead of the piece's own
         place = "auto",                   -- painted art: "auto" (as designed) | "sides" | "top"
         -- only the effect; profile.iconAll / timerAll switch the icon / timer on everywhere
         showIcon = ICON_SHAPE[style] or false, showName = false,
