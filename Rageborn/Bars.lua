@@ -23,6 +23,10 @@ Bars.PATTERNS = {
     { "Bartender4", "BT4Button%d", 180 },
     { "ElvUI", "ElvUI_Bar%dButton%d", 12, 15 },
 }
+-- Bars whose buttons have no fixed names (ConsolePort's controller bar names them after the
+-- binding) are found through LibActionButton, which keeps a list of every button it made.
+-- That also covers Bartender4 and ElvUI (its own copy), and any other bar built on it.
+Bars.LIBRARIES = { "LibActionButton-1.0", "LibActionButton-1.0-ElvUI" }
 
 local found = {}            -- { button, spell = name shown, macro = { [name] = true } }
 local allButtons = {}       -- every bar button there is, whatever it holds
@@ -88,10 +92,13 @@ local function spellName(id)
 end
 
 -- The action slot a button shows now: Blizzard's template (EllesmereUI and Dominos use it)
--- keeps it in .action, LibActionButton (Bartender4, ElvUI) in ._state_action.
+-- keeps it in .action, LibActionButton (Bartender4, ElvUI, ConsolePort) in ._state_action.
+-- A LibActionButton button can hold a spell of its own instead of a slot (_state_type "spell").
 local function slotOf(button)
     local slot = U.Clean(button.action)
-    if type(slot) ~= "number" then slot = U.Clean(button._state_action) end
+    local kind = U.Clean(button._state_type)
+    if type(kind) ~= "string" then kind = nil end
+    if type(slot) ~= "number" and (kind == nil or kind == "action") then slot = U.Clean(button._state_action) end
     if type(slot) ~= "number" then slot = tonumber((U.Call(button.GetAttribute, button, "action"))) end
     return slot
 end
@@ -116,17 +123,31 @@ end
 
 local function scan()
     found, allButtons = {}, {}
+    local seen = {}
+    local function add(button)
+        if type(button) ~= "table" or seen[button] then return end
+        seen[button] = true
+        allButtons[#allButtons + 1] = button
+        local slot = slotOf(button)
+        local spell, macro
+        if slot then spell, macro = read(slot)
+        elseif U.Clean(button._state_type) == "spell" then spell = spellName(U.Clean(button._state_action)) end
+        if spell or macro then found[#found + 1] = { button = button, spell = spell, macro = macro } end
+    end
     for _, p in ipairs(Bars.PATTERNS) do
         for bar = 1, p[4] or 1 do
-            for i = 1, p[3] do
-                local button = _G[p[4] and p[2]:format(bar, i) or p[2]:format(i)]
-                if type(button) == "table" then allButtons[#allButtons + 1] = button end
-                local slot = type(button) == "table" and slotOf(button)
-                if slot then
-                    local spell, macro = read(slot)
-                    if spell or macro then found[#found + 1] = { button = button, spell = spell, macro = macro } end
-                end
-            end
+            for i = 1, p[3] do add(_G[p[4] and p[2]:format(bar, i) or p[2]:format(i)]) end
+        end
+    end
+    for _, name in ipairs(Bars.LIBRARIES) do
+        local lib = type(LibStub) == "table" and U.Call(LibStub.GetLibrary, LibStub, name, true)
+        local all = type(lib) == "table" and U.Call(lib.GetAllButtons, lib)
+        if type(all) == "table" then
+            -- in a fixed order, so the same bars light the same way every time
+            local list = {}
+            for button in pairs(all) do if type(button) == "table" and not seen[button] then list[#list + 1] = button end end
+            table.sort(list, function(a, b) return tostring((U.Call(a.GetName, a))) < tostring((U.Call(b.GetName, b))) end)
+            for _, button in ipairs(list) do add(button) end
         end
     end
 end

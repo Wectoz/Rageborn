@@ -5,6 +5,11 @@ written, but no line was ticked as it went, so the whole list is still open. Wha
 lets an addon read in a fight is in `docs/probe-results.md`. Tick a line when it works; write what you saw next to one that doesn't. Parts 1 and 2 need no
 fighting; do them first, because an error at load makes the rest pointless.
 
+## Controller bars (unseen in the client)
+
+- [ ] With ConsolePort and its action bar: an alert lights the button on the controller bar that casts the spell, and only that one.
+- [ ] Bartender4 or ElvUI still glow once per button, not twice.
+
 ## Everything off on install (unseen in the client)
 
 - [ ] A character that never ran Rageborn: no alert, glow or sound anywhere; one chat line on login says everything starts off and points to `/rb`. The next login doesn't say it again.
