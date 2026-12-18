@@ -128,6 +128,17 @@ Written and tested outside the game only. Check these first; `/rb status` in a f
 - [ ] Items marked "unconfirmed on Forever" (R.O.I.D.S., Ground Scorpok Assay, Gordok Green Grog, Rumsey Rum): tell me if you know they can or can't be had.
 - [ ] The lists hold Forever's items (Elixir of the Grizzly, Frenzy Potions ...).
 
+### Trinkets
+
+- [ ] Library has a Trinkets row between Enchanting and Profiles, and all six Library rows fit above the window's lower edge.
+- [ ] The page opens on your own spec's tab; Arms, Fury and Protection tabs show Mortal Strike, Bloodthirst and Shield Slam icons.
+- [ ] Every row has an icon and the trinket's name; none shows a question mark or stays blank (a blank one doesn't exist on this client: tell me which).
+- [ ] What it gives fits on its line without being cut off, and so does "86% wear it" on the right.
+- [ ] Hovering a row shows the game's tooltip. Compare a few with the note beside the name: they should agree.
+- [ ] A click opens where the trinket comes from; a long source wraps onto a second line without running into the next row.
+- [ ] A trinket you wear or carry shows its share in bright text; putting one on or taking it off updates the page by itself.
+- [ ] Tell me where a source is wrong or a trinket can't be had on your faction (Rune of the Guard Captain, Cleansed Vilebranch Medallion, Highborne Research Tablet).
+
 ### Profiles
 
 - [ ] The page scrolls; the status line and Reset stay put.
