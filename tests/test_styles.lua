@@ -412,5 +412,37 @@ return {
   s.Animate(0, 0.75); assert(math.abs(s.left.calls.SetAlpha[1] - 0.8) < 0.001 and s.left.calls.SetSize[1] == 128)
   local v = build("vignette", "lowHealth"); v.Animate(0, 0.25); assert(math.abs(v.host.calls.SetAlpha[1] - 0.28) < 0.001)
   v.Animate(0, 0.75); assert(math.abs(v.host.calls.SetAlpha[1] - 0.18) < 0.001) end},
+{"icon, timer, name, stacks and stance hint never land on each other, in any design", function()
+  -- the screen's edge has them too, under the character (it had no icon at all)
+  local v = build("vignette", "lowHealth")
+  assert(v.icon and #v.parts.icon == 1 and v.icon.calls.SetPoint[5] == -120 and v.timer.calls.SetPoint[5] == -150)
+  -- top and bottom of each part, as placed; the hint's place is its last SetPoint
+  local function span(region, h) local y = region.calls.SetPoint[5]; return y + h / 2, y - h / 2 end
+  for _, key in ipairs({"ring", "square", "arcs", "frame", "vignette", "gameArt", "paint:legacy_overpower_side1", "sigil:goreDrinker"}) do
+    local s = build(key, "goreDrinker")
+    s.SetPart("icon", true); s.SetStacks(3, 3)
+    local parts = {}
+    local iconTop, iconFoot = span(s.icon, s.icon.calls.SetSize[2])
+    local onIcon = s.timer.calls.SetPoint[5] == s.icon.calls.SetPoint[5]       -- the time is written over the icon
+    if not onIcon then parts[#parts + 1] = { "timer", span(s.timer, 16) } end
+    parts[#parts + 1] = { "icon", iconTop, iconFoot }
+    parts[#parts + 1] = { "name", span(s.name, 12) }
+    parts[#parts + 1] = { "gems", s.gems.y + 11, s.gems.y - 11 }              -- the lit gem; the socket's rim may touch
+    for i = 1, #parts do
+      for j = i + 1, #parts do
+        local a, b = parts[i], parts[j]
+        assert(a[3] >= b[2] or b[3] >= a[2], key .. ": " .. a[1] .. " over " .. b[1])
+      end
+    end
+    -- the stance hint stands beside the icon, never on it
+    s.SetHint("stance")
+    local hx, hy = s.hint.calls.SetPoint[4], s.hint.calls.SetPoint[5]
+    local ix = s.icon.calls.SetPoint[4]
+    local apart = math.abs(hx - ix) >= (s.icon.calls.SetSize[1] + 26) / 2 - 12 or hy - 13 >= iconTop - 12 or hy + 13 <= iconFoot
+    assert(apart, key .. ": the stance hint covers the icon")
+  end
+  -- painted art without its icon: the hint keeps the icon's place under the character
+  local s = build("paint:legacy_overpower_side1", "overpower"); s.SetPart("icon", false); s.SetHint("stance")
+  assert(s.hint.calls.SetPoint[4] == 0) end},
 
 }

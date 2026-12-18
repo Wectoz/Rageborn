@@ -295,8 +295,10 @@ function Engine:Evaluate(key, now)
     if def.kind ~= "lowHealth" and #spells == 0 then last[key] = false; return false end
     if testing then
         local left = 10 - (now % 10)
-        return true, { spellID = spells[1], remaining = left, expires = now + left, duration = 10, test = true,
-                       stacks = Data.DemoStacks(def, left) }
+        local info = { spellID = spells[1], test = true, stacks = Data.DemoStacks(def, left) }
+        -- the show's timer only where the alert has one in a fight
+        if Data.Timed(def) then info.remaining, info.expires, info.duration = left, now + left, 10 end
+        return true, info
     end
     if opt.combatOnly and ns.Detect.InCombat() ~= true then
         if def.kind == "reminder" then observeShout(def, false) end

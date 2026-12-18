@@ -338,4 +338,43 @@ return {
 {"the Rend macro leaves Berserker Stance only, and its text says it stays in Defensive Stance", function()
   assert(ns.Macros.BY_KEY.rendAny.body:find("/cast [stance:3] Battle Stance; Rend", 1, true))
   assert(ns.L.MACRO_rendAny:find("Defensive Stance", 1, true) and not ns.L.MACRO_rendAny:find("any stance", 1, true)) end},
+{"the alert page says so when a setting can't be seen or heard: sounds off, a tint the same as the design's own", function()
+  RagebornDB = nil; DB:Init("Bob-Realm")
+  local function says(text)
+    for _, r in ipairs(Stub.regions) do
+      local t = r.calls.SetText
+      if t and type(t[1]) == "string" and t[1]:find(text, 1, true) then return true end
+    end
+    return false
+  end
+  local L = ns.L
+  -- the tick box with this label that is on the page now (Tint has one per kind of art)
+  local function shownBox(label)
+    for _, w in ipairs(made) do
+      if rawget(w, "tick") and w.shown and w.text.calls.SetText[1] == label then return w end
+    end
+  end
+  local o = DB:Alert("overpower"); O:Open(); O:Select("alert", "overpower")
+  assert(DB:Profile().sounds == false and not says(L.OPT_SOUND_MUTED))
+  o.sound = "bell"; O:Select("alert", "overpower"); assert(says(L.OPT_SOUND_MUTED))       -- picked, but every sound is off
+  DB:Profile().sounds = true; O:Select("alert", "overpower"); assert(not says(L.OPT_SOUND_MUTED))
+  -- low health in a fight: the game hides your health, so its sound can't play there
+  DB:Alert("lowHealth").sound = "bell"; O:Select("alert", "lowHealth"); assert(says(L.OPT_SOUND_LOW_HEALTH))
+  DB:Alert("lowHealth").sound = "none"; O:Select("alert", "lowHealth"); assert(not says(L.OPT_SOUND_LOW_HEALTH))
+  -- Tint on a sigil: Revenge's sigil is amber and so is the alert's colour, so ticking it changes nothing to see
+  local r = DB:Alert("revenge"); r.style = "sigil:revenge"; O:Select("alert", "revenge")
+  assert(ns.Styles.Get(r.style).family == "sigil" and r.tintSigil == false and not says(L.OPT_TINT_SAME))
+  local tint = shownBox(L.OPT_TINT); tint.scripts.OnClick(tint)
+  assert(r.tintSigil == true and r.recolor == true and says(L.OPT_TINT_SAME))              -- the sigil's own switch (the game piece's grey is left alone), and the hint
+  r.color.r, r.color.g, r.color.b = 0.2, 0.4, 0.9; O:Select("alert", "revenge"); assert(not says(L.OPT_TINT_SAME))
+  tint.scripts.OnClick(tint); assert(r.tintSigil == false)
+  -- Tint on painted art is the other switch
+  r.style, r.recolor = "paint:legacy_overpower_side1", false; O:Select("alert", "revenge")
+  tint = shownBox(L.OPT_TINT); tint.scripts.OnClick(tint); assert(r.recolor == true and r.tintSigil == false)
+  RagebornDB = nil; DB:Init("Bob-Realm") end},
+{"the Timer box is greyed for an alert that has no time to count", function()
+  RagebornDB = nil; DB:Init("Bob-Realm"); O:Open()
+  O:Select("alert", "execute"); assert(rawget(box(ns.L.OPT_TIMER), "on") == false)
+  O:Select("alert", "overpower"); assert(rawget(box(ns.L.OPT_TIMER), "on") == true)
+  O:Select("alert", "lowHealth"); assert(rawget(box(ns.L.OPT_TIMER), "on") == false and rawget(box(ns.L.OPT_ICON), "on") == true) end},
 }

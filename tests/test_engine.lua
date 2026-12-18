@@ -400,7 +400,7 @@ T("Test mode shows every enabled alert the character has, and nothing disabled",
   DB:Alert("rend").enabled = false; E:Test(true)
   for _, d in ipairs(ns.Data.ALERTS) do
     local s, i = E:Evaluate(d.key, 3); assert(s == (d.key ~= "rend"), d.key)
-    if s then assert(i.duration == 10 and i.remaining > 0 and i.remaining <= 10, d.key) end
+    if s and ns.Data.Timed(d) then assert(i.duration == 10 and i.remaining > 0 and i.remaining <= 10, d.key) end
   end
   E:Test(false); assert(E:Evaluate("execute", 3) == false) end),
 T("the Overpower window opened by a dodge closes when the target changes", function()
@@ -504,4 +504,10 @@ D("Afflictions: a ..._MECHANIC kind counts as the kind itself", function(Detect)
                       GetActiveLossOfControlData = function(i) return { locType = kinds[i] } end }
   local set = Detect.Afflictions(); C_LossOfControl = nil
   assert(set.FEAR and set.STUN and set.SAP and not set.FEAR_MECHANIC) end),
+T("test mode counts down only where the alert has time to count in a fight", function()
+  E:Test(true)
+  local s, i = E:Evaluate("overpower", 3); assert(s and i.expires == 10 and i.duration == 10 and i.remaining == 7)
+  s, i = E:Evaluate("execute", 3); assert(s and i.test and i.expires == nil and i.duration == nil)
+  s, i = E:Evaluate("lowHealth", 3); assert(s and i.expires == nil)
+  s, i = E:Evaluate("sunder", 3); assert(s and i.expires == 10 and i.stacks == 2) end),
 }

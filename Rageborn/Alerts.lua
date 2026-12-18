@@ -21,13 +21,47 @@ local NO_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 
 local alerts, previews = {}, {}
 
+-- An alert that is no spell of its own has its own icon.
+local OWN_ICON = { lowHealth = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01" }
+
 local function spellIcon(id)
     return U.SpellTexture(id) or NO_ICON
 end
 
-local function highestSpell(key)
-    local spells = Data.BY_KEY[key].spells
-    return spells and spells[#spells]
+-- The spell an alert stands for when the engine names none (a settings preview, test mode): the
+-- rank this character knows, else the highest one the client has (a list may hold ranks or other
+-- races' spells that this client or character lacks). Low health: the defensive it points at.
+local function ownSpell(key)
+    local def = Data.BY_KEY[key]
+    local isKnown = ns.Detect and ns.Detect.IsKnown
+    if def.defensives then
+        for _, other in ipairs(def.defensives) do
+            local id = isKnown and Data.Known(Data.BY_KEY[other], isKnown)
+            if id then return id end
+        end
+        return nil
+    end
+    local spells = def.spells or {}
+    local id = isKnown and Data.Known(def, isKnown)
+    if id then return id end
+    for i = #spells, 1, -1 do
+        if U.SpellTexture(spells[i]) then return spells[i] end
+    end
+    return spells[#spells]
+end
+
+-- What an alert shows for a spell: that spell's icon and name, else its own. Never a question
+-- mark where there is something to show, never an empty name.
+local function iconOf(key, id)
+    return U.SpellTexture(id) or U.SpellTexture(ownSpell(key)) or OWN_ICON[key] or NO_ICON
+end
+local function nameOf(key, id)
+    return U.SpellName(id) or U.SpellName(ownSpell(key)) or Alerts:Name(key)
+end
+
+-- What a preview tells its design: the alert's spell, and a 10 s loop where it has time to count.
+local function previewInfo(key, stacks)
+    return { spellID = ownSpell(key), duration = Data.Timed(Data.BY_KEY[key]) and 10 or nil, stacks = stacks }
 end
 
 local function new(key, parent, preview)
@@ -50,7 +84,7 @@ local function apply(a)
         local body = CreateFrame("Frame", nil, f)
         body:SetSize(Styles.BASE_W, Styles.BASE_H)
         body:SetPoint("CENTER", f, "CENTER", 0, 0)
-        local style = Styles.Get(styleKey).build(body, { key = a.key, icon = spellIcon(highestSpell(a.key)) })
+        local style = Styles.Get(styleKey).build(body, { key = a.key, icon = iconOf(a.key) })
         if a.preview and style.host then          -- a full-screen style stays inside its preview
             style.host:SetAllPoints(f)
             style.host:SetFrameStrata(f:GetFrameStrata())
@@ -99,8 +133,8 @@ local function showInfo(a, info)
     if a.shownInfo == info then return end
     a.shownInfo = info
     local s = a.style
-    Styles.Call(s, "SetIcon", spellIcon(info.spellID))
-    Styles.Call(s, "SetName", U.SpellName(info.spellID) or "")
+    Styles.Call(s, "SetIcon", iconOf(a.key, info.spellID))
+    Styles.Call(s, "SetName", nameOf(a.key, info.spellID))
     local def = Data.BY_KEY[a.key]
     local most = def.maxStacks or def.cap         -- what the effect can hold: Gore Drinker 3, Sunder 5
     Styles.Call(s, "SetStacks", info.stacks, most, def.cap ~= nil and (info.stacks or 0) >= def.cap)
@@ -156,8 +190,8 @@ function Alerts:Update(now, elapsed)
             local left = 10 - (now - a.since) % 10
             local stacks = Data.DemoStacks(Data.BY_KEY[a.key], left)
             -- a new count is new info (drawn once, not every frame)
-            if stacks ~= a.info.stacks then a.info = { spellID = a.info.spellID, duration = 10, stacks = stacks } end
-            a.info.expires = now + left
+            if stacks ~= a.info.stacks then a.info = previewInfo(a.key, stacks) end
+            a.info.expires = a.info.duration and now + left or nil
             draw(a, a.info, now, elapsed, 1)
         else
             a.since = nil
@@ -233,19 +267,16 @@ function Alerts:OnAlert(key, shown, info)
     if came then arrange() end
 end
 
--- The alert's icon for lists: its spell or talent as this character knows it.
-local OWN_ICON = { lowHealth = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01" }
+-- The alert's icon for lists: its own, or its spell or talent as this character knows it.
 function Alerts:Icon(key)
-    local def = Data.BY_KEY[key]
-    return OWN_ICON[key] or spellIcon(def and Data.Known(def, ns.Detect.IsKnown) or highestSpell(key))
+    return OWN_ICON[key] or iconOf(key)
 end
 
 -- What the player calls the alert: its own text when it has one, else its spell's name.
 function Alerts:Name(key)
     local own = rawget(ns.L, "ALERT_" .. key)
     if own then return own end
-    local id = highestSpell(key)
-    return U.SpellName(id) or key
+    return U.SpellName(ownSpell(key)) or key
 end
 
 -- Where the alert's stack gems are, as an offset from the screen centre, for move mode; nil
@@ -282,7 +313,7 @@ end
 function Alerts:Preview(key, parent, style)
     local a = new(key, parent, true)
     a.fixedStyle = style
-    a.info = { spellID = highestSpell(key), duration = 10 }
+    a.info = previewInfo(key)
     a.frame.alert = a
     previews[#previews + 1] = a
     apply(a)
@@ -295,7 +326,7 @@ function Alerts:Retarget(frame, key)
     local a = frame.alert
     if a.key == key then return end
     a.key, a.since = key, nil       -- its 10 s loop starts over: no half-faded first look
-    a.info = { spellID = highestSpell(key), duration = 10 }
+    a.info = previewInfo(key)
     apply(a)
 end
 

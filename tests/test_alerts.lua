@@ -241,5 +241,49 @@ return {
   o.tintSigil = true; A:Apply("execute"); assert(tint[#tint] == true)
   o.style = "gameArt"; o.recolor = false; A:Apply("execute"); assert(tint[#tint] == false)   -- and the sigil's Tint is not the game piece's
   ns.Styles.Call = call end},
+{"every alert has an icon and a name wherever it is drawn: the rank the character knows, else the highest the client has", function()
+  reset()
+  local gone = { [1672] = true }      -- a rank this client lacks: neither name nor icon
+  C_Spell = { GetSpellName = function(id) if not gone[id] then return "spell" .. id end end,
+              GetSpellTexture = function(id) if not gone[id] then return "icon" .. id end end }
+  ns.Detect = { IsKnown = function(id) return id == 20589 or id == 6552 or id == 12975 end }   -- a gnome with Pummel and Last Stand
+  local seen, call = {}, ns.Styles.Call
+  ns.Styles.Call = function(st, m, ...) seen[m] = { ... }; return call(st, m, ...) end
+  local function preview(key, st) seen = {}; A:Preview(key, widget(), st); A:Update(100.5, 0.02); return seen.SetIcon[1], seen.SetName[1] end
+  for _, d in ipairs(ns.Data.ALERTS) do
+    for _, st in ipairs({"ring", "bar", "vignette", "gameArt", "sigil:execute"}) do
+      local icon, name = preview(d.key, st)
+      assert(icon and icon ~= "Interface\\Icons\\INV_Misc_QuestionMark", d.key .. ": no icon in " .. st)
+      assert(name and name ~= "", d.key .. ": no name in " .. st)
+    end
+  end
+  assert(preview("racial") == "icon20589")                    -- your own race's, not the last in the list
+  assert(preview("interrupt") == "icon6552")                  -- the one you know
+  local icon, name = preview("lowHealth"); assert(icon == "icon12975" and name == "spell12975")   -- the defensive it points at
+  -- in a fight and in test mode alike: the engine names the ready defensive, or nothing at all
+  DB:Alert("lowHealth").style = "ring"; A:Apply("lowHealth")
+  seen = {}; A:OnAlert("lowHealth", true, { test = true }); A:Update(100.6, 0.02)
+  assert(seen.SetIcon[1] == "icon12975" and seen.SetName[1] == "spell12975")
+  seen = {}; A:OnAlert("lowHealth", true, { spellID = 871 }); A:Update(100.7, 0.02)
+  assert(seen.SetIcon[1] == "icon871" and seen.SetName[1] == "spell871")
+  A:OnAlert("lowHealth", false)
+  -- a character without any of it: the alert's own icon and text, the highest rank the client has
+  ns.Detect = { IsKnown = function() return false end }
+  icon, name = preview("lowHealth"); assert(icon:find("Skull", 1, true) and name == ns.L.ALERT_lowHealth)
+  assert(preview("interrupt") == "icon1671")
+  assert(A:Icon("lowHealth"):find("Skull", 1, true) and A:Icon("interrupt") == "icon1671")     -- the settings list: as before
+  ns.Styles.Call = call; C_Spell, ns.Detect = nil, nil end},
+{"a timer only where the alert has time to count: a preview of Execute or low health shows none", function()
+  reset()
+  local T, BY = ns.Data.Timed, ns.Data.BY_KEY
+  for _, k in ipairs({"overpower", "revenge", "victoryRush", "goreDrinker", "enrage", "battleShout", "shieldWall", "recklessness", "sunder"}) do assert(T(BY[k]), k) end
+  for _, k in ipairs({"execute", "interrupt", "lowHealth", "queued", "rageDump", "racial", "taunt", "rend", "demoPull", "shieldBlock"}) do assert(not T(BY[k]), k) end
+  local seen, call = {}, ns.Styles.Call
+  ns.Styles.Call = function(st, m, ...) seen[m] = { n = select("#", ...), ... }; return call(st, m, ...) end
+  A:Preview("execute", widget(), "ring"); A:Update(100.5, 0.02); assert(seen.SetTime and seen.SetTime[1] == nil)
+  A:Preview("overpower", widget(), "ring"); A:Update(100.5, 0.02); assert(seen.SetTime[1] == 10 and seen.SetTime[2] == 10)
+  local p = A:Preview("sunder", widget(), "bar"); A:Update(100.5, 0.02); assert(seen.SetTime[1] == 10 and seen.SetStacks[1] == 1)
+  A:Retarget(p, "lowHealth"); A:Update(100.6, 0.02); assert(seen.SetTime[1] == nil)
+  ns.Styles.Call = call end},
 
 }

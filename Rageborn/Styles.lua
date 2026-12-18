@@ -448,7 +448,7 @@ end
 
 -- Two arcs, left and right of the icon: solid and steady
 local function BuildArcs(f, ctx)
-    local s = Base(f, ctx, { icon = 44 })
+    local s = Base(f, ctx, { icon = 44, stackY = -96 })      -- gems under the name: the time stands right under the icon
     local left = Tex(f, TEX .. "arc", 64, 128, "ARTWORK", -70, 0)
     local right = Tex(f, TEX .. "arc", 64, 128, "ARTWORK", 70, 0)
     right:SetTexCoord(1, 0, 0, 1)
@@ -504,9 +504,10 @@ local function BuildBar(f, ctx)
     return s
 end
 
--- A glow along the four screen edges (low health). Ignores the alert's size and position.
+-- A glow along the four screen edges (low health). The glow ignores the alert's size and
+-- position; icon, timer and name stand under the character, as with painted art.
 local function BuildVignette(f, ctx)
-    local s = Base(f, ctx, {})
+    local s = Base(f, ctx, { icon = 36, iconY = -120, timerY = -150, nameY = -168, stackY = -88 })
     local host = CreateFrame("Frame", nil, f)
     host:SetAllPoints(UIParent)
     host:SetFrameStrata("BACKGROUND")
@@ -590,7 +591,7 @@ local function BuildArt(file)
     local masks = STACK_MASKS[file]
     return function(f, ctx)
         -- the gems sit under the character's feet, between the two pieces
-        local s = Base(f, ctx, { icon = 40, stackY = -88, gemSize = 26 })
+        local s = Base(f, ctx, { icon = 40, nameY = -70, stackY = -88, gemSize = 26 })     -- the name clear of the gems
         -- The game draws these pieces solid (alpha), not as light: red stays red, steel stays grey.
         local top = TOP[file]
         local W, H = top and 256 or 128, top and 128 or 256
@@ -767,9 +768,15 @@ local function BuildPainted(entry)
     local w, h = entry.w or SIZE[entry.layout][1], entry.h or SIZE[entry.layout][2]
     local strength = (entry.color and 1 or PAINT_ALPHA) * (entry.alpha or 1)
     return function(f, ctx)
-        local s = Base(f, ctx, { icon = 36, timerY = -150, nameY = -168, hintX = 0, hintY = -120, stackY = -96 })
-        s.icon:SetPoint("CENTER", f, "CENTER", 0, -120)   -- under the character's feet, off by default
-        s.noIcon = true
+        -- icon, timer and name under the character's feet, the icon off by default; the stack
+        -- gems above them
+        local s = Base(f, ctx, { icon = 36, iconY = -128, timerY = -158, nameY = -176, hintX = 0, hintY = -128, stackY = -96 })
+        -- the stance hint stands where the icon would, and beside it once the icon is shown
+        local setPart = s.SetPart
+        function s.SetPart(part, shown)
+            setPart(part, shown)
+            if part == "icon" then s.hint:SetPoint("CENTER", f, "CENTER", shown and 34 or 0, -128) end
+        end
         -- two pieces: left and right of the character, or the first one alone above it
         local left, right = Tex(f, file, w, h, "ARTWORK"), Tex(f, file, w, h, "ARTWORK")
         local art = { left, right }
@@ -826,6 +833,7 @@ for _, entry in ipairs(ns.SIGIL or {}) do
     local k = entry.scale or 1
     Styles.Register({ key = "sigil:" .. entry.alert, family = "sigil", label = entry.label,
         alert = entry.alert, layout = entry.layout, file = ART .. entry.file, sides = not top,
+        color = entry.color,        -- the piece's own, worn until the alert's Tint is on
         build = BuildPainted({ file = entry.file, layout = entry.layout, blend = "BLEND", fixed = true,
             w = (top and 256 or 128) * k, h = (top and 128 or 256) * k, color = entry.color, alpha = entry.alpha }) })
 end

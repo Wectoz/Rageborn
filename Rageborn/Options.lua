@@ -820,11 +820,22 @@ local function BuildAlert()
         kind.Able(o.glow); glowColour.Able(o.glow); glowOpacity.Able(o.glow); colourAll.Able(o.glow); opacityAll.Able(o.glow)
         for i = firstLook, lastLook do p.controls[i].Able(o.onScreen) end
         icon.Able(o.onScreen and not everywhere("iconAll"))
-        timer.Able(o.onScreen and not everywhere("timerAll"))
+        -- no time to count (Execute, low health): no timer to show
+        timer.Able(o.onScreen and not everywhere("timerAll") and Data.Timed(d))
 
         local st = style()
         styleName:SetText((st.label or st.key) .. "  (" .. L["OPT_CAT_" .. st.category] .. ")")
-        p.Say(st.key ~= o.style and L.OPT_DESIGN_GONE:format(st.label or st.key) or nil)
+        -- one line under the controls for a setting that is right but can't be seen or heard
+        local note = st.key ~= o.style and L.OPT_DESIGN_GONE:format(st.label or st.key) or nil
+        if not note and o.sound ~= "none" then
+            if ns.DB:Profile().sounds == false then note = L.OPT_SOUND_MUTED
+            elseif d.kind == "lowHealth" then note = L.OPT_SOUND_LOW_HEALTH end
+        end
+        local own = st.family == "sigil" and o.tintSigil == true and st.color
+        if not note and own and math.abs(own[1] - o.color.r) + math.abs(own[2] - o.color.g) + math.abs(own[3] - o.color.b) < 0.3 then
+            note = L.OPT_TINT_SAME
+        end
+        p.Say(note)
         if not previews[d.key] then
             previews[d.key] = ns.Alerts:Preview(d.key, stage.world)
             previews[d.key]:SetPoint("CENTER", stage.world, "CENTER", 0, 0)

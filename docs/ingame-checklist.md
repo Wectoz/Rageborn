@@ -10,6 +10,19 @@ fighting; do them first, because an error at load makes the rest pointless.
 - [ ] With ConsolePort and its action bar: an alert lights the button on the controller bar that casts the spell, and only that one.
 - [ ] Bartender4 or ElvUI still glow once per button, not twice.
 
+## Icon, name, timer, sound and tint on every alert (unseen in the client)
+
+Checked outside the game on 2026-12-18: every spell, buff and sound the alerts use is in the client's tables (build 1.60.1.71542).
+
+- [ ] `/rb test` with Icon and Name ticked on **Low health**: the icon and name of your ready defensive (Shield Wall or Last Stand), not a question mark and an empty line. On a warrior with neither: a skull and "Low health".
+- [ ] Each alert's page, Icon and Name ticked: the preview shows the spell's icon and name. Enrage has its icon, Racial ability shows your own race's, Interrupt the one you know.
+- [ ] Low health on the **Screen edge** design: Icon, Name and Timer show under the character.
+- [ ] Execute, Interrupt, Low health, Rend missing: the Timer box is greyed, and `/rb test` shows no countdown on them. Overpower, Revenge, Shield Wall and Sunder Armor still count down.
+- [ ] Gore Drinker on Arcs, on its game piece and on its sigil, with Icon, Name and Timer ticked: gems, icon, time and name each have their own line.
+- [ ] A painted or sigil design with Icon ticked, proc open in the wrong stance: the stance icon stands beside the spell icon, not on it.
+- [ ] Pick a sound on an alert with Play sounds unticked (General): the page says the sound is silent. On Low health with sounds on: it says the sound can't play in a fight.
+- [ ] Revenge on its sigil, tick **Tint**: nothing changes and the page says the colour is the design's own. Pick a colour: the sigil takes it. Untick Tint: amber again. On Gore Drinker's sigil, ticking Tint alone changes the colour.
+
 ## Everything off on install (unseen in the client)
 
 - [ ] A character that never ran Rageborn: no alert, glow or sound anywhere; one chat line on login says everything starts off and points to `/rb`. The next login doesn't say it again.

@@ -2,6 +2,14 @@
 
 The release workflow takes the section for the version it builds as the release notes on GitHub and CurseForge. Write it for players.
 
+## 0.4.3
+
+- Every alert now has its icon and its name wherever it is drawn. Low health used to show a question mark and no text in test mode and in the settings: it now shows the defensive that is ready (a skull and "Low health" if you have none). Enrage's preview was a question mark too, and previews now show your own racial and the interrupt you know.
+- The screen-edge design can show icon, name and timer as well, under your character.
+- Alerts with no time to count (Execute, Interrupt, Low health, a missing debuff) no longer show a made-up timer in test mode and in previews, and their Timer box is greyed.
+- Icon, timer, name, stack gems and the stance hint no longer land on each other in the arcs, game art, painted and sigil designs.
+- An alert's page now says so when its sound is silent because Play sounds is off, when Low health can't sound in a fight, and when Tint shows no change because the alert's colour is the design's own.
+
 ## 0.4.2
 
 - Button glow now works on ConsolePort's controller bar, and on any other action bar addon built on LibActionButton.
