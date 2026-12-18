@@ -171,6 +171,9 @@ local function Button(parent, x, y, w, label, onClick)
     return b
 end
 
+-- What move mode draws its bar and labels with, so they look and read as the window does.
+Options.UI = { C = C, At = At, Fill = Fill, Border = Border, Text = Text, Button = Button }
+
 local function Check(parent, x, y, w, label, get, set)
     local b = wheel(CreateFrame("Button", nil, parent), parent)
     At(b, parent, x, y, w, 26)
@@ -802,7 +805,7 @@ local function BuildAlert()
     local placeable = function() return style().key ~= "vignette" end
     local move = when(Button(p, 200, 511, 122, moveLabel(), function()
         if inCombat() then p.Say(L.ERR_IN_COMBAT, true) return end
-        ns.Mover:Toggle(not ns.Mover:IsOn()); p.Refresh()
+        ns.Mover:Toggle(not ns.Mover:IsOn(), key()); p.Refresh()       -- this page's alert is the one picked
     end), placeable)
     function move.Refresh() move.text:SetText(moveLabel()) end
     when(Button(p, 330, 511, 120, L.OPT_RESET_POS, function() ns.Mover:ResetPosition(key()) end), placeable)
@@ -1613,12 +1616,19 @@ function Options:Refresh()
     pages[page].Refresh()
 end
 
+-- The window and move mode are never up together: the window would cover the alerts being
+-- placed. Opening it ends move mode; move mode closes it and brings it back (Mover).
 function Options:Open()
+    if ns.Mover and ns.Mover:IsOn() then ns.Mover:Finish("window") end
     if not win then BuildWindow() end
     applyWindow()
     win:Show()
     self:Select(selected.page, selected.key)
 end
+
+function Options:IsOpen() return win ~= nil and win:IsShown() end
+
+function Options:Close() if win then win:Hide() end end
 
 function Options:Toggle()
     if win and win:IsShown() then win:Hide() else self:Open() end

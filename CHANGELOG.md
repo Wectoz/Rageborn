@@ -2,6 +2,14 @@
 
 The release workflow takes the section for the version it builds as the release notes on GitHub and CurseForge. Write it for players.
 
+## 0.4.3
+
+- Moving alerts no longer fights the settings window: press Move and the window steps aside, then comes back when you are done.
+- A small bar takes its place while you move, with Done, Undo, Reset and Reset all. Escape also finishes.
+- Click a label to pick an alert, then use the arrow keys to nudge it one step at a time, or ten with Shift. The bar shows its exact position.
+- A dragged alert snaps to the middle of the screen. Hold Shift to place it freely.
+- Labels no longer sit on top of each other, so every alert can be grabbed.
+
 ## 0.4.2
 
 - Button glow now works on ConsolePort's controller bar, and on any other action bar addon built on LibActionButton.

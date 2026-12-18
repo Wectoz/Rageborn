@@ -5,6 +5,20 @@ written, but no line was ticked as it went, so the whole list is still open. Wha
 lets an addon read in a fight is in `docs/probe-results.md`. Tick a line when it works; write what you saw next to one that doesn't. Parts 1 and 2 need no
 fighting; do them first, because an error at load makes the rest pointless.
 
+## Move mode (unseen in the client)
+
+- [ ] Open the settings, press **Move**: the window goes away, a small bar appears near the top of the screen, and every enabled alert shows with a label. No label lies on another.
+- [ ] **Done** on the bar ends it and the settings window comes back where it was. So does **Escape** (the window returns a moment later).
+- [ ] `/rb move` with the window closed: the bar and labels appear; `/rb move` again or Done ends it and the window stays closed.
+- [ ] Drag a label: its alert follows. Near the middle of the screen it lands on the centre line and a thin red line shows; with Shift held it doesn't.
+- [ ] Click a label: its edge turns red and the bar shows its name and position. Arrow keys move it one step, with Shift ten. With nothing picked the arrow keys still turn and move your character. Every other key works as always (walk, chat, bars).
+- [ ] **Undo** puts everything back to where it was when you pressed Move. **Reset** puts the picked alert back to its default place, **Reset all** every alert. Undo after Reset all brings your places back.
+- [ ] On an alert's page, **Move** starts with that alert already picked.
+- [ ] "Gore Drinker: charges" still drags the gems on their own; Reset with it picked moves only the gems.
+- [ ] Get attacked while moving: move mode ends, chat says why, the settings window does not pop up in the fight. No "interface action failed" message.
+- [ ] Open the settings (`/rb` or the minimap button) while moving: move mode ends and the window opens.
+- [ ] The bar itself can be dragged by its red strip.
+
 ## Controller bars (unseen in the client)
 
 - [ ] With ConsolePort and its action bar: an alert lights the button on the controller bar that casts the spell, and only that one.

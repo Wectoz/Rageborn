@@ -248,6 +248,14 @@ function Alerts:Name(key)
     return U.SpellName(id) or key
 end
 
+-- Where the alert is drawn, as an offset from the screen centre, for move mode: its own place,
+-- and the room it makes while it shares the spot above the head (arrange).
+function Alerts:At(key)
+    local opt = ns.DB:Alert(key)
+    if not opt then return nil end
+    return opt.x or 0, (opt.y or 0) + (alerts[key] and alerts[key].lift or 0)
+end
+
 -- Where the alert's stack gems are, as an offset from the screen centre, for move mode; nil
 -- for an alert without charges to count or a design that draws no gems.
 function Alerts:GemsAt(key)
@@ -257,7 +265,8 @@ function Alerts:GemsAt(key)
     local gems = alerts[key].style.gems
     if not gems then return nil end
     local scale = math.max(0.1, (opt.size or 1) * (ns.DB:Profile().scale or 1))
-    return (opt.x or 0) + gems.x * scale + (opt.gemX or 0), (opt.y or 0) + gems.y * scale + (opt.gemY or 0)
+    local x, y = self:At(key)
+    return x + gems.x * scale + (opt.gemX or 0), y + gems.y * scale + (opt.gemY or 0)
 end
 
 function Alerts:Frame(key)
