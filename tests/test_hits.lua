@@ -170,5 +170,18 @@ return {
   assert(#Layout.blocked(made) == 0)
   -- the other lists still count what is in the bags
   O:Select("consumables")
-  for _, r in ipairs(rows()) do assert(said(r.right):find("in bags"), said(r.right)) end end},
+  for _, r in ipairs(rows()) do assert(said(r.right):find("in bags"), said(r.right)) end
+  -- a respec moves the page to the new spec's list the next time it opens; a tab picked by
+  -- hand stays for as long as the character's spec does
+  local real, now = ns.Detect.Spec, "arms"
+  ns.Detect.Spec = function() return now end
+  O:Select("trinkets"); list = rows()
+  assert(#list == count("arms") and list[2].itemID == 11815, #list)
+  prot.scripts.OnClick(prot); O:Select("consumables"); O:Select("trinkets"); list = rows()
+  assert(#list == count("prot") and list[1].itemID == 272437, "the tab picked by hand is kept")
+  now = "fury"; O:Select("consumables"); O:Select("trinkets"); list = rows()
+  assert(#list == count("fury") and list[1].itemID == 22321, "a respec picks the new spec")
+  now = nil; O:Select("consumables"); O:Select("trinkets")
+  assert(#rows() == count("fury"), "an unknown spec changes nothing")
+  ns.Detect.Spec = real end},
 }
