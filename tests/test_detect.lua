@@ -47,6 +47,18 @@ D("a hidden cooldown is reckoned for every rank of the ability from the one rank
   now = 110; assert(Detect.CooldownLeft(6552) == 0)
   Detect.NoteCast(6552, 108); Detect.NoteCast(6554, 90)                       -- after a reload: the older rank given back last
   assert(Detect.CooldownLeft(6554) == 8) end),                                -- the newest cast stands
+D("a cast noted before the client can name the spell is still found once it can", function(Detect)
+  GetTime = function() return 100 end
+  local name
+  C_Spell = { GetSpellCooldown = function() return { startTime = secret, duration = secret } end,
+              GetSpellName = function() return name end }
+  GetSpellBaseCooldown = function() return 10000 end
+  Detect.NoteCast(6552, 98); name = "Pummel"
+  assert(Detect.CooldownLeft(6552) == 8) end),
+D("a debuff whose field the client refuses with an error makes the list unreadable, not the tick fail", function(Detect)
+  UnitExists = function() return true end
+  C_UnitAuras = { GetAuraDataByIndex = function() return setmetatable({}, { __index = function() error("no") end }) end }
+  Detect.Begin(); assert(Detect.TargetDebuff({ 7386 }) == nil); Detect.End() end),
 D("when the game says no cooldown is running, the spell is ready, whatever was reckoned from the cast", function(Detect)
   GetTime = function() return 100 end
   local active = true

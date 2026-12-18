@@ -84,6 +84,8 @@ return {
     Stub.now = t; A:OnAlert("execute", false); Stub.now = t + 0.1; A:OnAlert("execute", true, { spellID = 5308 })
   end
   A:Update(205.2, 0.05); assert(#played == 1 and f.shown == true)
+  Stub.now = 206; A:OnAlert("execute", false); A:OnTarget()        -- another target: its alert is a new one
+  Stub.now = 206.5; A:OnAlert("execute", true, { spellID = 5308 }); assert(#played == 2)
   Stub.now = 100 end},
 {"a lasting effect holds still and dims as its time runs out, down to 40%; it pulses only when asked; a proc pulses", function()
   reset(); A:OnAlert("shieldWall", true, { spellID = 871, expires = 112, duration = 12 })

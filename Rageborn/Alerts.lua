@@ -145,6 +145,11 @@ function Alerts:Update(now, elapsed)
     end
 end
 
+-- Another target: what appears now is about another enemy, so it pops and sounds as new.
+function Alerts:OnTarget()
+    for _, a in pairs(alerts) do a.wentAt = nil end
+end
+
 -- The engine's news about one alert.
 function Alerts:OnAlert(key, shown, info)
     local a = alerts[key]

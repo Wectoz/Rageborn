@@ -253,6 +253,28 @@ T("shield block: needs a shield, combat, off cooldown", function()
 T("debuff: shows stacks and time left on the target", function()
   assert(E:Evaluate("sunder", 1) == false); fake.debuff = {stacks = 3, expires = 40}
   local s, i = E:Evaluate("sunder", 10); assert(s == true and i.stacks == 3 and i.remaining == 30) end),
+T("sunder: stacks read without an end are not counted on once their time is over, nor after it was read as gone", function()
+  fake.debuff = {stacks = 4, expires = nil}; assert(E:Evaluate("sunder", 10) == true)
+  fake.debuff = nil; E:Evaluate("sunder", 11)
+  E:OnCast(11597, 45); local _, i = E:Evaluate("sunder", 46); assert(i.stacks == 1)       -- 35 s later: from one
+  fake.debuff = {stacks = 4, expires = nil}; E:Evaluate("sunder", 50)
+  fake.debuff = false; assert(E:Evaluate("sunder", 51) == false)                          -- read: gone
+  fake.debuff = nil; E:OnCast(11597, 52); _, i = E:Evaluate("sunder", 53); assert(i.stacks == 1) end),
+T("battle shout: a hidden read out of a fight does not erase the shout you cast", function()
+  E:OnCast(6673, 100); fake.combat = false
+  ns.Detect.PlayerBuff = function() return false end                                      -- hidden, not "not there"
+  DB:Alert("battleShout").combatOnly = true; E:Evaluate("battleShout", 101)
+  fake.combat = true; assert(E:Evaluate("battleShout", 110) == false)
+  fake.combat = false; ns.Detect.PlayerBuff = function() return nil end; E:Evaluate("battleShout", 111)
+  fake.combat = true; assert(E:Evaluate("battleShout", 112) == true) end),                -- read and not there: ask
+T("an alert whose evaluation fails is reported once and the others are still worked out", function()
+  local ended, seen = 0, {}
+  ns.Detect.End = function() ended = ended + 1 end
+  ns.Detect.TargetCasting = function() error("refused field") end
+  fake.usable = true; E:Subscribe(function(key, shown) seen[key] = shown end)
+  E:Tick(5); E:Tick(6)
+  local n = 0; for err in pairs(E.errors) do if err:find("refused field") then n = n + 1 end end
+  assert(n == 1 and ended == 2 and seen.interrupt ~= true and seen.overpower == true) end),
 T("sunder: urgent in the last seconds, by the setting; never without a readable end", function()
   assert(DB:Alert("sunder").threshold == 5)
   fake.debuff = {stacks = 5, expires = 40}

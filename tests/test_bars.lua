@@ -52,7 +52,8 @@ return {
   assert(n == 7 and has[b1] and has[b3] and has[DominosActionButton7]) end},
 {"use and ranks", function() eq("/use Execute(Rank 3)", "execute") end},
 {"conditions and alternatives", function()
-  eq("/cast [stance:1] Overpower; [stance:2] Revenge", "overpower", "revenge") end},
+  eq("/cast [stance:1] Overpower; [stance:2] Revenge", "overpower", "revenge")
+  eq("/cast[stance:1] Overpower; Revenge", "overpower", "revenge") end},
 {"several condition blocks before one spell", function()
   eq("/cast [@mouseover,harm][@target] Taunt", "taunt") end},
 {"showtooltip and blank lines are ignored", function() eq("#showtooltip Charge\n\n/cast Charge", "charge") end},

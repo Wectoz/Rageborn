@@ -63,7 +63,7 @@ function Bars.MacroSpells(body)
         end
     end
     for line in body:gmatch("[^\r\n]+") do
-        local cmd, rest = line:match("^%s*(/%S+)%s*(.*)$")
+        local cmd, rest = line:match("^%s*(/[^%s%[]+)%s*(.*)$")      -- "/cast[stance:1] X" too
         cmd = cmd and lower(cmd)
         if CASTS[cmd] then
             for part in rest:gmatch("[^;]+") do

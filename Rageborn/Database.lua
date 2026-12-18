@@ -166,7 +166,25 @@ local function repair(name)
     if saved ~= nil and type(saved) ~= "table" then db.profiles[name].alerts, saved = nil, nil end
     -- An alert this version adds is off in a profile made from a preset that doesn't name it
     -- ("empty" stays empty); in a profile on the standard set it takes its own default.
+    -- A profile from before the preset was remembered: it is the preset whose alerts are exactly
+    -- the ones it has on, if there is one. Only for a profile the game saved whole (a handful of
+    -- settings, as in a text someone shared, says nothing about a preset).
+    if type(saved) == "table" and db.profiles[name].preset == nil then
+        local whole = 0
+        for _, a in pairs(saved) do
+            if type(a) == "table" and type(a.enabled) == "boolean" then whole = whole + 1 end
+        end
+        for _, key in ipairs(whole >= 10 and DB.PRESETS or {}) do
+            local named, same = DB.PRESET_ALERTS[key], true
+            for _, def in ipairs(named and Data.ALERTS or {}) do
+                local a = saved[def.key]
+                if type(a) == "table" and (a.enabled == true) ~= (named[def.key] == true) then same = false break end
+            end
+            if named and same then db.profiles[name].preset = key break end
+        end
+    end
     local on = DB.PRESET_ALERTS[db.profiles[name].preset]
+    local lost = saved == nil and on        -- the alerts are gone from a preset's profile: its set again
     if type(saved) == "table" and on then
         for _, def in ipairs(Data.ALERTS) do
             if saved[def.key] == nil then saved[def.key] = { enabled = on[def.key] == true } end
@@ -273,6 +291,9 @@ local function repair(name)
         end
     end
     U.DeepMerge(db.profiles[name], profileDefaults())
+    if lost then
+        for _, def in ipairs(Data.ALERTS) do db.profiles[name].alerts[def.key].enabled = lost[def.key] == true end
+    end
 end
 
 function DB:Init(key)

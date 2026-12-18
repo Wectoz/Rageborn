@@ -178,9 +178,9 @@ local function observeShout(def, inCombat)
     local expires = D.PlayerBuff(def.spells)
     if expires then
         shoutExpiry = expires
-    elseif not inCombat then
-        shoutExpiry = nil              -- readable out of combat, so it really is gone
-    end                                -- in combat an unreadable buff keeps the last answer
+    elseif expires == nil and not inCombat then
+        shoutExpiry = nil              -- read out of combat and not there: it really is gone
+    end                                -- hidden (false), or in combat: the last answer stands
 end
 
 local function evalReminder(def, opt, spells, now)
@@ -255,7 +255,7 @@ local function evalDebuff(def, opt, spells, now)
         end
         return false
     end
-    if not stacks and not expires then return false end
+    if not stacks and not expires then held[def.key] = nil return false end     -- read, and gone: nothing to keep
     local info = { spellID = spells[1], stacks = stacks, duration = def.duration, keepUntil = now + (def.duration or 30) }
     held[def.key] = info
     if expires and expires > now then
@@ -346,7 +346,7 @@ local function countDebuff(def, spellID, now, scope)
     -- the count last read from the game, if it stands: read on your target, so only for that enemy
     local read = (scope == nil or scope == (target or "?")) and held[def.key] or nil
     local had = c and c.expires > now and c.stacks
-        or read and read.stacks and (not read.expires or read.expires > now) and read.stacks or 0
+        or read and read.stacks and (read.expires or read.keepUntil or 0) > now and read.stacks or 0
     list[def.key] = { stacks = math.min(def.cap or 1, had + 1),
                       expires = now + (def.durations and def.durations[spellID] or def.duration) }
     return c
@@ -436,8 +436,10 @@ function Engine:Tick(now)
     if D and D.Begin then D.Begin() end       -- the reads several alerts share are made once a tick
     for _, def in ipairs(Data.ALERTS) do
         local key = def.key
-        local shown, info = self:Evaluate(key, now)
-        local sig = shown and ((info.hintStance or 0) .. ":" .. (info.stacks or 0) .. ":" .. (info.dim and 1 or 0)
+        -- one alert's failure is told once and leaves the others, and the tick's end, alone
+        local fine, shown, info = pcall(self.Evaluate, self, key, now)
+        if not fine then report(shown); shown, info = told[key] and true or false, nil end
+        local sig = not fine and told[key] or shown and ((info.hintStance or 0) .. ":" .. (info.stacks or 0) .. ":" .. (info.dim and 1 or 0)
             .. ":" .. (info.urgent and 1 or 0) .. ":" .. (info.veiled and (info.threshold or 0) or -1) .. ":" .. (info.spellID or 0) .. ":" .. (info.expires and math.floor(info.expires * 2) or 0)) or false
         if told[key] ~= sig then
             told[key] = sig
@@ -460,7 +462,15 @@ end
 ----------------------------------------------------------------------
 function Engine:Start()
     local frame = CreateFrame("Frame")
-    local function tick() Engine:Tick(GetTime()) end
+    -- Once a moment: an event's own evaluation and the ticker's don't both run in one frame
+    -- (GetTime stands still within a frame).
+    local dirty, ranAt = false, nil
+    local function tick()
+        local now = GetTime()
+        if now == ranAt and not dirty then return end
+        dirty, ranAt = false, now
+        Engine:Tick(now)
+    end
     local handlers = {
         UNIT_SPELLCAST_SUCCEEDED = function(unit, guid, spellID)
             if unit ~= "player" then return end
@@ -477,9 +487,15 @@ function Engine:Start()
             if unit and kind then Engine:OnMiss(unit, kind, GetTime()) end
         end,
         PARTY_KILL = function() Engine:OnKill(GetTime()) end,
-        PLAYER_TARGET_CHANGED = function() Engine:OnTarget(U.Call(UnitGUID, "target"), GetTime()) end,
+        PLAYER_TARGET_CHANGED = function()
+            Engine:OnTarget(U.Call(UnitGUID, "target"), GetTime())
+            if ns.Alerts and ns.Alerts.OnTarget then ns.Alerts:OnTarget() end
+        end,
         SPELLS_CHANGED = function() Engine:OnSpells() end,
-        PLAYER_REGEN_DISABLED = function() Engine:Test(false) end,     -- a fight: the real alerts, not the show
+        PLAYER_REGEN_DISABLED = function()
+            Engine:Test(false)          -- a fight: the real alerts, not the show
+            dirty = true; tick()        -- at once: what could still be read before the pull is read now
+        end,
     }
     for _, event in ipairs({ "PARTY_KILL", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_TARGET_CHANGED",
                              "SPELL_UPDATE_USABLE", "SPELL_UPDATE_COOLDOWN", "UPDATE_SHAPESHIFT_FORM", "SPELLS_CHANGED" }) do
@@ -515,12 +531,12 @@ function Engine:Start()
         heard[key] = now
         local on = unit .. "target"
         Engine:OnGroupCast(spellID, now, U.Call(UnitGUID, on), U.Call(UnitIsUnit, on, "target") == true)
+        dirty = true
     end)
     pcall(frame.RegisterUnitEvent, frame, "UNIT_COMBAT", "player", "target")
     pcall(frame.RegisterUnitEvent, frame, "UNIT_AURA", "player", "target")
     -- An event is taken in at once and the alerts are worked out once for all the events of a
     -- frame: rage, auras and hits come many to a moment.
-    local dirty = false
     frame:SetScript("OnEvent", function(_, event, ...)
         local h = handlers[event]
         if h then h(...) end

@@ -53,6 +53,15 @@ return {
   assert(DB:Alert("clapPull").style ~= nil and DB:Alert("clapPull").color.r ~= nil)           -- the rest from the defaults
   DB:Use("Tank"); assert(DB:Alert("clapPull").enabled == true and DB:Alert("overpower").enabled == false)
   DB:Use("Plain"); assert(DB:Alert("clapPull").enabled == true and DB:Alert("overpower").enabled == true) end},
+{"a profile saved before presets were remembered is taken for the preset it matches; one whose alerts are lost gets its preset's set", function()
+  fresh(nil); assert(DB:Create("Bare", nil, "empty") and DB:Create("Mine", nil, "prot"))
+  local bare, mine = RagebornDB.profiles.Bare, RagebornDB.profiles.Mine
+  bare.preset, bare.alerts.clapPull = nil, nil                -- as an older version saved it
+  mine.preset, mine.alerts.clapPull, mine.alerts.rend.enabled = nil, nil, true      -- a set of the player's own
+  DB:Use("Bare"); assert(DB:Profile().preset == "empty" and DB:Alert("clapPull").enabled == false)
+  DB:Use("Mine"); assert(DB:Profile().preset == "standard" and DB:Alert("clapPull").enabled == ns.Data.BY_KEY.clapPull.defaultOn)
+  bare.alerts = false; DB:Use("Bare")
+  for _, def in ipairs(ns.Data.ALERTS) do assert(DB:Alert(def.key).enabled == false, def.key) end end},
 {"a saved value of the wrong type is put right, and a marker that is no number doesn't stop the profile loading", function()
   fresh(nil); local p = DB:Profile()
   p.defaultsV, p.scale, p.alerts.execute.size, p.alerts.execute.color = "14", "large", false, "red"

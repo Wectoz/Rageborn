@@ -51,9 +51,16 @@ end
 local castAt = {}
 local function castKey(spellID) return U.SpellName(spellID) or spellID end
 -- The newest cast stands: after a reload the saved casts come back rank by rank, in no order.
+-- Noted under the ID as well: a name the client can't give yet (just after login) must not
+-- lose the cast once it can.
+local function lastCast(spellID)
+    local byName, byID = castAt[castKey(spellID)], castAt[spellID]
+    return byName and byID and math.max(byName, byID) or byName or byID
+end
 function Detect.NoteCast(spellID, now)
     local key = castKey(spellID)
     castAt[key] = math.max(castAt[key] or now, now)
+    castAt[spellID] = math.max(castAt[spellID] or now, now)
 end
 
 -- Seconds until the spell is off cooldown; 0 when ready (the global cooldown counts as ready).
@@ -67,7 +74,7 @@ function Detect.CooldownLeft(spellID)
         -- shortcut: hidden, so cast time + the spell's base cooldown; a cast before this login, or a
         -- cooldown the client won't name, counts as ready. Upgrade once isActive / isOnGCD are probed
         -- in a fight (docs/probe-results.md): they could tell a shared cooldown from the global one.
-        local base, at = Call(GetSpellBaseCooldown, spellID), castAt[castKey(spellID)]
+        local base, at = Call(GetSpellBaseCooldown, spellID), lastCast(spellID)
         if type(base) ~= "number" or not at then return 0 end
         return math.max(0, at + base / 1000 - GetTime())
     end
@@ -168,7 +175,11 @@ local function scanTarget()
     end
     return scan
 end
-local targetScan = kept("debuffs", scanTarget)
+-- a field the client refuses outright (an error, not a hidden value) counts as an unreadable list
+local targetScan = kept("debuffs", function()
+    local ok, scan = pcall(scanTarget)
+    return ok and scan or { failed = true }
+end)
 
 function Detect.TargetDebuff(spellIDs)
     local scan = targetScan()
@@ -383,8 +394,13 @@ function Detect.Status()
     add("targetHealth", UnitHealth, "target")
     add("rage", UnitPower, "player", 1)
     add("usable", spell and spell.IsSpellUsable, HEROIC_STRIKE)
-    add("cooldown", spell and spell.GetSpellCooldown and function() return spell.GetSpellCooldown(HEROIC_STRIKE).startTime end)
-    add("cooldownFlag", spell and spell.GetSpellCooldown and function() return spell.GetSpellCooldown(HEROIC_STRIKE).isActive end)
+    local function cooldown(field)
+        local info = spell.GetSpellCooldown(HEROIC_STRIKE)
+        if type(info) ~= "table" then return info end       -- hidden as a whole, or nothing
+        return info[field]
+    end
+    add("cooldown", spell and spell.GetSpellCooldown and cooldown, "startTime")
+    add("cooldownFlag", spell and spell.GetSpellCooldown and cooldown, "isActive")
     add("buffs", auras and auras.GetAuraDataByIndex and function()
         local aura = auras.GetAuraDataByIndex("player", 1, "HELPFUL")
         if U.IsSecret(aura) then return aura end
@@ -395,7 +411,11 @@ function Detect.Status()
         if U.IsSecret(aura) then return aura end
         return aura and aura.spellId
     end)
-    add("cast", UnitCastingInfo, "target")
+    add("cast", UnitCastingInfo and function()
+        local name = UnitCastingInfo("target")
+        if name == nil and UnitChannelInfo then return (UnitChannelInfo("target")) end
+        return name
+    end)
     add("control", control and control.GetActiveLossOfControlDataCount)
     add("targetOf", UnitExists, "targettarget")
     add("guid", UnitGUID, "target")
