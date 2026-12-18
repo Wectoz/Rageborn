@@ -16,24 +16,38 @@ cleaner, still fit the World of Warcraft look, and feel seamless, as if they shi
 3. **The entrance is abrupt.** A 0.15 s pop from 130 % with no fade in, and alpha 1 at once.
    The game's own overlay fades in over 0.2 s and then pulses in scale, not in alpha.
 
-## The design
+## The design, as built (after ASTRA 6.3's review)
 
-**A. Stack gems, one for every design.** A row of gem sockets under the character: a dark iron
-socket per stack the effect can hold, with a lit gem in the alert's colour in each one that is
-still there. A used charge empties its socket with a short flash and a shrink, so you see the
-charge go. A new charge pops in. Gems are 26 px, so three are readable at a glance; more than
-six stacks shows one gem with the count on it. This is the familiar look of combo points,
-Holy Power and runes, so it reads as part of the game.
+![preview](preview.png)
 
-**B. Gore Drinker.** Its claw lines stay as the art; a used claw now fades away fully instead of
-lingering at 20 %, and the three gems sit under the character. When the last charge is used the
-alert leaves as normal.
+**A. Stack gems, one row for every design** (`Styles.Gems`). A socket per stack the effect can
+hold, a lit gem in the alert's colour in each one still there. Sockets never move: they fill left
+to right and empty right to left. A used charge shrinks and goes out (120 ms) with a small burst;
+a new one settles 75 % to 110 % to 100 % (160 ms). Only the gem that changed animates. Past six
+stacks: one gem with the count on it. The gems use the game's own combo-point art
+(`uf-roguecp-bg`, `-bg-dis`, `-icon-red` greyed and tinted, `-bg-shadow`, verified in Blizzard's
+RogueComboPoint.xml) when `C_Texture.GetAtlasInfo` knows them, else our own shaded socket and
+gem (`tools/gen_textures.py`). The gems keep their size on screen whatever the alert's size.
 
-**C. Sunder Armor and other target stacks (the bar design).** Five gem sockets above the bar, a
-large count over the icon in the game's number style, and at five stacks the gems turn gold with
-a shine. In the last seconds the bar and gems pulse (urgent), as before.
+**B. Gore Drinker.** Three 26 px gems, 88 px under the character. Its Tooth and Claw lines stay
+as the art, and a used claw now fades away over 0.3 s instead of lingering at 20 %. Stacking art
+without its own lines keeps its whole silhouette; the old small replacement arcs are gone.
 
-**D. Animation, like the game's own overlays.** Fade in over 0.2 s while scaling from 115 % to
-100 % (eased). Then a slow scale pulse of the art (100 to 104 %, 1.2 s) with steady alpha. One
-breathing animation only. Fade out over 0.2 s while growing slightly. The "pulse" setting still
-turns the pulse off.
+**C. Sunder Armor (the bar design).** Five 22 px gems over the bar, a 22 pt count on the icon.
+At five stacks the gems, the count and the bar turn gold, and the gems gleam once. In the last
+seconds the alert beats, but never below 75 % (it used to drop to 30 %).
+
+**D. Animation, as the game's own overlays** (SpellActivationOverlay.xml): fade in over 0.2 s
+at a steady size; the art (only the art: gems, icons and numbers hold still) pulses 100 to 108 %
+and back once a second; fade out over 0.1 s. The frame no longer breathes in alpha on top of
+the design's own animation, the 130 % pop is gone, and the ring design no longer spins. An alert
+with stacks no longer dims with its time left: the count matters more.
+
+**E. Seeing it.** `/rb test` and the settings preview now play the stacks: Gore Drinker spends
+a charge every two seconds, Sunder climbs to five and turns gold.
+
+## Still to check in game
+
+- That the `uf-roguecp-*` atlases load in WoW Forever and look right at 22 to 26 px; if they
+  don't, the addon falls back to its own gems by itself.
+- Gem placement under the character at the default Gore Drinker position.

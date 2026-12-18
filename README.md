@@ -34,7 +34,7 @@ You only see alerts for abilities your character actually has.
 
 **Looks.** Procs use the game's own proc art, at the sides of your character or above it, each in a colour that fits the ability. Procs that can be up together are told apart by side and size, so they don't cover each other. Cooldowns and reminders are icons in rows under your character. Every alert can have its own design, colour, opacity, size and place on screen. If you'd rather keep it plain there are rings, bars and frames, and there's a set of painted art meant to look like it shipped with the old game.
 
-**Stacks and timers you can read.** Gore Drinker shows three claw marks and loses one with each attack; any other design shows stacks as small marks. Shield Wall, Last Stand and other lasting effects show their time left on the icon and dim as it runs out.
+**Stacks and timers you can read.** Stacks are a row of gem sockets, like combo points: Gore Drinker shows three gems under your character and a claw mark at each side, and each attack empties one; Sunder Armor shows five over its bar with a big count, and turns gold at five. Shield Wall, Last Stand and other lasting effects show their time left on the icon and dim as it runs out.
 
 **Button glow.** The matching button on your bars glows while an alert is up. It works on macros as well, as long as the macro casts the spell. Four glow styles. Each spell's glow starts in a colour that fits its icon; change the colour and opacity per spell, or copy one to all of them.
 

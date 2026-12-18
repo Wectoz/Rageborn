@@ -13,7 +13,11 @@ def write(name, w, h, alpha):
     for py in range(h):
         for px in range(w):
             a = alpha(px + 0.5 - w / 2, py + 0.5 - h / 2)
-            body += bytes((255, 255, 255, max(0, min(255, int(a * 255 + 0.5)))))
+            v = 1.0
+            if isinstance(a, tuple):                   # (brightness, alpha): shaded, still tintable
+                v, a = a
+            g = max(0, min(255, int(v * 255 + 0.5)))
+            body += bytes((g, g, g, max(0, min(255, int(a * 255 + 0.5)))))
     head = struct.pack("<BBBHHBHHHHBB", 0, 0, 2, 0, 0, 0, 0, 0, w, h, 32, 0x28)
     with open(os.path.join(OUT, name + ".tga"), "wb") as f:
         f.write(head + body)
@@ -116,6 +120,41 @@ def drop(x, y):
     return cover(body)
 
 
+def socket(x, y):
+    """An iron gem socket, lit from above: a bevelled rim around a dark hollow. Drawn untinted or
+    tinted bronze; the gem sits in the hollow (radius 21 of 64)."""
+    r = math.hypot(x, y)
+    light = -y / max(r, 1e-6)                          # 1 at the top, -1 at the bottom
+    rim = cover(r - 29) * (1 - cover(r - 22))
+    if r > 22:
+        crest = max(0.0, 1 - abs(r - 25.5) / 3.5)      # the rim's crest catches the light
+        return (0.12 + crest * (0.55 + 0.35 * light), rim)
+    inner = cover(r - 22.5)
+    return (0.05 + 0.10 * max(0.0, -light) * (r / 22), 0.9 * inner)
+
+
+def gem(x, y):
+    """A round cut gem, shaded as a sphere lit from the top left; tinted with the alert's colour."""
+    r = math.hypot(x, y)
+    a = cover(r - 20)
+    if a <= 0:
+        return (0.0, 0.0)
+    nx, ny = x / 20, y / 20
+    nz = math.sqrt(max(0.0, 1 - nx * nx - ny * ny))
+    lit = max(0.0, -0.45 * nx - 0.55 * ny + 0.7 * nz)
+    facet = 0.05 * math.cos(6 * math.atan2(y, x)) * (r / 20)        # a hint of cut facets
+    return (max(0.0, min(1.0, 0.35 + 0.6 * lit + facet)), a)
+
+
+def gemshine(x, y):
+    """The gem's highlight, drawn white and added on top: a soft spot at the top left and a thin
+    rim light at the bottom right."""
+    spot = max(0.0, 1 - math.hypot(x + 7, y + 8) / 8) ** 1.5
+    r = math.hypot(x, y)
+    rimlight = max(0.0, 1 - abs(r - 17) / 2.5) * max(0.0, (x + y) / (r * 1.414 + 1e-6)) * 0.5
+    return min(1.0, spot + rimlight)
+
+
 def claw(part, mirrored):
     """Mask of one of the three claw lines of the game's "Tooth and Claw" overlay (file 774420,
     128 x 256), so each line can be one stack. The two curves run down the dark gaps between the
@@ -134,7 +173,8 @@ def claw(part, mirrored):
 SHAPES = [("claw%d%s" % (n, "r" if m else ""), 64, 128, claw(n, m)) for m in (False, True) for n in (1, 2, 3)] + [("ring", 256, 256, ring), ("arc", 128, 256, arc), ("glow", 128, 128, glow),
           ("frame", 128, 128, frame), ("bar", 256, 32, bar), ("spark", 128, 128, spark),
           ("edge", 64, 256, edge), ("mask", 128, 128, mask), ("corner", 64, 64, corner),
-          ("blades", 128, 128, blades), ("shield", 128, 128, shield), ("drop", 128, 128, drop)]
+          ("blades", 128, 128, blades), ("shield", 128, 128, shield), ("drop", 128, 128, drop),
+          ("socket", 64, 64, socket), ("gem", 64, 64, gem), ("gemshine", 64, 64, gemshine)]
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)

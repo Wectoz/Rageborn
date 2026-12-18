@@ -10,7 +10,10 @@ local U, Data, Styles = ns.U, ns.Data, ns.Styles
 local Alerts = {}
 ns.Alerts = Alerts
 
-local POP, FADE, BREATH, URGENT = 0.15, 0.2, 1.6, 0.5
+-- As the game's own proc overlays (SpellActivationOverlay.xml): fade in over FADE_IN, out over
+-- FADE, at a steady size. The design itself carries the idle pulse (Styles), so nothing else breathes.
+local FADE_IN, FADE, URGENT = 0.2, 0.1, 0.5
+local URGENT_FLOOR = 0.75   -- about to run out: it beats, but never so faint it can't be read
 local FADE_FLOOR = 0.4      -- how strong a lasting effect still is in its last moment
 local AGAIN = 2             -- an alert back this soon after it went is the same one: no second pop or sound
 local STANCE_SPELL = { 2457, 71, 2458 }     -- battle, defensive, berserker
@@ -67,6 +70,8 @@ local function apply(a)
         f:SetScale(scale)
         f:ClearAllPoints()
         f:SetPoint("CENTER", UIParent, "CENTER", (opt.x or 0) / scale, (opt.y or 0) / scale)
+        -- stack gems keep their size on screen whatever the alert's size (Gore Drinker is drawn at 75 %)
+        if a.style.gems then a.style.gems:SetScale(1 / scale) end
     end
     local s, c, all = a.style, opt.color, ns.DB:Profile()
     Styles.Call(s, "SetColor", c.r, c.g, c.b, opt.recolor)
@@ -87,7 +92,9 @@ local function showInfo(a, info)
     local s = a.style
     Styles.Call(s, "SetIcon", spellIcon(info.spellID))
     Styles.Call(s, "SetName", U.SpellName(info.spellID) or "")
-    Styles.Call(s, "SetStacks", info.stacks, Data.BY_KEY[a.key].maxStacks)
+    local def = Data.BY_KEY[a.key]
+    local most = def.maxStacks or def.cap         -- what the effect can hold: Gore Drinker 3, Sunder 5
+    Styles.Call(s, "SetStacks", info.stacks, most, def.cap ~= nil and (info.stacks or 0) >= def.cap)
     Styles.Call(s, "SetHint", info.hintStance and spellIcon(STANCE_SPELL[info.hintStance]) or nil)
 end
 
@@ -97,12 +104,13 @@ local function draw(a, info, now, elapsed, fade)
     showInfo(a, info)
     Styles.Call(a.style, "SetTime", info.expires and math.max(0, info.expires - now) or nil, info.duration)
     Styles.Call(a.style, "Animate", elapsed, a.pulse and t or 0)     -- still: the design held at its first moment
-    a.body:SetScale(t < POP and 1.3 - 0.3 * t / POP or 1)
-    local breath = info.urgent and 0.65 + 0.35 * math.sin(t * 2 * math.pi / URGENT)    -- about to run out
-        or a.pulse and 0.9 + 0.1 * math.sin(t * 2 * math.pi / BREATH) or 1
-    local alpha = a.opacity * (info.dim and 0.5 or 1) * breath
+    if a.style.gems then a.style.gems:Animate(now) end                 -- a charge used or gained
+    local come = a.preview and 1 or math.min(1, t / FADE_IN)     -- a settings preview is simply there
+    local breath = info.urgent and URGENT_FLOOR + (1 - URGENT_FLOOR) * (0.5 + 0.5 * math.sin(t * 2 * math.pi / URGENT)) or 1
+    local alpha = a.opacity * (info.dim and 0.5 or 1) * breath * come
     -- a lasting effect dims with its time left, down to FADE_FLOOR at the end
-    if a.fadeOut and info.expires and (info.duration or 0) > 0 then
+    -- (not one with stacks to read: the count matters more than the time)
+    if a.fadeOut and info.expires and (info.duration or 0) > 0 and not (info.stacks and info.stacks > 0) then
         local left = math.min(1, math.max(0, (info.expires - now) / info.duration))
         alpha = alpha * (FADE_FLOOR + (1 - FADE_FLOOR) * left)
     end
@@ -137,6 +145,9 @@ function Alerts:Update(now, elapsed)
         if a.frame:IsVisible() then
             a.since = a.since or now
             local left = 10 - (now - a.since) % 10
+            local stacks = Data.DemoStacks(Data.BY_KEY[a.key], left)
+            -- a new count is new info (drawn once, not every frame)
+            if stacks ~= a.info.stacks then a.info = { spellID = a.info.spellID, duration = 10, stacks = stacks } end
             a.info.expires = now + left
             draw(a, a.info, now, elapsed, 1)
         else

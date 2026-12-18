@@ -87,13 +87,15 @@ return {
   Stub.now = 206; A:OnAlert("execute", false); A:OnTarget()        -- another target: its alert is a new one
   Stub.now = 206.5; A:OnAlert("execute", true, { spellID = 5308 }); assert(#played == 2)
   Stub.now = 100 end},
-{"a lasting effect holds still and dims as its time runs out, down to 40%; it pulses only when asked; a proc pulses", function()
+{"a lasting effect fades in, holds still and dims as its time runs out, down to 40%; the pulse never flickers it", function()
   reset(); A:OnAlert("shieldWall", true, { spellID = 871, expires = 112, duration = 12 })
   assert(DB:Alert("shieldWall").pulse == false and DB:Alert("overpower").pulse == true)
-  A:Update(100, 0); assert(alpha("shieldWall") == 1)                              -- full, no breath
+  A:Update(100, 0); assert(alpha("shieldWall") == 0)                              -- it fades in
+  A:Update(100.1, 0); assert(alpha("shieldWall") > 0.45 and alpha("shieldWall") < 0.55)       -- half way in
+  A:Update(100.2, 0); assert(math.abs(alpha("shieldWall") - 0.9833) < 0.01)       -- in, and already dimming
   A:Update(106, 0); assert(math.abs(alpha("shieldWall") - 0.7) < 0.01)
   A:Update(112, 0); assert(math.abs(alpha("shieldWall") - 0.4) < 0.01)
-  DB:Alert("shieldWall").pulse = true; A:Apply("shieldWall"); A:Update(100, 0); assert(math.abs(alpha("shieldWall") - 0.9) < 0.01)   -- both: the resting breath
+  DB:Alert("shieldWall").pulse = true; A:Apply("shieldWall"); A:Update(100.6, 0); assert(math.abs(alpha("shieldWall") - 0.97) < 0.01)   -- the pulse is the design's: no alpha breath
   DB:Alert("shieldWall").pulse = false; A:Apply("shieldWall")
   DB:Alert("shieldWall").fadeOut = false; A:Apply("shieldWall"); A:Update(106.4, 0); assert(alpha("shieldWall") > 0.8)
   assert(DB:Alert("overpower").fadeOut == false and DB:Alert("enrage").fadeOut == true and DB:Alert("queued").fadeOut == false)
@@ -117,7 +119,7 @@ return {
   CreateFrame = real; ns.Detect = nil; A:OnAlert("lowHealth", false) end},
 {"dim halves the opacity", function()
   reset(); A:OnAlert("battleShout", true, { spellID = 6673, dim = true })
-  A:Update(100, 0); assert(math.abs(alpha("battleShout") - 0.45) < 0.01) end},
+  A:Update(100.3, 0); assert(math.abs(alpha("battleShout") - 0.5) < 0.01) end},
 {"an alert not shown on screen never shows its frame, but sounds and reaches the other subscribers", function()
   reset(); local subs, heard = {}, {}
   ns.Engine = { Subscribe = function(_, fn) subs[#subs + 1] = fn end }

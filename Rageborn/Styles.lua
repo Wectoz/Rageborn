@@ -20,9 +20,10 @@ local ADDON, ns = ...
 --                                 pieces are style.left and style.right
 --   SetIcon(texture)
 --   SetTime(remaining, duration)  remaining nil = no timer
---   SetStacks(n, max)             max = the most the effect can hold, when the alert knows it.
---                                 Every design shows stacks: its own way, or a row of dots
---   SetStackColor(r, g, b)        the colour of those dots
+--   SetStacks(n, max, capped)     max = the most the effect can hold, when the alert knows it;
+--                                 capped = at its cap (the gems turn gold). Every design shows
+--                                 stacks: its own way, or a row of gems (Styles.Gems)
+--   SetStackColor(r, g, b)        the colour of those gems
 --   SetSpread(k)                  two-sided styles: how far apart (1 = as drawn)
 --   SetPlace(place)               painted art: "auto" (as designed) | "sides" | "top"
 --   SetHint(texture | nil)        a small icon of the stance to switch to
@@ -153,6 +154,158 @@ local function TimeText(rem)
 end
 Styles.TimeText = TimeText
 
+-- Stack gems: a row of iron sockets, one per stack the effect can hold, with a lit gem in the
+-- alert's colour in each one still there (the look of combo points and runes). A charge used
+-- bursts out of its socket; a new one pops in. Past MAX_STACKS: one gem with the count on it.
+--   o = { size = px, gap = px between centres, x, y = the row's centre }
+-- :Set(n, max, capped)  capped = the effect is at its cap (Sunder at five): the gems turn gold
+-- :Animate(now)         every frame while shown
+-- The game's own combo-point art (the retail rogue's, uf-roguecp-*) where the client has it,
+-- else ours (tools/gen_textures.py: socket, gem, gemshine).
+local SOCKET_TINT = { 0.8, 0.66, 0.48 }        -- ours: bronze, like the game's own frames
+local GOLD = { 1, 0.83, 0.35 }
+local BURST, POP_IN = 0.12, 0.16               -- a charge used goes out; a new one settles 75 -> 110 -> 100 %
+local ATLAS = { full = "uf-roguecp-bg", empty = "uf-roguecp-bg-dis", gem = "uf-roguecp-icon-red",
+                shadow = "uf-roguecp-bg-shadow" }
+local atlasOK
+function Styles.GameGems()
+    if atlasOK == nil then
+        local info = C_Texture and C_Texture.GetAtlasInfo
+        atlasOK = false
+        if info then
+            atlasOK = true
+            for _, name in pairs(ATLAS) do
+                local ok, got = pcall(info, name)
+                if not ok or type(got) ~= "table" then atlasOK = false end
+            end
+        end
+    end
+    return atlasOK
+end
+function Styles._resetGems() atlasOK = nil end      -- for the tests
+local function Gems(f, o)
+    local g = { slots = {}, colour = { 1, 1, 1 }, n = 0, parts = 0, capped = false, k = 1 }
+    local base, baseGap = o.size or 26, o.gap or ((o.size or 26) + 5)
+    local size, gap = base, baseGap
+    local game = Styles.GameGems()
+    local count = Font(f, math.floor(size * 0.6), o.x or 0, o.y or 0)
+    count:SetDrawLayer("OVERLAY", 7)
+    count:Hide()
+    g.count = count
+    local function tint()
+        local c = g.capped and GOLD or g.colour
+        for _, sl in ipairs(g.slots) do
+            sl.gem:SetVertexColor(unpack(c)); sl.glow:SetVertexColor(c[1], c[2], c[3], 0.55)
+            sl.burst:SetVertexColor(unpack(c))
+        end
+    end
+    local function slot(i)
+        local sl = g.slots[i]
+        if sl then return sl end
+        sl = {}
+        sl.socket = Tex(f, TEX .. "socket", size, size, "OVERLAY")
+        sl.socket:SetDrawLayer("OVERLAY", 1)
+        sl.glow = Tex(f, TEX .. "glow", size * 1.6, size * 1.6, "OVERLAY"); sl.glow:SetBlendMode("ADD")
+        sl.glow:SetDrawLayer("OVERLAY", 2)
+        sl.gem = Tex(f, TEX .. "gem", size, size, "OVERLAY"); sl.gem:SetDrawLayer("OVERLAY", 3)
+        sl.shine = Tex(f, TEX .. "gemshine", size, size, "OVERLAY"); sl.shine:SetBlendMode("ADD")
+        sl.shine:SetDrawLayer("OVERLAY", 4)
+        if game then        -- the game's art: its socket shades itself, its red gem is greyed to take the tint
+            sl.socket:SetAtlas(ATLAS.empty); sl.gem:SetAtlas(ATLAS.gem); sl.gem:SetDesaturated(true)
+            sl.shadow = Tex(f, nil, size * 1.3, size * 1.3, "OVERLAY"); sl.shadow:SetAtlas(ATLAS.shadow)
+            sl.shadow:SetDrawLayer("OVERLAY", 0)
+            sl.shine:SetTexture(nil)
+        else
+            sl.socket:SetVertexColor(unpack(SOCKET_TINT))
+        end
+        sl.burst = Tex(f, TEX .. "spark", size * 2, size * 2, "OVERLAY"); sl.burst:SetBlendMode("ADD")
+        sl.burst:SetDrawLayer("OVERLAY", 5)
+        sl.burst:SetShown(false)
+        g.slots[i] = sl
+        tint()
+        return sl
+    end
+    function g:SetColor(r, gg, b) self.colour = { r, gg, b }; tint() end
+    function g:Set(n, max, capped)
+        n = n and n > 0 and n or 0
+        local many = n > MAX_STACKS
+        local parts = n == 0 and 0 or many and 1 or math.min(MAX_STACKS, math.max(n, max or 0, self.parts))
+        local now = GetTime()
+        for i = 1, math.max(#self.slots, parts) do
+            local sl = slot(i)
+            local lit = many and i == 1 or i <= n
+            local wasLit = i <= self.parts and sl.lit
+            if wasLit and not lit and i <= parts then sl.went = now end         -- a charge used: it bursts out
+            if lit and not wasLit and self.parts > 0 then sl.came = now end     -- a charge gained: it pops in
+            sl.lit, sl.on = lit, i <= parts
+            sl.socket:SetPoint("CENTER", f, "CENTER", (o.x or 0) + gap * (i - (parts + 1) / 2), o.y or 0)
+            for _, t in ipairs({ sl.glow, sl.gem, sl.shine, sl.burst, sl.shadow }) do
+                t:SetPoint("CENTER", sl.socket, "CENTER", 0, sl.shadow == t and -4 * self.k or 0)
+            end
+            if game then sl.socket:SetAtlas(lit and ATLAS.full or ATLAS.empty); sl.socket:SetSize(size, size) end
+            if sl.shadow then sl.shadow:SetShown(i <= parts) end
+            sl.socket:SetShown(sl.on)
+            sl.gem:SetShown(sl.on and (lit or sl.went ~= nil))
+            sl.shine:SetShown(sl.on and lit); sl.glow:SetShown(sl.on and lit)
+            if not sl.on then sl.went, sl.came = nil, nil; sl.burst:SetShown(false) end
+        end
+        count:SetText(many and n or "")
+        count:SetShown(many)
+        count:SetPoint("CENTER", f, "CENTER", o.x or 0, o.y or 0)
+        self.n, self.parts = n, parts
+        if self.capped ~= (capped == true) then
+            self.capped = capped == true
+            tint()
+            -- at the cap: every gem gleams once
+            if self.capped then for i = 1, parts do if self.slots[i].lit then self.slots[i].came = now end end end
+        end
+    end
+    -- k: the gems' size against the frame's own (1 / the alert's scale, so they keep their size on screen)
+    function g:SetScale(k)
+        k = k or 1
+        if k == self.k then return end
+        self.k, size, gap = k, base * k, baseGap * k
+        for _, sl in ipairs(self.slots) do
+            sl.socket:SetSize(size, size); sl.gem:SetSize(size, size); sl.shine:SetSize(size, size)
+            sl.glow:SetSize(size * 1.6, size * 1.6)
+            if sl.shadow then sl.shadow:SetSize(size * 1.3, size * 1.3) end
+        end
+        count:SetFont(GameFontNormal:GetFont(), math.floor(base * 0.6 * k), "OUTLINE")
+        self:Set(self.n, nil, self.capped)
+    end
+    function g:Clear() self.parts = 0; self:Set(0) end
+    local function ease(k) return 1 - (1 - k) * (1 - k) end
+    function g:Animate(now)
+        for _, sl in ipairs(self.slots) do
+            if sl.on and sl.went then
+                local k = (now - sl.went) / BURST
+                if k >= 1 then
+                    sl.went = nil; sl.gem:SetShown(false); sl.burst:SetShown(false)
+                else
+                    sl.gem:SetShown(true); sl.gem:SetAlpha(1 - k)
+                    sl.gem:SetSize(size * (1 - 0.5 * ease(k)), size * (1 - 0.5 * ease(k)))
+                    sl.burst:SetShown(true); sl.burst:SetAlpha(1 - k)
+                    sl.burst:SetSize(size * (1 + 1.5 * ease(k)), size * (1 + 1.5 * ease(k)))
+                end
+            elseif sl.on and sl.came then
+                local k = (now - sl.came) / POP_IN
+                if k >= 1 then
+                    sl.came = nil; sl.gem:SetSize(size, size); sl.burst:SetShown(false)
+                else
+                    -- 75 % up to 110 % in the first half, settling to 100 %
+                    local grow = k < 0.5 and 0.75 + 0.35 * ease(k * 2) or 1.1 - 0.1 * ease(k * 2 - 1)
+                    sl.gem:SetAlpha(1); sl.gem:SetSize(size * grow, size * grow)
+                    sl.burst:SetShown(true); sl.burst:SetAlpha(0.8 * (1 - k)); sl.burst:SetSize(size * 1.8, size * 1.8)
+                end
+            elseif sl.on then
+                sl.gem:SetAlpha(1)
+            end
+        end
+    end
+    return g
+end
+Styles.Gems = Gems
+
 -- What every style shares: parts that can be hidden, the timer text, the name, the hint.
 local function Base(f, ctx, o)
     local s = { parts = { icon = {}, timer = {}, name = {} } }
@@ -178,30 +331,15 @@ local function Base(f, ctx, o)
     s.hint:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     s.hint:Hide()
 
-    -- Stacks, for every design that has no way of its own to show them: a row of dots under the
-    -- icon (o.stackY moves it), one per stack, a used one dimmed. max = the most the effect holds.
-    local dots, dotColour = {}, { 1, 1, 1 }
-    local dotY = o.stackY or -((o.icon or 40) / 2 + 10) + (o.iconY or 0)
-    function s.SetStackColor(r, g, b)
-        dotColour = { r, g, b }
-        for _, d in ipairs(dots) do d:SetVertexColor(r, g, b) end
-    end
-    function s.SetStacks(n, max)
+    -- Stacks, for every design that has no way of its own to show them: a row of gems under the
+    -- icon (o.stackY moves it). max = the most the effect holds.
+    local gemY = o.stackY or -((o.icon or 40) / 2 + 18) + (o.iconY or 0)
+    s.gems = Gems(f, { size = o.gemSize or 26, gap = o.gemGap, x = o.gemX or o.iconX or 0, y = gemY })
+    function s.SetStackColor(r, g, b) s.gems:SetColor(r, g, b) end
+    function s.SetStacks(n, max, capped)
         if not n and max then n = max end
-        local parts = n and n > 0 and n <= MAX_STACKS and math.max(n, max or 0) or 0
-        for i = 1, math.max(#dots, parts) do
-            local d = dots[i]
-            if not d then
-                d = Tex(f, TEX .. "mask", 10, 10, "OVERLAY")
-                d:SetVertexColor(unpack(dotColour))
-                dots[i] = d
-            end
-            d:SetShown(i <= parts)
-            d:SetAlpha(i <= parts - (n or 0) and 0.25 or 1)        -- used from the left
-            d:SetPoint("CENTER", f, "CENTER", (o.iconX or 0) + 14 * (i - (parts + 1) / 2), dotY)
-        end
+        s.gems:Set(n, max, capped)
     end
-    s.dots = dots
 
     function s.SetIcon(texture) if s.icon then s.icon:SetTexture(texture) end end
     function s.SetTime(rem) s.timer:SetText(TimeText(rem)) end
@@ -265,10 +403,7 @@ local function BuildRing(f, ctx)
             sweep:SetCooldown(ends - dur, dur); shownFor = ends
         end
     end
-    function s.Animate(_, t)
-        ring:SetRotation(t * 0.6)
-        glow:SetAlpha(0.35 + 0.3 * breathe(t))
-    end
+    function s.Animate(_, t) glow:SetAlpha(0.3 + 0.2 * breathe(t)) end
     return s
 end
 
@@ -325,24 +460,35 @@ local function BuildFrame(f, ctx)
     return s
 end
 
--- Icon with a bar that drains as the time runs out
+-- Icon with a bar that drains as the time runs out. Stacks (Sunder Armor's) are gems in a row
+-- over the bar and a large count on the icon.
 local function BuildBar(f, ctx)
-    local s = Base(f, ctx, { icon = 30, iconX = -76, timerSize = 13, timerX = 70, timerY = 0, nameY = 18,
-                             hintX = -76, hintY = 30 })
+    local s = Base(f, ctx, { icon = 36, iconX = -80, timerSize = 13, timerX = 70, timerY = 0, nameY = -22,
+                             hintX = -80, hintY = 34, stackY = 24, gemSize = 22, gemGap = 26, gemX = 4 })
+    local gems = s.gems                         -- over the bar, not over the icon
     local back = Tex(f, TEX .. "bar", 128, 16, "BACKGROUND"); back:SetVertexColor(0, 0, 0, 0.6)
     local bar = CreateFrame("StatusBar", nil, f)
     bar:SetSize(124, 12)
-    bar:SetPoint("CENTER", f, "CENTER", 0, 0)
+    bar:SetPoint("CENTER", f, "CENTER", 4, 0)
+    back:SetPoint("CENTER", f, "CENTER", 4, 0)
     bar:SetStatusBarTexture(TEX .. "bar")
     bar:SetMinMaxValues(0, 1)
     bar:SetValue(1)
-    local stacks = Font(f, 13, -76, -24)
-    function s.SetColor(r, g, b) bar:SetStatusBarColor(r, g, b) end
+    local count = Font(f, 22, -70, -10)        -- the icon's bottom right, as the game shows a count
+    count:SetDrawLayer("OVERLAY", 7)
+    local colour = { 1, 1, 1 }
+    function s.SetColor(r, g, b) colour = { r, g, b }; bar:SetStatusBarColor(r, g, b) end
     function s.SetTime(rem, dur)
         s.timer:SetText(TimeText(rem))
         bar:SetValue((rem and dur and dur > 0) and math.max(0, math.min(1, rem / dur)) or 1)
     end
-    function s.SetStacks(n) stacks:SetText(n and n > 0 and n or "") end
+    function s.SetStacks(n, max, capped)
+        if not n and max then n = max end
+        gems:Set(n, max, capped)
+        count:SetText(n and n > 0 and n or "")
+        if capped then count:SetTextColor(unpack(GOLD)) else count:SetTextColor(1, 1, 1) end
+        bar:SetStatusBarColor(unpack(capped and GOLD or colour))
+    end
     return s
 end
 
@@ -420,32 +566,31 @@ local function ownFile(alertKey)
     return file and Styles.FileExists(file) and file or FALLBACK_ART
 end
 
-local PIP = 450920              -- GenericArc 04: a small pale arc, one per stack
-local MAX_PIPS = MAX_STACKS
 local PULSE = { lowHealth = true }     -- beats once a second, to stand apart from the other red arcs
+local ART_ALPHA = 0.9                   -- steady: the art pulses in size, as the game's own overlays do
 
 -- A piece whose own lines can each be a stack: our masks (Media\\Textures, tools/gen_textures.py),
 -- one per line, outer line first. Each has a mirrored twin, name .. "r", for the right side.
 local STACK_MASKS = { [774420] = { "claw1", "claw2", "claw3" } }     -- Tooth and Claw
+local LINE_FADE = 0.3                   -- a used line fades out over this long
 
 local function BuildArt(file)
     local masks = STACK_MASKS[file]
     return function(f, ctx)
-        local s = Base(f, ctx, { icon = 40 })
+        -- the gems sit under the character's feet, between the two pieces
+        local s = Base(f, ctx, { icon = 40, stackY = -88, gemSize = 26 })
         -- The game draws these pieces solid (alpha), not as light: red stays red, steel stays grey.
         local top = TOP[file]
-        local art = { Tex(f, file, top and 256 or 128, top and 128 or 256, "ARTWORK", 0, 110) }
+        local W, H = top and 256 or 128, top and 128 or 256
+        local art = { Tex(f, file, W, H, "ARTWORK", 0, 110) }
         if not top then
             art[2] = Tex(f, file, 128, 256, "ARTWORK")
             art[2]:SetTexCoord(1, 0, 0, 1)
         end
         s.left, s.right = art[1], art[2]
-        -- With stacks the piece gives way to one small arc per stack at each side (or to its own
-        -- lines, below); a stack used dims its arc (from the top). parts = the most stacks seen this application.
-        local pips = { {}, {} }
         local colour, grey, side, spread, parts, have = { 1, 1, 1 }, false, "both", 1, 0, 0
         -- Where the piece has a mask per line, the lines themselves are the stacks: a copy of the
-        -- piece per line. false once the client has refused a mask (then the small arcs do it).
+        -- piece per line, a used one fading away. false once the client has refused a mask.
         local lines
         local function makeLines()
             if lines ~= nil then return lines end
@@ -469,35 +614,24 @@ local function BuildArt(file)
             lines = ok and made or false
             return lines
         end
+        local usedAt = {}                   -- line -> when it was used (it fades from then)
+        local function onSide(p) return side == "both" or side == (p == 2 and "right" or "left") end
         local function layout()
-            local counting = parts > 0
-            local byLine = counting and masks and not top and parts <= #masks and makeLines() or nil
+            local byLine = parts > 0 and masks and not top and parts <= #masks and makeLines() or nil
             for p, list in ipairs(lines or {}) do
                 for i, t in ipairs(list) do
-                    t.used = i <= #list - have
-                    t:SetShown(byLine ~= nil and (side == "both" or side == (p == 2 and "right" or "left")))
+                    local used = i <= #list - have
+                    if used and not t.used and byLine then usedAt[t] = GetTime() end
+                    if not used then usedAt[t] = nil end
+                    t.used = used
+                    t:SetShown(byLine ~= nil and onSide(p))
                     t:SetPoint("CENTER", f, "CENTER", (p == 2 and 150 or -150) * spread, 0)
                 end
             end
+            -- the whole piece, unless its lines are standing in for it
             for p, t in ipairs(art) do
-                t:SetShown(not counting and (top or side == "both" or side == (p == 2 and "right" or "left")))
+                t:SetShown(not byLine and (top or onSide(p)))
                 if not top then t:SetPoint("CENTER", f, "CENTER", (p == 2 and 150 or -150) * spread, 0) end
-            end
-            local h = math.min(96, 256 / math.max(parts, 1) - 6)
-            for p, list in ipairs(pips) do
-                for i = 1, math.max(#list, parts) do
-                    local t = list[i]
-                    if not t then
-                        t = Tex(f, PIP, 1, 1, "ARTWORK")
-                        if p == 2 then t:SetTexCoord(1, 0, 0, 1) end
-                        t:SetVertexColor(unpack(colour))
-                        list[i] = t
-                    end
-                    t.used = i <= parts - have
-                    t:SetShown(not byLine and i <= parts and (side == "both" or side == (p == 2 and "right" or "left")))
-                    t:SetSize(h, 2 * h)      -- the arc is the middle of its file: drawn large, the empty margins overlap
-                    t:SetPoint("CENTER", f, "CENTER", (p == 2 and 150 or -150) * spread, (h + 6) * ((parts + 1) / 2 - i))
-                end
             end
         end
         layout()
@@ -506,14 +640,14 @@ local function BuildArt(file)
             colour, grey = { r, g, b }, recolor == true
             for _, t in ipairs(art) do t:SetDesaturated(grey); t:SetVertexColor(r, g, b) end
             for _, list in ipairs(lines or {}) do for _, t in ipairs(list) do t:SetDesaturated(grey); t:SetVertexColor(r, g, b) end end
-            for _, list in ipairs(pips) do for _, t in ipairs(list) do t:SetVertexColor(r, g, b) end end
         end
         function s.SetSides(v) side = v or "both"; layout() end
         function s.SetSpread(k) spread = k or 1; layout() end
-        function s.SetStacks(n, max)
+        local setGems = s.SetStacks
+        function s.SetStacks(n, max, capped)
+            setGems(n, max, capped)
             if not n and max then n = max end      -- an effect that always has charges: full until told otherwise
-            -- shortcut: more than MAX_PIPS stacks keeps the whole piece, the arcs would be specks
-            if n and n > 0 and n <= MAX_PIPS and Styles.FileExists(PIP) then
+            if n and n > 0 and n <= MAX_STACKS then
                 parts, have = math.max(parts, n, max or 0), n
             else
                 parts, have = 0, 0
@@ -521,10 +655,20 @@ local function BuildArt(file)
             layout()
         end
         function s.Animate(_, t)
-            local a = PULSE[ctx.key] and 0.45 + 0.55 * breathe(t, 2 * pi) or 0.7 + 0.3 * breathe(t, 3)
-            for _, tex in ipairs(art) do tex:SetAlpha(a) end
-            for _, list in ipairs(pips) do for _, tex in ipairs(list) do tex:SetAlpha(tex.used and 0.2 or a) end end
-            for _, list in ipairs(lines or {}) do for _, tex in ipairs(list) do tex:SetAlpha(tex.used and 0.2 or a) end end
+            -- the art breathes in size, 100 -> 108 % and back once a second, as the game's own
+            -- overlays do (SpellActivationOverlay.xml); low health also beats in strength
+            local grow = 1 + 0.08 * breathe(t - pi / 2 / (2 * pi), 2 * pi)
+            local a = PULSE[ctx.key] and ART_ALPHA * (0.55 + 0.45 * breathe(t, 2 * pi)) or ART_ALPHA
+            for _, tex in ipairs(art) do tex:SetSize(W * grow, H * grow); tex:SetAlpha(a) end
+            local now = GetTime()
+            for _, list in ipairs(lines or {}) do
+                for _, tex in ipairs(list) do
+                    tex:SetSize(128 * grow, 256 * grow)
+                    local la = a
+                    if tex.used then la = usedAt[tex] and a * math.max(0, 1 - (now - usedAt[tex]) / LINE_FADE) or 0 end
+                    tex:SetAlpha(la)
+                end
+            end
         end
         return s
     end
@@ -576,10 +720,11 @@ local function BuildPainted(entry)
         local art = { left, right }
         s.left, s.right = left, right
         for _, t in ipairs(art) do t:SetBlendMode("ADD") end
-        local place, side, spread = own, "both", 1
+        local place, side, spread, pw, ph = own, "both", 1, w, h
         local function layout()
             local pair, turned = place == "sides", place ~= own
-            for _, t in ipairs(art) do t:SetSize(turned and h or w, turned and w or h) end
+            pw, ph = turned and h or w, turned and w or h
+            for _, t in ipairs(art) do t:SetSize(pw, ph) end
             left:SetTexCoord(unpack(turned and (pair and TURN_LEFT or ARCH) or UPRIGHT))
             right:SetTexCoord(unpack(turned and TURN_RIGHT or MIRRORED))
             left:SetPoint("CENTER", f, "CENTER", pair and -SIDE_X * spread or 0, pair and 0 or TOP_Y * spread)
@@ -598,9 +743,9 @@ local function BuildPainted(entry)
         function s.SetPlace(p) place = (p == "sides" or p == "top") and p or own; layout() end
         function s.SetSides(v) side = v or "both"; layout() end
         function s.SetSpread(k) spread = k or 1; layout() end
-        function s.Animate(_, t)
-            local a = 0.75 + 0.25 * breathe(t, 3)
-            for _, tex in ipairs(art) do tex:SetAlpha(a) end
+        function s.Animate(_, t)      -- steady light, breathing in size like the game's overlays
+            local grow = 1 + 0.08 * breathe(t - pi / 2 / (2 * pi), 2 * pi)
+            for _, tex in ipairs(art) do tex:SetSize(pw * grow, ph * grow); tex:SetAlpha(ART_ALPHA) end
         end
         return s
     end

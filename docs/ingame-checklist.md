@@ -133,6 +133,8 @@ two things the probe still has no answer for (`docs/probe-results.md`, "Still op
 - [ ] **Interrupt** while a caster mob casts and Pummel or Shield Bash is ready.
 - [ ] **Battle Shout** when missing, and again 3 s before it runs out; quiet while resting or mounted.
 - [ ] **Gore Drinker** (8 s, after Bloodthirst, Bloodrage, Enrage ...) and **Enrage** (12 s): the alert appears with the proc and its timer matches the buff.
+- [ ] Gore Drinker: three gems under your character, easy to read mid-fight. Each attack empties one gem with a small burst and fades one claw line at each side. Say whether the gems look like the game's combo points (its own art) or plain round gems (the addon's fallback).
+- [ ] Procs fade in softly and pulse in size, never flicker in strength.
 - [ ] Press each cooldown you have: Shield Wall, Last Stand, Shield Block, Retaliation, Recklessness, Death Wish, Sweeping Strikes, Berserker Rage, Bloodrage. Each shows from the press and its timer ends when the effect does. Right-click Bloodrage's buff off: its alert goes with it. `/reload` with Shield Wall running: the alert is back with the right time left.
 - [ ] **Low health** under 35 % with Shield Wall or Last Stand ready, **in a fight**: it appears under the threshold and goes above it, and nothing at all shows while you are healthy. New and unseen; if it shows through the whole fight or never, say which.
 - [ ] Press Shield Block, `/reload` in the fight: its reminder stays away until the cooldown is over.
@@ -140,7 +142,7 @@ two things the probe still has no answer for (`docs/probe-results.md`, "Still op
 - [ ] Switch stance mid-fight, then get a Revenge proc: the button on the new bar page glows (the bars are now read in a fight too; if the wrong button glows, say so).
 - [ ] No "action blocked" message at any point.
 - [ ] Turn on **Sunder**, **Rend missing**, **Thunder Clap missing**, **Rage dump**:
-  - [ ] Sunder shows its stacks, and pulses fast at 5 s left.
+  - [ ] Sunder shows its stacks as gems over the bar and a big count on the icon, turns gold at five, and pulses fast at 5 s left without going faint.
   - [ ] "Rend missing" shows on a mob without Rend, hides when you cast it, returns when its time is up (21 s at the top rank). Switch to a second mob: it shows; switch back: still hidden. Thunder Clap and "Demo Shout missing" the same, except one cast counts for every mob (Demo Shout for 45 s).
   - [ ] At 80 rage Heroic Strike glows, and stops when you queue it.
 - [ ] A critical hit plays the crit sound (set one first); a normal hit doesn't.

@@ -146,6 +146,17 @@ for _, def in ipairs(Data.ALERTS) do
     Data.BY_KEY[def.key] = def
 end
 
+-- For /rb test and the settings preview, over a 10 s loop with `left` seconds to go: an effect
+-- with charges (Gore Drinker) starts full and spends them; one that builds up (Sunder Armor) climbs
+-- to its cap and holds there. nil for an alert without stacks.
+function Data.DemoStacks(def, left)
+    local most = def.maxStacks or def.cap
+    if not most then return nil end
+    local gone = math.floor((10 - left) / 2)            -- one step every two seconds
+    if def.maxStacks then return math.max(1, most - gone) end
+    return math.min(most, gone + 1)
+end
+
 -- The highest rank of the alert's spell the character knows, or nil.
 function Data.Known(def, isKnown)
     local spells = def.spells
