@@ -127,7 +127,7 @@ T("the racial shows when it would help and is ready, and is glow-only by default
   fake.known = {[1259718] = true}; E:OnSpells(); assert(E:Evaluate("racial", 3) == false)      -- a human, slowed
   fake.wrong = {STUN = true}; assert(E:Evaluate("racial", 3) == true)
   fake.wrong = nil; assert(E:Evaluate("racial", 4) == false)                   -- unreadable
-  assert(DB:Alert("racial").onScreen == false and DB:Alert("racial").glow == true and DB:Alert("overpower").opacity == 1) end),
+  assert(DB:Alert("racial").onScreen == false and DB:Alert("racial").glow == true and DB:Alert("overpower").opacity == 0.68) end),
 T("an effect on you (Gore Drinker, Enrage) shows while it lasts, with its own time left", function()
   assert(E:Evaluate("goreDrinker", 10) == false)
   fake.buff = { expires = 16, duration = 8 }

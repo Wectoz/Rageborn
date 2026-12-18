@@ -55,4 +55,9 @@ return {
   assert(Data.Known(Data.BY_KEY.overpower, function() return Stub.secret() end) == nil) end},
 {"Known is nil for an alert without spells", function()
   assert(Data.Known(Data.BY_KEY.lowHealth, function() return true end) == nil) end},
+{"demo stacks: charges are spent, a debuff climbs to its cap and holds; nothing for an alert without stacks", function()
+  local gore, sunder = Data.BY_KEY.goreDrinker, Data.BY_KEY.sunder
+  assert(Data.DemoStacks(gore, 10) == 3 and Data.DemoStacks(gore, 7.5) == 2 and Data.DemoStacks(gore, 1) == 1)
+  assert(Data.DemoStacks(sunder, 10) == 1 and Data.DemoStacks(sunder, 3) == 4 and Data.DemoStacks(sunder, 0.5) == 5)
+  assert(Data.DemoStacks(Data.BY_KEY.overpower, 5) == nil) end},
 }

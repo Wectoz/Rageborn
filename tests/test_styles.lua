@@ -11,6 +11,7 @@ CreateFrame = function()
 end
 Stub.load("ArtList.lua", ns)
 Stub.load("PaintedList.lua", ns)
+Stub.load("SigilList.lua", ns)
 missing[ns.ART[2][1]] = true
 Stub.load("Styles.lua", ns)
 local Styles = ns.Styles
@@ -96,7 +97,7 @@ return {
   for _, k in ipairs({"ring", "square", "arcs", "frame", "bar", "vignette"}) do
     local d = Styles.Get(k); assert(d and d.family == "shape" and type(d.build) == "function", k) end end},
 {"arcs has two sides, ring does not", function() assert(Styles.Get("arcs").sides == true); assert(not Styles.Get("ring").sides) end},
-{"the square style takes colour, icon and timer, and breathes", function()
+{"the square style takes colour, icon and timer, and holds still", function()
   local d = Styles.Get("square"); assert(d.label == "Square" and not d.sides and not d.canPlace)
   local s, f = build("square")
   assert(s.icon.calls.SetSize[1] == 56 and s.icon.texture == "icon")
@@ -112,7 +113,7 @@ return {
     elseif t.calls.SetBlendMode then glow = t end
   end
   assert(edges == 4 and glow.calls.SetVertexColor[3] == 1)
-  s.Animate(0.02, 0); local a0 = glow.calls.SetAlpha[1]; s.Animate(0.02, math.pi / 8); assert(glow.calls.SetAlpha[1] > a0)
+  assert(s.Animate == nil and glow.calls.SetVertexColor[4] == 0.18)        -- a faint halo that holds still
   s.SetPart("icon", false); assert(s.icon.calls.SetShown[1] == false) end},
 {"only painted art can be placed", function()
   for _, d in ipairs(Styles.List()) do assert((d.canPlace == true) == (d.family == "painted"), d.key) end end},
@@ -163,7 +164,7 @@ return {
   assert(not pcall(Styles.Register, {key = "nobuild", family = "shape"})) end},
 {"List puts the alert's own game piece first, shape styles next, the other game art last", function()
   local seenGame = false
-  assert(Styles.List()[1].key == "gameArt" and Styles.List("overpower", "legacy")[1].key == "gameArt")
+  assert(Styles.List()[1].key == "gameArt" and Styles.List("overpower", "game")[1].key == "gameArt")
   for _, d in ipairs(Styles.List()) do
     if d.key == "gameArt" then elseif d.family == "game" then seenGame = true else assert(not seenGame, d.key .. " after game art") end
   end
@@ -191,7 +192,7 @@ return {
 {"every game piece has a class with a name; the gallery lists the warrior's first, each class together", function()
   for _, a in ipairs(ns.ART) do assert(rawget(ns.L, "CLASS_" .. a[3]), a[2]) end
   local seen, last, first = {}, nil, nil
-  for _, d in ipairs(Styles.List("overpower", "legacy")) do
+  for _, d in ipairs(Styles.List("overpower", "game")) do
     if d.class then
       first = first or d.class
       if d.class ~= last then assert(not seen[d.class], d.class .. " listed twice"); seen[d.class] = true; last = d.class end
@@ -214,81 +215,153 @@ return {
     end
     assert(sides >= 2 and tops >= 1, key)
   end end},
-{"List for an alert: its own painted art, other painted, shapes, game art", function()
-  local rank, lastRank = {own = 1, painted = 2, shape = 3, game = 4}, 0
-  local own = 0
+{"List for an alert: the art made for it (sigil, then painted), the art made for others, shapes, game art", function()
+  local rank, lastRank = {own = 1, others = 2, shape = 3, game = 4}, 0
+  local own, firstOwn = 0, nil
   for _, d in ipairs(Styles.List("overpower")) do
     if d.key ~= "gameArt" then      -- the alert's own game piece comes first, before the ranks
-      local r = d.family == "painted" and (d.alert == "overpower" and rank.own or rank.painted) or rank[d.family]
+      local r = d.alert and (d.alert == "overpower" and rank.own or rank.others) or rank[d.family]
       assert(r >= lastRank, d.key); lastRank = r
-      if r == 1 then own = own + 1 end
+      if r == 1 then own = own + 1; firstOwn = firstOwn or d.key end
     end
   end
-  assert(own >= 3 and lastRank == 4) end},
+  assert(own >= 4 and lastRank == 4 and firstOwn == "sigil:overpower") end},
 {"List without an alert still lists everything once", function()
   local seen = {}
   for _, d in ipairs(Styles.List()) do assert(not seen[d.key], d.key); seen[d.key] = true end
   assert(seen["paint:legacy_overpower_side1"] and seen.ring and seen.gameArt)
   -- the modern set is not shipped
   assert(not seen["paint:overpower_side1"] and not Styles.Get("paint:overpower_side1")) end},
-{"every design is in one menu: shapes and each alert's own game piece modern, the other game art legacy", function()
-  local n = {modern = 0, legacy = 0}
+{"every design is in exactly one gallery menu, its family's, and every menu has a name and designs", function()
+  local n, total = {}, 0
+  for _, c in ipairs(Styles.CATEGORIES) do n[c] = 0; assert(rawget(ns.L, "OPT_CAT_" .. c), c) end
   for _, d in ipairs(Styles.List()) do
-    n[d.era] = n[d.era] + 1
-    if d.family == "shape" then assert(d.era == "modern", d.key) end
-    if d.family == "game" then assert(d.era == "legacy", d.key) end
+    assert(n[d.category] and d.category == d.family, d.key)
+    n[d.category] = n[d.category] + 1
   end
-  for _, p in ipairs(ns.PAINTED) do assert(Styles.Get("paint:" .. p.file).era == (p.legacy and "legacy" or "modern"), p.file) end
-  assert(#Styles.List("overpower", "modern") == n.modern and #Styles.List("overpower", "legacy") == n.legacy)
-  for _, d in ipairs(Styles.List("overpower", "legacy")) do assert(d.era == "legacy", d.key) end end},
-{"stacks: the piece gives way to one small arc per stack at each side; a used stack dims its arc", function()
+  for _, c in ipairs(Styles.CATEGORIES) do
+    local list = Styles.List("overpower", c)
+    assert(#list == n[c] and n[c] > 0, c); total = total + #list
+    for _, d in ipairs(list) do assert(d.category == c, d.key) end
+  end
+  assert(total == #Styles.List("overpower")) end},
+{"the sigil set is registered from its list: one piece per alert, every file a 32-bit TGA of its layout's size", function()
+  assert(#ns.SIGIL == 10)
+  for _, p in ipairs(ns.SIGIL) do
+    local d = Styles.Get("sigil:" .. p.alert); assert(d and d.family == "sigil" and d.alert == p.alert and d.label == p.label, p.file)
+    assert(d.sides == (p.layout == "sides") and not d.canPlace, p.file)
+    assert(p.scale > 0.3 and p.scale <= 1 and #p.color == 3, p.file)
+    local f = assert(io.open("Rageborn/Media/Art/" .. p.file .. ".tga", "rb"), p.file .. " missing")
+    local h = f:read(18); local len = f:seek("end"); f:close()
+    local w, hh = h:byte(13) + h:byte(14) * 256, h:byte(15) + h:byte(16) * 256
+    local want = ({sides = {256, 512}, top = {512, 256}})[p.layout]
+    assert(h:byte(3) == 2 and h:byte(17) == 32 and w == want[1] and hh == want[2] and len == 18 + w * hh * 4, p.file)
+  end end},
+{"a sigil piece is drawn solid at its own smaller size, in its own colour until Tint is on, and is not turned", function()
+  local entry; for _, p in ipairs(ns.SIGIL) do if p.alert == "execute" then entry = p end end
+  local s = build("sigil:execute", "execute")
+  assert(s.left.calls.SetBlendMode[1] == "BLEND" and s.SetPlace == nil)
+  local size = s.left.calls.SetSize
+  assert(math.abs(size[1] - 128 * entry.scale) < 0.01 and math.abs(size[2] - 256 * entry.scale) < 0.01)
+  assert(s.left.calls.SetPoint[4] == -150 and s.right.calls.SetPoint[4] == 150)                -- where a game piece stands
+  s.SetColor(0.1, 0.2, 0.3, false); local c = s.left.calls.SetVertexColor
+  assert(c[1] == entry.color[1] and c[2] == entry.color[2] and c[3] == entry.color[3])
+  assert(s.left.calls.SetDesaturated[1] == false)
+  s.SetColor(0.1, 0.2, 0.3, true); c = s.right.calls.SetVertexColor; assert(c[1] == 0.1 and c[2] == 0.2 and c[3] == 0.3)
+  s.Animate(nil, 0); assert(s.left.calls.SetAlpha[1] == 1)
+  local low = build("sigil:lowHealth", "lowHealth"); low.Animate(nil, 0)
+  assert(math.abs(low.left.calls.SetAlpha[1] - 0.55) < 1e-9)                                   -- the faint one
+  local top = build("sigil:interrupt", "interrupt"); local ts = top.left.calls.SetSize
+  assert(ts[1] > ts[2] and top.left.calls.SetPoint[5] == 130 and top.right.calls.SetShown[1] == false) end},
+{"stacks on a game piece: the whole piece stays, a gem per stack under the character, a used one emptied", function()
   local s, f = build("gameArt", "enrage")
-  local function pips() local n = {} for _, t in ipairs(f.made) do if t.texture == 450920 then n[#n + 1] = t end end return n end
-  assert(shownState(s.left) and shownState(s.right) and #pips() == 0)      -- no stacks: the whole piece
-  s.SetStacks(3); local p = pips()
-  assert(not shownState(s.left) and not shownState(s.right) and #p == 6)
-  local used = 0; for _, t in ipairs(p) do assert(shownState(t)); if t.used then used = used + 1 end end; assert(used == 0)
-  s.SetStacks(2); used = 0; for _, t in ipairs(p) do if t.used then used = used + 1 end end
-  assert(used == 2 and #pips() == 6)                                       -- still three arcs a side, one dimmed
-  s.Animate(0, 0); for _, t in ipairs(p) do assert((t.calls.SetAlpha[1] == 0.2) == (t.used == true)) end
-  s.SetStacks(nil); assert(shownState(s.left)); for _, t in ipairs(p) do assert(not shownState(t)) end
-  s.SetStacks(1); used = 0; for _, t in ipairs(p) do if shownState(t) then used = used + 1 end end; assert(used == 2)   -- counts afresh
-  s.SetStacks(nil); s.SetStacks(1, 3); used = 0; for _, t in ipairs(p) do if shownState(t) and not t.used then used = used + 1 end end
-  assert(used == 2 and #pips() == 6)       -- a known maximum: first seen at 1 of 3 is still three arcs, two dimmed
-  s.SetStacks(nil, 3); used = 0; for _, t in ipairs(p) do if shownState(t) and not t.used then used = used + 1 end end
-  assert(used == 6 and not shownState(s.left))     -- count unknown but the maximum known: all three, never the whole piece
-  s.SetStacks(12); assert(shownState(s.left)) end},    -- too many: the whole piece
+  local function gems() local on, lit = 0, 0 for _, sl in ipairs(s.gems.slots) do if sl.on then on = on + 1; if sl.lit then lit = lit + 1 end end end return on, lit end
+  for _, t in ipairs(f.made) do assert(t.texture ~= 450920) end                       -- no small arcs any more
+  assert(shownState(s.left) and shownState(s.right) and gems() == 0)                 -- no stacks: no gems
+  s.SetStacks(3); assert(shownState(s.left) and shownState(s.right))
+  local on, lit = gems(); assert(on == 3 and lit == 3)
+  Stub.now = 50; s.SetStacks(2); on, lit = gems(); assert(on == 3 and lit == 2)       -- still three sockets, one empty
+  local went = s.gems.slots[3]; assert(went.went == 50 and shownState(went.gem))     -- it bursts out ...
+  s.gems:Animate(50.06); assert(went.gem.calls.SetAlpha[1] < 1 and shownState(went.burst))
+  s.gems:Animate(50.2); assert(not shownState(went.gem) and not shownState(went.burst))   -- ... and is gone
+  s.SetStacks(nil); assert(gems() == 0)
+  s.SetStacks(1); on, lit = gems(); assert(on == 1 and lit == 1)                      -- counts afresh
+  s.SetStacks(nil); s.SetStacks(1, 3); on, lit = gems(); assert(on == 3 and lit == 1) -- a known maximum: all its sockets
+  s.SetStacks(nil, 3); on, lit = gems(); assert(on == 3 and lit == 3)                 -- count unknown, maximum known: full
+  s.SetStacks(12); on, lit = gems(); assert(on == 1 and lit == 1 and s.gems.count.calls.SetText[1] == 12)   -- too many: one gem and the count
+  Stub.now = 0 end},
+{"a gem gained pops in from 75 % past 110 % to its size; at the cap the gems turn gold and gleam", function()
+  local s = build("square", "sunder")
+  Stub.now = 10; s.SetStacks(1, 5); s.SetStacks(2, 5)
+  local sl = s.gems.slots[2]; assert(sl.came == 10)
+  s.gems:Animate(10); assert(math.abs(sl.gem.calls.SetSize[1] - 26 * 0.75) < 0.01)
+  s.gems:Animate(10.08); assert(math.abs(sl.gem.calls.SetSize[1] - 26 * 1.1) < 0.01)
+  s.gems:Animate(10.2); assert(sl.gem.calls.SetSize[1] == 26)
+  s.SetStacks(5, 5, true); assert(s.gems.capped and sl.gem.calls.SetVertexColor[2] == 0.83)
+  for i = 1, 5 do assert(s.gems.slots[i].came == 10) end
+  s.SetStacks(4, 5, false); assert(not s.gems.capped)
+  Stub.now = 0 end},
+{"a design reused for another alert shows that alert's sockets: five for Sunder, then three for Gore Drinker", function()
+  local s = build("square", "sunder"); s.SetStacks(3, 5); s.SetStacks(3, 3)
+  local on = 0; for _, sl in ipairs(s.gems.slots) do if sl.on then on = on + 1 end end; assert(on == 3) end},
+{"the bar shows stacks as one large count, gold at the cap", function()
+  local s = build("bar", "sunder"); s.SetStacks(3, 5, false)
+  assert(s.count.calls.SetText[1] == 3 and s.count.calls.SetTextColor[2] == 1 and #s.gems.slots == 0)
+  s.SetStacks(5, 5, true); assert(s.count.calls.SetText[1] == 5 and s.count.calls.SetTextColor[2] == 0.83)
+  s.SetStacks(nil); assert(s.count.calls.SetText[1] == "") end},
+{"charges spent and won back within a moment: each gem plays only its latest change; the row moves as a whole", function()
+  local s = build("gameArt", "goreDrinker"); Stub.now = 30; s.SetStacks(3, 3)
+  Stub.now = 30.1; s.SetStacks(2, 3); Stub.now = 30.2; s.SetStacks(1, 3); Stub.now = 30.3; s.SetStacks(0 + 1, 3)
+  Stub.now = 30.35; s.SetStacks(3, 3)                    -- all three back before the bursts are over
+  for i = 2, 3 do local sl = s.gems.slots[i]; assert(sl.lit and sl.went == nil and sl.came == 30.35, i) end
+  s.gems:Animate(30.6); for i = 1, 3 do assert(shownState(s.gems.slots[i].gem) and s.gems.slots[i].came == nil) end
+  Stub.now = 30.7; s.SetStacks(2, 3); assert(s.gems.slots[3].went == 30.7 and s.gems.slots[3].came == nil)
+  s.gems:SetOffset(40, -20); local p = s.gems.slots[2].socket.calls.SetPoint
+  assert(p[4] == 40 and p[5] == -88 - 20)
+  Stub.now = 0 end},
+{"gems keep their size on screen whatever the alert's size", function()
+  local s = build("gameArt", "goreDrinker"); s.SetStacks(3, 3)
+  s.gems:SetScale(1 / 0.75); assert(math.abs(s.gems.slots[1].socket.calls.SetSize[1] - 26 / 0.75) < 0.01) end},
 {"Gore Drinker: the claw piece's own three lines are the stacks, each behind its mask; the outer line goes first", function()
   local s, f = build("gameArt", "goreDrinker")
   local function lines() local n = {} for _, t in ipairs(f.made) do if t.calls.AddMaskTexture then n[#n + 1] = t end end return n end
   s.SetStacks(nil, 3); local l = lines(); assert(#l == 6 and not shownState(s.left))
-  for _, t in ipairs(f.made) do assert(t.texture ~= 450920 or not shownState(t)) end       -- no arcs
   local masks = {}; for _, t in ipairs(f.made) do if t.calls.AddMaskTexture == nil and type(t.texture) == "string" and t.texture:find("claw") then masks[#masks + 1] = t.texture:match("claw%d r?$") or t.texture:match("[^\\]+$") end end
   assert(#masks == 6 and masks[1] == "claw1" and masks[4] == "claw1r", masks[4])
   for _, t in ipairs(l) do assert(shownState(t) and not t.used) end
-  s.SetStacks(2, 3); assert(l[1].used and l[4].used and not l[2].used and not l[3].used)
+  Stub.now = 20; s.SetStacks(2, 3); assert(l[1].used and l[4].used and not l[2].used and not l[3].used)
   s.SetColor(0.5, 0.4, 0.3, true); assert(l[2].calls.SetVertexColor[1] == 0.5 and l[2].calls.SetDesaturated[1] == true)
-  s.Animate(0, 0); assert(l[1].calls.SetAlpha[1] == 0.2 and l[2].calls.SetAlpha[1] > 0.6)
-  for _, name in ipairs({"claw1", "claw2", "claw3", "claw1r", "claw2r", "claw3r"}) do local kind, bits, w, h = tga(name); assert(kind == 2 and bits == 32 and w == 64 and h == 128, name) end end},
-{"every design shows stacks, for every alert: its own way or a row of dots, two lit of three", function()
+  s.Animate(0, 0); assert(l[1].calls.SetAlpha[1] > 0.6 and l[2].calls.SetAlpha[1] > 0.6)    -- the used claw fades ...
+  Stub.now = 21; s.Animate(0, 0); assert(l[1].calls.SetAlpha[1] == 0 and l[2].calls.SetAlpha[1] > 0.6)   -- ... away
+  local lit = 0; for _, sl in ipairs(s.gems.slots) do if sl.on and sl.lit then lit = lit + 1 end end; assert(lit == 2)
+  Stub.now = 0
+  for _, name in ipairs({"claw1", "claw2", "claw3", "claw1r", "claw2r", "claw3r"}) do local kind, bits, w, h = tga(name); assert(kind == 2 and bits == 32 and w == 64 and h == 128, name) end
+  for _, name in ipairs({"socket", "gem", "gemshine"}) do local kind, bits, w, h = tga(name); assert(kind == 2 and bits == 32 and w == 64 and h == 64, name) end end},
+{"every design shows stacks, for every alert: a row of gems, two lit of three, in the alert's colour", function()
   for _, alert in ipairs(ns.Data and ns.Data.ALERTS or {{key = "goreDrinker"}, {key = "overpower"}, {key = "shieldWall"}, {key = "sunder"}}) do
     for _, d in ipairs(Styles.List(alert.key)) do
-      local s, f = build(d.key, alert.key)
+      local s = build(d.key, alert.key)
       s.SetColor(1, 0.5, 0.2, false); s.SetStackColor(1, 0.5, 0.2); s.SetStacks(2, 3)
       local lit, dim = 0, 0
-      for _, t in ipairs(s.dots) do if shownState(t) then if t.calls.SetAlpha[1] == 1 then lit = lit + 1 else dim = dim + 1 end end end
-      if d.family == "game" then
-        assert(lit == 0 and dim == 0 and not shownState(s.left), d.key)       -- arcs or lines instead of the piece
-      elseif d.key == "bar" then
-        assert(lit == 0 and dim == 0, d.key)                                  -- its own number
+      for _, sl in ipairs(s.gems.slots) do if sl.on then if sl.lit then lit = lit + 1 else dim = dim + 1 end end end
+      if d.key == "bar" then        -- plain: one large count on the icon, no gems
+        assert(lit == 0 and dim == 0 and s.count.calls.SetText[1] == 2, d.key)
       else
         assert(lit == 2 and dim == 1, d.key .. " " .. alert.key .. " " .. lit .. " " .. dim)
-        assert(s.dots[1].calls.SetVertexColor[2] == 0.5, d.key)
+        assert(s.gems.slots[1].gem.calls.SetVertexColor[2] == 0.5, d.key)
+        s.SetStacks(nil); for _, sl in ipairs(s.gems.slots) do assert(not shownState(sl.socket), d.key) end
+        s.SetStacks(nil, 3); assert(s.gems.slots[3].on and s.gems.slots[3].lit, d.key)
       end
-      s.SetStacks(nil); for _, t in ipairs(s.dots) do assert(not shownState(t), d.key) end
-      s.SetStacks(nil, 3); if d.family ~= "game" and d.key ~= "bar" then assert(shownState(s.dots[3]) and s.dots[1].calls.SetAlpha[1] == 1, d.key) end
     end
   end end},
+{"the game's own combo-point art is used where the client has it", function()
+  Styles._resetGems()
+  C_Texture = { GetAtlasInfo = function(name) return name:find("^uf%-roguecp") and { width = 20 } or nil end }
+  local s = build("ring", "goreDrinker"); s.SetStacks(2, 3)
+  assert(Styles.GameGems() == true and s.gems.slots[1].gem.calls.SetAtlas[1] == "uf-roguecp-icon-red")
+  assert(s.gems.slots[1].socket.calls.SetAtlas[1] == "uf-roguecp-bg" and s.gems.slots[3].socket.calls.SetAtlas[1] == "uf-roguecp-bg-dis")
+  C_Texture = { GetAtlasInfo = function() return nil end }; Styles._resetGems(); assert(Styles.GameGems() == false)
+  C_Texture = nil; Styles._resetGems() end},
 {"game art is drawn solid and takes the tint; greyed first when asked", function()
   local s = build("gameArt", "shieldWall")
   assert(s.left.calls.SetBlendMode == nil)
@@ -323,4 +396,21 @@ return {
     assert(kind == 2 and bpp == 32, name); assert(w == size[1] and h == size[2], name)
     assert(pow2(w) and pow2(h), name)
   end end},
+{"boost lifts a dark piece: a twin of each texture drawn as light at that share of its strength; none without it", function()
+  local s, f = build("gameArt", "goreDrinker"); s.SetColor(1, 0.85, 0.85, false)
+  s.Animate(0, 0); local n = 0; for _ in pairs(s.twins) do n = n + 1 end; assert(n == 0)
+  s.SetBoost(0.5); s.Animate(0, 0)
+  local lit = s.twins[s.left]; assert(lit and lit.calls.SetBlendMode[1] == "ADD" and lit.calls.SetAlpha[1] == 0.5)
+  assert(lit.calls.SetVertexColor[2] == 0.85 and lit.calls.SetSize[1] == s.left.calls.SetSize[1])
+  assert(s.twins[s.right].calls.SetTexCoord[1] == 1)                                 -- mirrored like its piece
+  s.SetStacks(3, 3); s.Animate(0, 0); n = 0; for t, c in pairs(s.twins) do if t.calls.AddMaskTexture then n = n + 1; assert(c.calls.AddMaskTexture) end end
+  assert(n == 6)                                                                     -- each claw line has its own, behind the same mask
+  s.SetBoost(0); s.Animate(0, 0); assert(lit.calls.SetShown[1] == false) end},
+{"low health beats in strength only, 80 to 100 %, and never in size; the screen's edge is a thin, faint rim", function()
+  local s = build("gameArt", "lowHealth"); s.Animate(0, 0.25)
+  assert(s.left.calls.SetSize[1] == 128 and s.left.calls.SetAlpha[1] == 1)
+  s.Animate(0, 0.75); assert(math.abs(s.left.calls.SetAlpha[1] - 0.8) < 0.001 and s.left.calls.SetSize[1] == 128)
+  local v = build("vignette", "lowHealth"); v.Animate(0, 0.25); assert(math.abs(v.host.calls.SetAlpha[1] - 0.28) < 0.001)
+  v.Animate(0, 0.75); assert(math.abs(v.host.calls.SetAlpha[1] - 0.18) < 0.001) end},
+
 }

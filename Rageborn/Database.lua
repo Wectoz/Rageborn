@@ -16,40 +16,69 @@ local watcher, waiting   -- the frame that hears talent changes; a switch waitin
 -- Where the alerts drawn as buttons go: reminders in a row under the character; under them one
 -- row with the defensives filling leftwards from the middle and the offensives rightwards; the
 -- target's debuffs at the foot. PITCH apart; the rows leave room for the timer under an icon.
-local DEFAULTS_V = 15       -- the newest "once" step in repair
+local DEFAULTS_V = 16       -- the newest "once" step in repair
 local GROUP_Y = { procs = 0, reminders = -150, defensives = -240, offensives = -240, lowHealth = 0, target = -330 }
 local OLD_GROUP_Y = { reminders = -140, defensives = -200, offensives = -260, target = -320 }
 local PITCH = 70
 local BAR_PITCH = 200       -- the target's bars are wider than the pitch; side by side, as a second
                             -- row under -330 would leave a 768-high screen
-local COLOR = { vignette = { 1, 0.1, 0.1 } }
--- game art keeps its own colours (white tint) except where the piece is pale or the wrong hue
-local ART_COLOR = { overpower = { 0.78, 0.84, 0.95 }, shieldWall = { 0.78, 0.84, 0.95 },   -- steel
-                    revenge = { 1, 0.6, 0.25 }, execute = { 1, 0.3, 0.2 }, goreDrinker = { 0.75, 0.5, 0.5 },
-                    victoryRush = { 1, 0.35, 0.25 }, interrupt = { 0.75, 0.62, 0.5 },
-                    battleShout = { 0.6, 0.5, 1 }, lowHealth = { 1, 0.1, 0.08 } }
+-- The look every default follows (docs/procs/design.md, designed with ASTRA 6.3): four colours,
+-- each with a meaning; one brightness; three sizes; calm until it matters.
+local AMBER   = { 1, 0.66, 0.28 }       -- an attack you can press
+local STEEL   = { 0.78, 0.84, 0.95 }    -- protection and upkeep
+local BLOOD   = { 0.68, 0.04, 0.06 }    -- your Fury buffs and running offensives
+local SCARLET = { 1, 0.20, 0.14 }       -- respond now
+local ROLE = { overpower = AMBER, revenge = AMBER, execute = AMBER, victoryRush = AMBER, rageDump = AMBER,
+               interrupt = SCARLET, lowHealth = SCARLET, fearBreak = SCARLET, racial = SCARLET, taunt = SCARLET }
+local function role(def)
+    if ROLE[def.key] then return ROLE[def.key] end
+    if def.kind == "buff" or (def.group == "offensives" and def.kind == "active") then return BLOOD end
+    return STEEL
+end
+local COLOR = { vignette = SCARLET }
+-- Game art: each piece's tint brings it to the same brightness as the others (measured with
+-- tools/proc_audit.py: 0.29 to 0.41, Gore Drinker darker on purpose), so the tints are the
+-- role colours as that piece needs them, not the role colours themselves.
+local ART_COLOR = { overpower = { 1, 0.75, 0.35 }, revenge = { 1, 0.66, 0.28 }, execute = { 1, 0.49, 0.21 },
+                    victoryRush = { 0.83, 0.55, 0.23 }, interrupt = { 1, 0.4, 0.26 },
+                    goreDrinker = { 1, 0.85, 0.85 }, enrage = { 1, 0.76, 0.64 },
+                    battleShout = { 0.78, 0.84, 0.95 }, lowHealth = { 1, 0.2, 0.14 }, shieldWall = { 0.85, 0.92, 1 } }
+-- drawn calm: about three quarters strength (the game draws its own overlays at 65 %)
+local ART_OPACITY = { overpower = 0.68, revenge = 0.75, execute = 0.60, victoryRush = 0.75, interrupt = 0.75,
+                      goreDrinker = 0.75, enrage = 0.71, battleShout = 0.68, lowHealth = 0.75, shieldWall = 0.75 }
+-- a dark piece lifted by a second copy drawn as light
+local ART_BOOST = { goreDrinker = 1, interrupt = 0.4 }
 -- Art that would land on the same spot when several procs are up together is told apart close
--- to the character: by its side, and by its size (a larger piece sits just outside a smaller).
+-- to the character: by its side, and by its size. Three sizes: effects running on you (small),
+-- counters, the kill reward and upkeep (medium), the finisher and danger (large).
 local ART_SIDE = { overpower = "left", revenge = "right", goreDrinker = "left", enrage = "right" }
-local ART_SIZE = { goreDrinker = 0.75, enrage = 0.75, execute = 1.3, shieldWall = 1.15,     -- at the sides
-                   interrupt = 0.75, battleShout = 1.25 }                                   -- above
+local SMALL, MEDIUM, LARGE = 0.65, 0.9, 1.25
+local ART_SIZE = { goreDrinker = SMALL, enrage = SMALL, shieldWall = SMALL,
+                   overpower = MEDIUM, revenge = MEDIUM, victoryRush = MEDIUM, battleShout = MEDIUM,
+                   execute = LARGE, lowHealth = LARGE, interrupt = LARGE }
+-- Gore Drinker's gems, under the feet whatever its size: -88 x 0.65 - 37 = 94 px under the centre
+local GEM_Y = { goreDrinker = -37 }
 -- what one version gave them instead: each further out or higher. Undone once (repair).
 local OLD_ART_SPREAD = { goreDrinker = 0.75, revenge = 1.25, execute = 1.5, enrage = 1.75, shieldWall = 2 }
 local OLD_ART_Y = { interrupt = 70, battleShout = 140 }
--- the button glow takes the colour of the spell's icon; an alert not named here glows gold
-local GLOW_GOLD = { 1, 0.85, 0.3 }
-local GLOW_STEEL, GLOW_RED, GLOW_ORANGE = { 0.8, 0.85, 0.95 }, { 1, 0.25, 0.2 }, { 1, 0.45, 0.2 }
-local GLOW_COLOR = {
-    revenge = GLOW_ORANGE, execute = GLOW_RED, victoryRush = { 1, 0.55, 0.15 }, interrupt = GLOW_STEEL,
-    shieldBlock = GLOW_STEEL, shieldBlockUp = GLOW_STEEL, battleShout = GLOW_RED,
-    demoPull = { 0.85, 0.55, 0.3 }, demoShout = { 0.85, 0.55, 0.3 }, shieldWall = { 0.85, 0.8, 0.65 },
-    lastStand = { 1, 0.9, 0.5 }, fearBreak = GLOW_ORANGE, berserkerRage = GLOW_ORANGE, taunt = { 0.5, 0.9, 0.3 },
-    recklessness = { 1, 0.3, 0.15 }, deathWish = { 0.7, 0.35, 0.9 }, sweepingStrikes = { 1, 0.9, 0.3 },
-    bloodrage = { 0.9, 0.15, 0.15 }, sunder = { 0.9, 0.6, 0.3 }, rend = { 0.9, 0.2, 0.2 }, thunderClap = { 0.6, 0.8, 1 }, clapPull = { 0.6, 0.8, 1 },
+-- Version 15's art defaults, to tell a setting the player never touched from one they chose.
+local OLD15 = {
+    color = { overpower = { 0.78, 0.84, 0.95 }, shieldWall = { 0.78, 0.84, 0.95 }, revenge = { 1, 0.6, 0.25 },
+              execute = { 1, 0.3, 0.2 }, goreDrinker = { 0.75, 0.5, 0.5 }, victoryRush = { 1, 0.35, 0.25 },
+              interrupt = { 0.75, 0.62, 0.5 }, battleShout = { 0.6, 0.5, 1 }, lowHealth = { 1, 0.1, 0.08 } },
+    size = { goreDrinker = 0.75, enrage = 0.75, execute = 1.3, shieldWall = 1.15, interrupt = 0.75, battleShout = 1.25 },
+    grey = { overpower = true, shieldWall = true, revenge = true, execute = true, victoryRush = true, interrupt = true },
+    glow = { revenge = { 1, 0.45, 0.2 }, execute = { 1, 0.25, 0.2 }, victoryRush = { 1, 0.55, 0.15 }, interrupt = { 0.8, 0.85, 0.95 },
+             shieldBlock = { 0.8, 0.85, 0.95 }, shieldBlockUp = { 0.8, 0.85, 0.95 }, battleShout = { 1, 0.25, 0.2 },
+             demoPull = { 0.85, 0.55, 0.3 }, demoShout = { 0.85, 0.55, 0.3 }, shieldWall = { 0.85, 0.8, 0.65 },
+             lastStand = { 1, 0.9, 0.5 }, fearBreak = { 1, 0.45, 0.2 }, berserkerRage = { 1, 0.45, 0.2 }, taunt = { 0.5, 0.9, 0.3 },
+             recklessness = { 1, 0.3, 0.15 }, deathWish = { 0.7, 0.35, 0.9 }, sweepingStrikes = { 1, 0.9, 0.3 },
+             bloodrage = { 0.9, 0.15, 0.15 }, sunder = { 0.9, 0.6, 0.3 }, rend = { 0.9, 0.2, 0.2 }, thunderClap = { 0.6, 0.8, 1 }, clapPull = { 0.6, 0.8, 1 } },
 }
+local GLOW_GOLD = { 1, 0.85, 0.3 }      -- what every glow once was (repair)
 -- game pieces greyed before the tint: their own colours would fight it
 local ART_GREY = { overpower = true, shieldWall = true, revenge = true, execute = true,
-                   victoryRush = true, interrupt = true }
+                   victoryRush = true, interrupt = true, battleShout = true }
 -- designs that are a plain shape around the icon: an empty outline without it
 local ICON_SHAPE = { ring = true, square = true, frame = true, bar = true }
 
@@ -68,25 +97,32 @@ end
 local function alertDefaults(def, x)
     local style = defaultStyle(def)
     local art = style == "gameArt"
-    local c = art and (ART_COLOR[def.key] or { 1, 1, 1 }) or COLOR[style] or { 1, 0.82, 0.2 }
+    local rc = role(def)
+    -- art takes its piece's own tint; everything else (borders, bars, the screen's edge) its role's colour
+    local c = art and (ART_COLOR[def.key] or { 1, 1, 1 }) or COLOR[style] or rc
     -- art overlays sit around the screen centre; the others line up in a row per group
     local centred = art or style == "vignette"
-    local gc = GLOW_COLOR[def.key] or GLOW_GOLD
+    local running = def.kind == "buff" or def.kind == "active"      -- nothing to press: no button glow
     x = not centred and x or 0
     return {
         enabled = def.defaultOn, style = style,
-        color = { r = c[1], g = c[2], b = c[3] }, size = ART_SIZE[def.key] or 1, opacity = 1,
+        color = { r = c[1], g = c[2], b = c[3] }, size = art and ART_SIZE[def.key] or 1,
+        opacity = art and ART_OPACITY[def.key] or 1,
+        boost = art and ART_BOOST[def.key] or 0,        -- game art: a second copy drawn as light, to lift a dark piece
         onScreen = def.defaultOpacity ~= 0,   -- false: sound and button glow only
         x = x, y = centred and 0 or GROUP_Y[def.group] or 0, spread = 1,
+        gemX = 0, gemY = art and GEM_Y[def.key] or 0,   -- the stack gems' own place: an offset from where the design puts them
         side = ART_SIDE[def.key] or "both", recolor = art and ART_GREY[def.key] or false,   -- two-sided art: which side; painted art: tint it
+        tintSigil = false,                -- sigil art: wear the alert's colour instead of the piece's own
         place = "auto",                   -- painted art: "auto" (as designed) | "sides" | "top"
         -- only the effect; profile.iconAll / timerAll switch the icon / timer on everywhere
         showIcon = ICON_SHAPE[style] or false, showName = false,
-        showTimer = lasting(def),         -- a lasting effect counts down
-        fadeOut = lasting(def),           -- and dims as its time runs out
-        pulse = not lasting(def),         -- in place of the pulsing a proc has
+        showTimer = lasting(def) and not art,     -- a lasting effect counts down on its icon; art stays bare
+        fadeOut = lasting(def) and not art,       -- and dims as its time runs out; art holds steady
+        pulse = def.kind == "usable",             -- what you can press pulses; buffs, shields and reminders hold still
         sound = "none", combatOnly = def.combatOnly or false,
-        glow = true, glowStyle = "procLoop", glowColor = { r = gc[1], g = gc[2], b = gc[3] }, glowOpacity = 1,
+        glow = not running, glowStyle = "procLoop", glowColor = { r = rc[1], g = rc[2], b = rc[3] },
+        glowOpacity = rc == SCARLET and 0.85 or 0.65,
         stanceHint = true, threshold = def.defaultThreshold or 0,
     }
 end
@@ -280,6 +316,39 @@ local function repair(name)
     if type(saved) == "table" and (db.profiles[name].defaultsV or 0) < 15 and type(saved.demoShout) == "table" then
         saved.demoShout.enabled = false
     end
+    -- One look for every proc (docs/procs/design.md): colours by role, one brightness, three
+    -- sizes, calmer glows. Once, each setting still as version 15 gave it takes the new default;
+    -- anything the player chose (a colour, a size, a side, an opacity, a switch) stays.
+    if type(saved) == "table" and (db.profiles[name].defaultsV or 0) < 16 then
+        local function same(c, old)
+            return type(c) == "table" and type(c.r) == "number" and type(c.g) == "number" and type(c.b) == "number"
+                and math.abs(c.r - old[1]) + math.abs(c.g - old[2]) + math.abs(c.b - old[3]) < 0.01
+        end
+        for key, a in pairs(saved) do
+            local def = Data.BY_KEY[key]
+            if type(a) == "table" and def then
+                local art = defaultStyle(def) == "gameArt" and a.style == "gameArt"
+                local was = lasting(def)
+                if art then
+                    local untouched = same(a.color, OLD15.color[key] or { 1, 1, 1 }) and a.recolor == (OLD15.grey[key] or false)
+                    if untouched then a.color, a.recolor = nil, nil end
+                    if a.size == (OLD15.size[key] or 1) then a.size = nil end
+                    if a.opacity == 1 and untouched then a.opacity = nil end
+                    if a.showTimer == was then a.showTimer = nil end
+                    if a.fadeOut == was then a.fadeOut = nil end
+                    if (a.gemY or 0) == 0 and (a.gemX or 0) == 0 then a.gemY = nil end
+                elseif a.style == defaultStyle(def) and same(a.color, COLOR[a.style] == SCARLET and { 1, 0.1, 0.1 } or { 1, 0.82, 0.2 }) then
+                    a.color = nil           -- a border or bar still gold: its role's colour
+                end
+                if a.pulse == (not was) then a.pulse = nil end
+                if same(a.glowColor, OLD15.glow[key] or GLOW_GOLD) then
+                    a.glowColor = nil
+                    if a.glowOpacity == 1 then a.glowOpacity = nil end
+                    if a.glow == true then a.glow = nil end
+                end
+            end
+        end
+    end
     db.profiles[name].defaultsV = math.max(DEFAULTS_V, db.profiles[name].defaultsV or 0)    -- a newer version's marker stays
     for key, a in pairs(type(saved) == "table" and saved or {}) do
         local def = Data.BY_KEY[key]
@@ -464,7 +533,8 @@ end
 ----------------------------------------------------------------------
 local MAX_IMPORT, MAX_DEPTH = 65536, 8
 local RANGE = { size = { 0.5, 2 }, spread = { 0.5, 2 }, scale = { 0.5, 2 }, opacity = { 0, 1 }, threshold = { 0, 100 },
-                r = { 0, 1 }, g = { 0, 1 }, b = { 0, 1 }, x = { -5000, 5000 }, y = { -5000, 5000 } }
+                r = { 0, 1 }, g = { 0, 1 }, b = { 0, 1 }, x = { -5000, 5000 }, y = { -5000, 5000 },
+                gemX = { -5000, 5000 }, gemY = { -5000, 5000 }, boost = { 0, 1 }, glowOpacity = { 0, 1 } }
 
 local function pack(v)
     local t = type(v)

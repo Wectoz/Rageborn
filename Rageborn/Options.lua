@@ -445,12 +445,14 @@ local function Confirm(text, accept, fn)
 end
 
 ----------------------------------------------------------------------
--- The stage: a design at its true proportions around a dark figure
+-- The stage: a design at its true proportions around a warrior, in a dark forest
 ----------------------------------------------------------------------
+local TEX = "Interface\\AddOns\\Rageborn\\Media\\Textures\\"
 -- The figure, in the alert's own units around its centre (where the character stands on
--- screen): x, y, width, height. Head, neck, chest, arms, legs.
-local FIGURE = { { 0, 56, 26, 28 }, { 0, 39, 10, 6 }, { 0, 8, 54, 58 }, { -34, 2, 12, 62 }, { 34, 2, 12, 62 },
-                 { -14, -61, 22, 80 }, { 14, -61, 22, 80 } }
+-- screen): x, y, width, height. Its picture fills rows FIGURE_TOP to FIGURE_BOTTOM of a
+-- 128 x 256 texture (tools/gen_stage.py).
+local FIGURE = { 0, -15.5, 116, 171 }
+local FIGURE_TOP, FIGURE_BOTTOM = 33 / 256, 222 / 256
 -- How far a design reaches from its centre: side art stands SIDE_REACH away and top art
 -- TOP_REACH up, both times the spread, and is up to ART_HALF across from its own middle;
 -- icon, timer and name stay within CENTRE_W x CENTRE_H.
@@ -469,15 +471,23 @@ local function Stage(parent, x, y, w, h)
     local st = CreateFrame("Frame", nil, parent)
     At(st, parent, x, y, w, h)
     st:SetClipsChildren(true)       -- nothing is meant to reach the edge; a design that does stops there
+    -- The scene is square and does not zoom; a stage of another shape shows its middle band,
+    -- so it is never stretched.
+    local scene = st:CreateTexture(nil, "BACKGROUND")
+    scene:SetTexture(TEX .. "stage")
+    scene:SetAllPoints(st)
+    local cut = (1 - math.min(w / h, h / w)) / 2
+    if w >= h then scene:SetTexCoord(0, 1, cut, 1 - cut) else scene:SetTexCoord(cut, 1 - cut, 0, 1) end
+    st.scene = scene
     local world = CreateFrame("Frame", nil, st)
     world:SetSize(2, 2)
     world:SetPoint("CENTER", st, "CENTER", 0, 0)
-    for _, part in ipairs(FIGURE) do            -- on the world itself: the preview, its child, draws over it
-        local t = world:CreateTexture(nil, "BACKGROUND")
-        t:SetColorTexture(C.control[1], C.control[2], C.control[3], 1)
-        t:SetSize(part[3], part[4])
-        t:SetPoint("CENTER", world, "CENTER", part[1], part[2])
-    end
+    local figure = world:CreateTexture(nil, "BACKGROUND")   -- on the world itself: the preview, its child, draws over it
+    figure:SetTexture(TEX .. "figure")
+    figure:SetTexCoord(0, 1, FIGURE_TOP, FIGURE_BOTTOM)
+    figure:SetSize(FIGURE[3], FIGURE[4])
+    figure:SetPoint("CENTER", world, "CENTER", FIGURE[1], FIGURE[2])
+    st.figure = figure
     st.world = world
     local sideW, sideH = reach(true, 1)
     local closest = math.min(w / 2 / sideW, h / 2 / sideH)     -- every design at its defaults is seen from here
@@ -683,15 +693,19 @@ local function BuildAlert()
     local firstLook = #p.controls + 1       -- the appearance controls: greyed out when nothing is drawn
     -- Painted art keeps its own colours until one is picked on the wheel: picking turns Tint
     -- on, cancelling the wheel puts Tint back as it was.
+    -- (The sigil set has a Tint of its own, off until asked for: an alert's game piece is
+    -- greyed and tinted by default, and a sigil must not inherit that.)
     local getColour, setColour = colour("color")
+    local function tintField() return style().family == "sigil" and "tintSigil" or "recolor" end
     local tintBefore
     local swatch = p.Add(Swatch(p, 200, 210, L.OPT_COLOUR, getColour, function(r, g, b, cancelled)
-        if cancelled then opt().recolor = tintBefore
-        elseif style().family == "painted" then opt().recolor = true end
+        if cancelled then opt()[tintField()] = tintBefore
+        elseif style().family == "painted" or style().family == "sigil" then opt()[tintField()] = true end
         setColour(r, g, b)
     end))
-    function swatch.onOpen() tintBefore = opt().recolor end
+    function swatch.onOpen() tintBefore = opt()[tintField()] end
     when(Check(p, 290, 210, 64, L.OPT_TINT, field("recolor")), function() return style().family == "painted" end)
+    when(Check(p, 290, 210, 64, L.OPT_TINT, field("tintSigil")), function() return style().family == "sigil" end)
     -- game art always takes the colour; greying it first lets a strongly coloured piece take it
     when(Check(p, 290, 210, 64, L.OPT_GREY, field("recolor")), function() return style().family == "game" end)
     local sided = function() return Styles.Sided(style(), key()) end
@@ -704,6 +718,9 @@ local function BuildAlert()
         function() return style().key ~= "vignette" end)
     p.Add(Slider(p, 370, 242, 150, L.OPT_OPACITY, 0, 100, 5, "%d%%", percent("opacity")))
     when(Slider(p, 200, 280, 150, L.OPT_SPREAD, 50, 200, 5, "%d%%", percent("spread")), sided)
+    -- game art: a second copy drawn as light, to lift a dark piece
+    when(Slider(p, 370, 280, 150, L.OPT_BOOST, 0, 100, 5, "%d%%", percent("boost")),
+        function() return style().family == "game" end)
     -- where the art goes, for a design that can be drawn at the sides or above
     local movable = function() return style().canPlace == true end
     only[Label(p, 370, 280, 11, C.secondary, L.OPT_PLACE:upper())] = movable
@@ -806,7 +823,7 @@ local function BuildAlert()
         timer.Able(o.onScreen and not everywhere("timerAll"))
 
         local st = style()
-        styleName:SetText((st.label or st.key) .. "  (" .. L["OPT_ERA_" .. st.era] .. ")")
+        styleName:SetText((st.label or st.key) .. "  (" .. L["OPT_CAT_" .. st.category] .. ")")
         p.Say(st.key ~= o.style and L.OPT_DESIGN_GONE:format(st.label or st.key) or nil)
         if not previews[d.key] then
             previews[d.key] = ns.Alerts:Preview(d.key, stage.world)
@@ -830,7 +847,6 @@ end
 
 ---------------------------------------------------------------- Gallery
 local TILE, TILE_GAP_X, TILE_GAP_Y, PER_ROW = 190, 28, 12, 3       -- a tile is TILE wide, TILE + 24 tall
-local ERAS = { "modern", "legacy" }
 
 local function BuildGallery()
     local p = Page(L.OPT_LIBRARY, L.OPT_GALLERY)
@@ -844,10 +860,10 @@ local function BuildGallery()
     local forAlert = p.Add(Dropdown(p, 290, 101, 222, alertItems, key, function(k) Options:Select("gallery", k) end))
     local back = p.Add(Button(p, 200, 101, 70, L.OPT_BACK, function() Options:Select("alert", key()) end))
     local pickLabel = Label(p, 282, 106, 13, C.ink, L.OPT_PICK_DESIGN)
-    -- two menus: Buttons (era "modern": the shapes) and Procs (era "legacy": all the art); the one in use is underlined
-    local era, eraFor, tabs = "modern", nil, {}
-    for i, e in ipairs(ERAS) do
-        local tab = p.Add(Button(p, 532 + (i - 1) * 96, 101, 90, L["OPT_ERA_" .. e], function() era = e; p.Refresh() end))
+    -- a menu per category of design (Styles.CATEGORIES); the one in use is underlined
+    local era, eraFor, tabs = Styles.CATEGORIES[1], nil, {}
+    for i, e in ipairs(Styles.CATEGORIES) do
+        local tab = p.Add(Button(p, 522 + (i - 1) * 77, 101, 73, L["OPT_CAT_" .. e], function() era = e; p.Refresh() end))
         local line = tab:CreateTexture(nil, "OVERLAY")
         line:SetColorTexture(C.ember[1], C.ember[2], C.ember[3], 1)
         line:SetPoint("BOTTOMLEFT", tab, "BOTTOMLEFT", 0, 0); line:SetPoint("BOTTOMRIGHT", tab, "BOTTOMRIGHT", 0, 0)
@@ -910,7 +926,7 @@ local function BuildGallery()
         p.title:SetText(picking and ns.Alerts:Name(d.key) or L.OPT_GALLERY)
         if eraFor ~= key() then              -- a newly chosen alert opens on the menu its design is in
             eraFor = key()
-            era = Styles.Get(Styles.Resolve(ns.DB:Alert(key()).style)).era
+            era = Styles.Get(Styles.Resolve(ns.DB:Alert(key()).style)).category
         end
         for e, line in pairs(tabs) do line:SetShown(e == era) end
         if shownFor ~= key() .. era then     -- lay the tiles out for this alert and menu
@@ -920,13 +936,16 @@ local function BuildGallery()
             local y, n, family = 0, 0, nil
             local pitchX, pitchY = TILE + TILE_GAP_X, TILE + 24 + TILE_GAP_Y
             for _, style in ipairs(Styles.List(key(), era)) do
-                local section = style.class or style.family       -- game pieces: a heading per class
+                -- game pieces: a heading per class. Art made for one alert each: this alert's
+                -- own first, under its own heading, then the rest.
+                local made = style.alert and (style.alert == key() and "OWN" or "OTHERS")
+                local section = made or style.class or style.family
                 if section ~= family then
                     if family then y = y + 24 + pitchY * math.ceil(n / PER_ROW) end
                     family, n = section, 0
                     -- a heading for whatever family the catalog has, known here or not
-                    heads[family] = heads[family]
-                        or Heading(child, 0, 0, 626, rawget(L, (style.class and "CLASS_" or "OPT_FAMILY_") .. family) or family)
+                    heads[family] = heads[family] or Heading(child, 0, 0, 626,
+                        rawget(L, (made and "OPT_MADE_" or style.class and "CLASS_" or "OPT_FAMILY_") .. family) or family)
                     At(heads[family], child, 0, y, 626, 18):Show()
                 end
                 local t = tiles[style.key] or tile(style)

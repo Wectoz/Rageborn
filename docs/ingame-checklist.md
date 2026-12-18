@@ -65,16 +65,21 @@ Written and tested outside the game only. Check these first; `/rb status` in a f
 - [ ] The left list shows only alerts the warrior knows, grouped. Every page has one line under its name starting "Press now", "Active effect", "Reminder", "On the target" or "Warning".
 - [ ] With `/rb test` on, change every control: enabled, show on screen, colour, tint, size, opacity, spread, side, icon, name, timer, sound + Play, combat only, stance hint, glow, glow kind, glow colour. The preview follows, and so does the real alert.
 - [ ] **Colour** opens the game's colour wheel; picking recolours the art live and ticks Tint; Cancel puts it back; unticking Tint returns the art's own colours.
-- [ ] The design's menu shows after its name, e.g. "Overpower: sides 1 (Legacy)".
+- [ ] The design's category shows after its name, e.g. "Overpower: sides 1 (Painted)" or "Execute (Sigilism)".
+- [ ] The preview stands in a dark forest around a warrior figure, and the art sits around the figure as it does around your character.
+- [ ] On a Sigilism design, Tint is off and the piece has its own colour; picking a colour ticks Tint, unticking returns its own colour, and going back to the game art leaves that art's colour as it was.
 - [ ] Threshold sliders exist on Battle Shout, Low health, Demo Shout: pull, Sunder and Rage dump, and nowhere else.
 - [ ] Racial ability (under Defensives): "Show on screen" is off and the appearance controls are greyed.
 - [ ] Gore Drinker and Enrage are under Procs (only with the talent) and their pages have no Button glow section.
 
 ### Gallery
 
-- [ ] Browse designs opens the Gallery for that alert; **Modern** and **Legacy** switch the list and the one in use is underlined; an alert opens on the menu its design is in.
+- [ ] Browse designs opens the Gallery for that alert; **Game art**, **Sigilism**, **Painted** and **Shapes** switch the list, all four tabs fit on the row, and the one in use is underlined; an alert opens on the category its design is in.
+- [ ] Sigilism and Painted list "Made for this alert" first, then "Made for other alerts"; every piece can be picked on any alert.
+- [ ] Every tile shows its design in the forest scene around the warrior figure.
+- [ ] The ten Sigilism pieces draw (no green squares), curve around the character, are sharp rather than blurred, and do not cover the middle of the screen. Interrupt, Victory Rush and Battle Shout sit above the head and stack upwards when up together.
 - [ ] The grid scrolls; clicking a tile changes the design and moves the highlight.
-- [ ] Legacy painted art (Overpower, Revenge, Victory Rush, Battle Shout) is bright at 100 % opacity and dims with the slider.
+- [ ] Painted art (Overpower, Revenge, Victory Rush, Battle Shout) is bright at 100 % opacity and dims with the slider.
 - [ ] Painted art sits around and above the character, never over it.
 - [ ] Each shape draws on one alert: Ring, Side arcs, Pulsing frame, Bar, Screen edges. Four game arts draw.
 
@@ -133,6 +138,15 @@ two things the probe still has no answer for (`docs/probe-results.md`, "Still op
 - [ ] **Interrupt** while a caster mob casts and Pummel or Shield Bash is ready.
 - [ ] **Battle Shout** when missing, and again 3 s before it runs out; quiet while resting or mounted.
 - [ ] **Gore Drinker** (8 s, after Bloodthirst, Bloodrage, Enrage ...) and **Enrage** (12 s): the alert appears with the proc and its timer matches the buff.
+- [ ] Gore Drinker: three gems under your character, easy to read mid-fight. Each attack empties one gem with a small burst and fades one claw line at each side. Say whether the gems look like the game's combo points (its own art) or plain round gems (the addon's fallback).
+- [ ] Gore Drinker with fast swings: all three charges gone within a second and refilled at once still reads right (no gem stuck half lit).
+- [ ] `/rb move`: the label "Gore Drinker: charges" drags the gems on their own; **Reset position** puts them back.
+- [ ] The look as a whole (`/rb test`): every proc about equally bright, none glaring and none too dark to see, on snow and in a dark room. Amber = press it, steel = protection, blood = Fury buffs, scarlet = now.
+- [ ] Execute shows the Sudden Death art in amber, Battle Shout the Blood Surge art in steel above the head, Low health short red spikes at the sides.
+- [ ] Interrupt, Victory Rush and Battle Shout up together stack upwards instead of covering each other; Low health with Execute sits outside it.
+- [ ] Gore Drinker's claws are clearly visible on dark ground (they are drawn a second time as light). The **Brighten** slider on a game-art alert changes that.
+- [ ] After updating with an old profile: procs you never restyled have the new look; one you recoloured or resized is as you left it.
+- [ ] Procs fade in softly and pulse in size, never flicker in strength.
 - [ ] Press each cooldown you have: Shield Wall, Last Stand, Shield Block, Retaliation, Recklessness, Death Wish, Sweeping Strikes, Berserker Rage, Bloodrage. Each shows from the press and its timer ends when the effect does. Right-click Bloodrage's buff off: its alert goes with it. `/reload` with Shield Wall running: the alert is back with the right time left.
 - [ ] **Low health** under 35 % with Shield Wall or Last Stand ready, **in a fight**: it appears under the threshold and goes above it, and nothing at all shows while you are healthy. New and unseen; if it shows through the whole fight or never, say which.
 - [ ] Press Shield Block, `/reload` in the fight: its reminder stays away until the cooldown is over.
@@ -140,7 +154,7 @@ two things the probe still has no answer for (`docs/probe-results.md`, "Still op
 - [ ] Switch stance mid-fight, then get a Revenge proc: the button on the new bar page glows (the bars are now read in a fight too; if the wrong button glows, say so).
 - [ ] No "action blocked" message at any point.
 - [ ] Turn on **Sunder**, **Rend missing**, **Thunder Clap missing**, **Rage dump**:
-  - [ ] Sunder shows its stacks, and pulses fast at 5 s left.
+  - [ ] Sunder shows its stacks as one big count on the icon, turns gold at five, and pulses fast at 5 s left without going faint.
   - [ ] "Rend missing" shows on a mob without Rend, hides when you cast it, returns when its time is up (21 s at the top rank). Switch to a second mob: it shows; switch back: still hidden. Thunder Clap and "Demo Shout missing" the same, except one cast counts for every mob (Demo Shout for 45 s).
   - [ ] At 80 rage Heroic Strike glows, and stops when you queue it.
 - [ ] A critical hit plays the crit sound (set one first); a normal hit doesn't.

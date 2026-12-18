@@ -16,6 +16,7 @@ Data.lua
 Database.lua
 ArtList.lua
 PaintedList.lua
+SigilList.lua
 Detect.lua
 Engine.lua
 Styles.lua

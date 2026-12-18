@@ -1,0 +1,22 @@
+{
+  "opacity": 0.9,
+  "alerts": {
+    "overpower":   { "art": "White Tiger",       "tint": [0.78, 0.84, 0.95], "grey": true,  "size": 1.0,  "side": "left" },
+    "revenge":     { "art": "Bandits Guile",     "tint": [1, 0.6, 0.25],     "grey": true,  "size": 1.0,  "side": "right" },
+    "execute":     { "art": "Raging Blow",       "tint": [1, 0.3, 0.2],      "grey": true,  "size": 1.3,  "side": "both" },
+    "victoryRush": { "art": "Fury of Stormrage", "tint": [1, 0.35, 0.25],    "grey": true,  "size": 1.0,  "side": "both" },
+    "interrupt":   { "art": "Serendipity",       "tint": [0.75, 0.62, 0.5],  "grey": true,  "size": 0.75, "side": "both" },
+    "goreDrinker": { "art": "Tooth and Claw",    "tint": [0.75, 0.5, 0.5],   "grey": false, "size": 0.75, "side": "left" },
+    "enrage":      { "art": "Raging Blow",       "tint": [1, 1, 1],          "grey": false, "size": 0.75, "side": "right" },
+    "battleShout": { "art": "GenericTop 01",     "tint": [0.6, 0.5, 1],      "grey": false, "size": 1.25, "side": "both" },
+    "lowHealth":   { "art": "GenericArc 05",     "tint": [1, 0.1, 0.08],     "grey": false, "size": 1.0,  "side": "both" },
+    "shieldWall":  { "art": "Sword and Board",   "tint": [0.78, 0.84, 0.95], "grey": true,  "size": 1.15, "side": "both" }
+  },
+  "groups": {
+    "Arms: Overpower + Execute":              ["overpower", "execute"],
+    "Fury: Execute + Enrage + Gore Drinker":  ["execute", "enrage", "goreDrinker"],
+    "Prot: Revenge + Shield Wall + Shout":    ["revenge", "shieldWall", "battleShout"],
+    "Kill: Victory Rush + Overpower":         ["victoryRush", "overpower"],
+    "Caster: Interrupt + Revenge + Low health": ["interrupt", "revenge", "lowHealth"]
+  }
+}

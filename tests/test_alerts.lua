@@ -7,7 +7,7 @@ local channel
 PlaySound = function(kit, ch) played[#played + 1] = kit; channel = ch end
 
 local ns = Stub.load("Util.lua", {})
-for _, f in ipairs({"Locale.lua", "Data.lua", "Database.lua", "ArtList.lua", "PaintedList.lua", "Styles.lua",
+for _, f in ipairs({"Locale.lua", "Data.lua", "Database.lua", "ArtList.lua", "PaintedList.lua", "SigilList.lua", "Styles.lua",
                     "Sounds.lua", "Alerts.lua"}) do Stub.load(f, ns) end
 local A, DB = ns.Alerts, ns.DB
 -- sounds are off in a new profile; these tests turn them on
@@ -68,7 +68,7 @@ return {
   local f = A:Frame("overpower"); assert(f.shown == true and #played == 1)
   A:Update(100.05, 0.05)
   A:OnAlert("overpower", true, { spellID = 7384, expires = 104, duration = 5 })   -- news while shown: no sound
-  A:Update(101, 0.05); assert(#played == 1 and alpha("overpower") > 0.75)
+  A:Update(101, 0.05); assert(#played == 1 and math.abs(alpha("overpower") - 0.68) < 0.01)      -- drawn calm: its default strength
   Stub.now = 101; A:OnAlert("overpower", false)
   Stub.now = 101.05; A:OnAlert("overpower", false)   -- told twice: the fade doesn't restart
   A:Update(101.1, 0.1); assert(f.shown == true and alpha("overpower") < 0.6)
@@ -87,17 +87,19 @@ return {
   Stub.now = 206; A:OnAlert("execute", false); A:OnTarget()        -- another target: its alert is a new one
   Stub.now = 206.5; A:OnAlert("execute", true, { spellID = 5308 }); assert(#played == 2)
   Stub.now = 100 end},
-{"a lasting effect holds still and dims as its time runs out, down to 40%; it pulses only when asked; a proc pulses", function()
-  reset(); A:OnAlert("shieldWall", true, { spellID = 871, expires = 112, duration = 12 })
-  assert(DB:Alert("shieldWall").pulse == false and DB:Alert("overpower").pulse == true)
-  A:Update(100, 0); assert(alpha("shieldWall") == 1)                              -- full, no breath
-  A:Update(106, 0); assert(math.abs(alpha("shieldWall") - 0.7) < 0.01)
-  A:Update(112, 0); assert(math.abs(alpha("shieldWall") - 0.4) < 0.01)
-  DB:Alert("shieldWall").pulse = true; A:Apply("shieldWall"); A:Update(100, 0); assert(math.abs(alpha("shieldWall") - 0.9) < 0.01)   -- both: the resting breath
-  DB:Alert("shieldWall").pulse = false; A:Apply("shieldWall")
-  DB:Alert("shieldWall").fadeOut = false; A:Apply("shieldWall"); A:Update(106.4, 0); assert(alpha("shieldWall") > 0.8)
-  assert(DB:Alert("overpower").fadeOut == false and DB:Alert("enrage").fadeOut == true and DB:Alert("queued").fadeOut == false)
-  local tile = A:Preview("shieldWall", widget(), "gameArt"); A:Update(109.5, 0.02)       -- a gallery tile never fades
+{"a lasting effect fades in, holds still and dims as its time runs out, down to 40%; the pulse never flickers it", function()
+  reset(); A:OnAlert("lastStand", true, { spellID = 12975, expires = 112, duration = 12 })
+  assert(DB:Alert("lastStand").pulse == false and DB:Alert("overpower").pulse == true)
+  A:Update(100, 0); assert(alpha("lastStand") == 0)                              -- it fades in
+  A:Update(100.1, 0); assert(alpha("lastStand") > 0.45 and alpha("lastStand") < 0.55)       -- half way in
+  A:Update(100.2, 0); assert(math.abs(alpha("lastStand") - 0.9833) < 0.01)       -- in, and already dimming
+  A:Update(106, 0); assert(math.abs(alpha("lastStand") - 0.7) < 0.01)
+  A:Update(112, 0); assert(math.abs(alpha("lastStand") - 0.4) < 0.01)
+  DB:Alert("lastStand").pulse = true; A:Apply("lastStand"); A:Update(100.6, 0); assert(math.abs(alpha("lastStand") - 0.97) < 0.01)   -- the pulse is the design's: no alpha breath
+  DB:Alert("lastStand").pulse = false; A:Apply("lastStand")
+  DB:Alert("lastStand").fadeOut = false; A:Apply("lastStand"); A:Update(106.4, 0); assert(alpha("lastStand") > 0.8)
+  assert(DB:Alert("overpower").fadeOut == false and DB:Alert("enrage").fadeOut == false and DB:Alert("recklessness").fadeOut == true and DB:Alert("queued").fadeOut == false)
+  local tile = A:Preview("lastStand", widget(), "gameArt"); A:Update(109.5, 0.02)       -- a gallery tile never fades
   assert(tile.calls.SetAlpha[1] > 0.8, tile.calls.SetAlpha[1]) end},
 {"veiled: the client's answer sets the body's opacity, no sound; refused, it stays unseen; each design is reset when plain again", function()
   reset(); DB:Alert("lowHealth").sound = "readyCheck"
@@ -117,7 +119,7 @@ return {
   CreateFrame = real; ns.Detect = nil; A:OnAlert("lowHealth", false) end},
 {"dim halves the opacity", function()
   reset(); A:OnAlert("battleShout", true, { spellID = 6673, dim = true })
-  A:Update(100, 0); assert(math.abs(alpha("battleShout") - 0.45) < 0.01) end},
+  A:Update(100.3, 0); assert(math.abs(alpha("battleShout") - 0.5 * DB:Alert("battleShout").opacity) < 0.01) end},
 {"an alert not shown on screen never shows its frame, but sounds and reaches the other subscribers", function()
   reset(); local subs, heard = {}, {}
   ns.Engine = { Subscribe = function(_, fn) subs[#subs + 1] = fn end }
@@ -167,4 +169,77 @@ return {
     end
   end
   local p = A:Preview("lowHealth", widget()); A:Update(100.5, 0.02); A:Update(111, 0.02); assert(p.shown == true) end},
+{"the defaults are the design: every proc's piece, tint, size, side, strength and boost as docs/procs/audit/proposed.json has them", function()
+  reset(); local id = {}; for _, e in ipairs(ns.ART) do id[e[2]] = e[1] end
+  local f = assert(io.open("docs/procs/audit/proposed.json")); local text = f:read("*a"); f:close()
+  local all = tonumber(text:match('"opacity":%s*([%d%.]+)')); local n = 0
+  for key, art, r, g, b, grey, size, side, op, boost in text:gmatch('"(%w+)":%s*{ "art": "([^"]+)",%s*"tint": %[([%d%.]+), ([%d%.]+), ([%d%.]+)%],%s*"grey": (%a+),%s*"size": ([%d%.]+), "side": "(%a+)",%s*"opacity": ([%d%.]+), "boost": ([%d%.]+)') do
+    local o = DB:Alert(key); n = n + 1
+    assert(o.style == "gameArt" and ns.Styles.OWN_ART[key] == id[art], key .. " art")
+    assert(o.color.r == tonumber(r) and o.color.g == tonumber(g) and o.color.b == tonumber(b), key .. " tint")
+    assert(o.recolor == (grey == "true") and o.size == tonumber(size) and o.boost == tonumber(boost), key)
+    assert(math.abs(o.opacity - all * tonumber(op)) < 0.006, key .. " opacity " .. o.opacity)
+    assert(not ns.Styles.Sided(ns.Styles.Get("gameArt"), key) or o.side == side, key .. " side")
+  end
+  assert(n == 10 and all == 0.75) end},
+{"art holds steady: no timer, no dimming; only what you can press pulses; running effects light no button", function()
+  reset()
+  for _, key in ipairs({"goreDrinker", "enrage", "shieldWall"}) do local o = DB:Alert(key); assert(not o.showTimer and not o.fadeOut and not o.pulse and o.glow == false, key) end
+  assert(DB:Alert("overpower").pulse and DB:Alert("interrupt").pulse and not DB:Alert("battleShout").pulse and not DB:Alert("lowHealth").pulse)
+  assert(DB:Alert("lastStand").showTimer and DB:Alert("lastStand").fadeOut and DB:Alert("overpower").glow == true)
+  assert(DB:Alert("lastStand").color.g == 0.84 and DB:Alert("recklessness").color.r == 0.68 and DB:Alert("taunt").color.g == 0.2)   -- borders by role
+  assert(DB:Alert("interrupt").glowOpacity == 0.85 and DB:Alert("overpower").glowOpacity == 0.65) end},
+{"a profile from before takes the new look only where a setting was never touched", function()
+  RagebornDB = { profiles = { P = { defaultsV = 15, alerts = {
+    execute = { style = "gameArt", color = { r = 1, g = 0.3, b = 0.2 }, recolor = true, size = 1.3, opacity = 1, pulse = true, glow = true, glowOpacity = 1, glowColor = { r = 1, g = 0.25, b = 0.2 } },
+    overpower = { style = "gameArt", color = { r = 0.1, g = 0.9, b = 0.1 }, recolor = true, size = 1.6, opacity = 1 },      -- the player's green, larger
+    enrage = { style = "gameArt", color = { r = 1, g = 1, b = 1 }, recolor = false, size = 0.75, opacity = 0.5, showTimer = true, fadeOut = true, pulse = false },
+    lastStand = { style = "square", color = { r = 1, g = 0.82, b = 0.2 }, showTimer = true, fadeOut = true },
+    recklessness = { style = "square", color = { r = 0, g = 0, b = 1 } } } } }, chars = { ["Bob-Realm"] = "P" } }
+  DB:Init("Bob-Realm")
+  local e, o, n = DB:Alert("execute"), DB:Alert("overpower"), DB:Alert("enrage")
+  assert(e.color.g == 0.49 and e.size == 1.25 and e.opacity == 0.6 and e.glowColor.g == 0.66 and e.glowOpacity == 0.65 and e.pulse == true)
+  assert(o.color.g == 0.9 and o.size == 1.6 and o.opacity == 1)                    -- chosen: stays, strength and all
+  assert(n.color.g == 0.76 and n.size == 0.65 and n.opacity == 0.5 and n.showTimer == false and n.fadeOut == false)   -- the chosen opacity stays
+  assert(DB:Alert("lastStand").color.g == 0.84 and DB:Alert("lastStand").showTimer == true and DB:Alert("recklessness").color.b == 1)
+  e.size = 2; DB:Init("Bob-Realm"); assert(DB:Alert("execute").size == 2 and DB:Profile().defaultsV == 16)       -- once only
+  reset() end},
+{"cues above the head stack upwards while up together, Low health steps outside Execute; one the player moved is left alone", function()
+  reset(); local function y(key) return A:Frame(key).calls.SetPoint[5] * DB:Alert(key).size end
+  for _, d in ipairs(ns.Data.ALERTS) do A:OnAlert(d.key, false) end; A:Update(101, 0.5)      -- whatever earlier tests left up
+  A:OnAlert("battleShout", true, { spellID = 6673 }); assert(math.abs(y("battleShout")) < 0.001)
+  A:OnAlert("victoryRush", true, { spellID = 402927 }); assert(math.abs(y("victoryRush")) < 0.001 and math.abs(y("battleShout") - 96) < 0.001, y("victoryRush") .. " " .. y("battleShout"))
+  A:OnAlert("interrupt", true, { spellID = 6552 })
+  assert(math.abs(y("interrupt")) < 0.001 and math.abs(y("victoryRush") - 96) < 0.001 and math.abs(y("battleShout") - 192) < 0.001)
+  A:OnAlert("victoryRush", false); assert(math.abs(y("battleShout") - 96) < 0.001)
+  DB:Alert("battleShout").y = 40; A:Apply("battleShout"); A:OnAlert("interrupt", false); A:OnAlert("interrupt", true, { spellID = 6552 })
+  assert(math.abs(y("battleShout") - 40) < 0.001)                                   -- moved by hand: where it was put
+  for _, key in ipairs({"battleShout", "interrupt"}) do A:OnAlert(key, false) end
+  reset(); DB:Alert("battleShout").style, DB:Alert("interrupt").style = "sigil:battleShout", "sigil:interrupt"   -- the sigil set's top pieces too
+  A:Apply("battleShout"); A:Apply("interrupt")
+  A:OnAlert("interrupt", true, { spellID = 6552 }); A:OnAlert("battleShout", true, { spellID = 6673 })
+  assert(math.abs(y("interrupt")) < 0.001 and math.abs(y("battleShout") - 96) < 0.001)
+  DB:Alert("interrupt").style = "ring"; A:Apply("interrupt"); A:OnAlert("battleShout", false); A:OnAlert("battleShout", true, { spellID = 6673 })
+  assert(math.abs(y("battleShout")) < 0.001)                                        -- a plain shape is not in the way
+  for _, key in ipairs({"battleShout", "interrupt"}) do A:OnAlert(key, false) end
+  reset(); A:Apply("lowHealth"); A:Apply("execute")
+  local seen, call = {}, ns.Styles.Call
+  ns.Styles.Call = function(st, m, v, ...) if m == "SetSpread" then seen[#seen + 1] = v end return call(st, m, v, ...) end
+  A:OnAlert("lowHealth", true, {}); assert(seen[#seen] == nil or seen[#seen] == 1)
+  A:OnAlert("execute", true, { spellID = 5308 }); assert(math.abs(seen[#seen] - 1.4) < 0.001)      -- Low health's arcs outside Execute's
+  A:OnAlert("execute", false); assert(seen[#seen] == 1)
+  A:OnAlert("lowHealth", false)
+  ns.Styles.Call = call end},
+
+{"a sigil piece wears its own colour, whatever the game piece's grey-and-tint says, until its own Tint is on", function()
+  reset(); local o = DB:Alert("execute")
+  assert(o.recolor == true and o.tintSigil == false)        -- Execute's game piece is greyed and tinted by default
+  local tint, call = {}, ns.Styles.Call
+  ns.Styles.Call = function(st, m, ...) if m == "SetColor" then tint[#tint + 1] = select(4, ...) end return call(st, m, ...) end
+  A:Apply("execute"); assert(tint[#tint] == true)                                   -- the game piece: as before
+  o.style = "sigil:execute"; A:Apply("execute"); assert(tint[#tint] == false)       -- the sigil: its own colour
+  o.tintSigil = true; A:Apply("execute"); assert(tint[#tint] == true)
+  o.style = "gameArt"; o.recolor = false; A:Apply("execute"); assert(tint[#tint] == false)   -- and the sigil's Tint is not the game piece's
+  ns.Styles.Call = call end},
+
 }

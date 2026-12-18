@@ -10,7 +10,10 @@ local U, Data, Styles = ns.U, ns.Data, ns.Styles
 local Alerts = {}
 ns.Alerts = Alerts
 
-local POP, FADE, BREATH, URGENT = 0.15, 0.2, 1.6, 0.5
+-- As the game's own proc overlays (SpellActivationOverlay.xml): fade in over FADE_IN, out over
+-- FADE, at a steady size. The design itself carries the idle pulse (Styles), so nothing else breathes.
+local FADE_IN, FADE, URGENT = 0.2, 0.1, 0.5
+local URGENT_FLOOR = 0.75   -- about to run out: it beats, but never so faint it can't be read
 local FADE_FLOOR = 0.4      -- how strong a lasting effect still is in its last moment
 local AGAIN = 2             -- an alert back this soon after it went is the same one: no second pop or sound
 local STANCE_SPELL = { 2457, 71, 2458 }     -- battle, defensive, berserker
@@ -66,13 +69,24 @@ local function apply(a)
         local scale = math.max(0.1, (opt.size or 1) * (ns.DB:Profile().scale or 1))
         f:SetScale(scale)
         f:ClearAllPoints()
-        f:SetPoint("CENTER", UIParent, "CENTER", (opt.x or 0) / scale, (opt.y or 0) / scale)
+        f:SetPoint("CENTER", UIParent, "CENTER", (opt.x or 0) / scale, ((opt.y or 0) + (a.lift or 0)) / scale)
+        -- stack gems keep their size on screen whatever the alert's size (Gore Drinker is drawn at 75 %)
+        if a.style.gems then
+            a.style.gems:SetScale(1 / scale)
+            a.style.gems:SetOffset((opt.gemX or 0) / scale, (opt.gemY or 0) / scale)
+        end
     end
     local s, c, all = a.style, opt.color, ns.DB:Profile()
-    Styles.Call(s, "SetColor", c.r, c.g, c.b, opt.recolor)
-    Styles.Call(s, "SetStackColor", c.r, c.g, c.b)
+    -- a sigil piece wears its own colour until the player tints it: its own switch, so the
+    -- alert's game piece (greyed and tinted by default) is left as it was
+    local tint = opt.recolor
+    if Styles.Get(styleKey).family == "sigil" then tint = opt.tintSigil == true end
+    Styles.Call(s, "SetColor", c.r, c.g, c.b, tint)
+    local own = Data.BY_KEY[a.key].stackColor       -- the gems' own colour (Gore Drinker: blood red), else the alert's
+    if own then Styles.Call(s, "SetStackColor", own[1], own[2], own[3]) else Styles.Call(s, "SetStackColor", c.r, c.g, c.b) end
     Styles.Call(s, "SetPlace", opt.place)
-    Styles.Call(s, "SetSpread", opt.spread)
+    Styles.Call(s, "SetSpread", (opt.spread or 1) * (a.wide or 1))
+    Styles.Call(s, "SetBoost", opt.boost)
     Styles.Call(s, "SetSides", opt.side)
     Styles.Call(s, "SetPart", "icon", opt.showIcon or all.iconAll or false)     -- its own setting, or everywhere
     Styles.Call(s, "SetPart", "name", opt.showName)
@@ -87,7 +101,9 @@ local function showInfo(a, info)
     local s = a.style
     Styles.Call(s, "SetIcon", spellIcon(info.spellID))
     Styles.Call(s, "SetName", U.SpellName(info.spellID) or "")
-    Styles.Call(s, "SetStacks", info.stacks, Data.BY_KEY[a.key].maxStacks)
+    local def = Data.BY_KEY[a.key]
+    local most = def.maxStacks or def.cap         -- what the effect can hold: Gore Drinker 3, Sunder 5
+    Styles.Call(s, "SetStacks", info.stacks, most, def.cap ~= nil and (info.stacks or 0) >= def.cap)
     Styles.Call(s, "SetHint", info.hintStance and spellIcon(STANCE_SPELL[info.hintStance]) or nil)
 end
 
@@ -97,12 +113,13 @@ local function draw(a, info, now, elapsed, fade)
     showInfo(a, info)
     Styles.Call(a.style, "SetTime", info.expires and math.max(0, info.expires - now) or nil, info.duration)
     Styles.Call(a.style, "Animate", elapsed, a.pulse and t or 0)     -- still: the design held at its first moment
-    a.body:SetScale(t < POP and 1.3 - 0.3 * t / POP or 1)
-    local breath = info.urgent and 0.65 + 0.35 * math.sin(t * 2 * math.pi / URGENT)    -- about to run out
-        or a.pulse and 0.9 + 0.1 * math.sin(t * 2 * math.pi / BREATH) or 1
-    local alpha = a.opacity * (info.dim and 0.5 or 1) * breath
+    if a.style.gems then a.style.gems:Animate(now) end                 -- a charge used or gained
+    local come = a.preview and 1 or math.min(1, t / FADE_IN)     -- a settings preview is simply there
+    local breath = info.urgent and URGENT_FLOOR + (1 - URGENT_FLOOR) * (0.5 + 0.5 * math.sin(t * 2 * math.pi / URGENT)) or 1
+    local alpha = a.opacity * (info.dim and 0.5 or 1) * breath * come
     -- a lasting effect dims with its time left, down to FADE_FLOOR at the end
-    if a.fadeOut and info.expires and (info.duration or 0) > 0 then
+    -- (not one with stacks to read: the count matters more than the time)
+    if a.fadeOut and info.expires and (info.duration or 0) > 0 and not (info.stacks and info.stacks > 0) then
         local left = math.min(1, math.max(0, (info.expires - now) / info.duration))
         alpha = alpha * (FADE_FLOOR + (1 - FADE_FLOOR) * left)
     end
@@ -137,11 +154,48 @@ function Alerts:Update(now, elapsed)
         if a.frame:IsVisible() then
             a.since = a.since or now
             local left = 10 - (now - a.since) % 10
+            local stacks = Data.DemoStacks(Data.BY_KEY[a.key], left)
+            -- a new count is new info (drawn once, not every frame)
+            if stacks ~= a.info.stacks then a.info = { spellID = a.info.spellID, duration = 10, stacks = stacks } end
             a.info.expires = now + left
             draw(a, a.info, now, elapsed, 1)
         else
             a.since = nil
         end
+    end
+end
+
+-- Cues that would land on one spot while up together make room, as long as they stand where
+-- they came (one the player moved is left alone): the pieces above the head stack upwards,
+-- nearest first, and Low health's arcs step outside Execute's.
+local ABOVE, ABOVE_STEP, WIDE = { "interrupt", "victoryRush", "battleShout" }, 96, 1.4
+local function up(a) return a ~= nil and a.info ~= nil and not a.hiddenAt and not a.off end
+-- The art that stands around the character as a game piece does: the alert's own game piece,
+-- or a piece of the sigil set.
+local function artStyle(key)
+    local opt = ns.DB:Alert(key)
+    local def = opt and Styles.Get(opt.style)
+    return def and (def.key == "gameArt" or def.family == "sigil") and def or nil
+end
+local function atHome(key)
+    local opt, def = ns.DB:Alert(key), ns.DB.Defaults().alerts[key]
+    return opt and def and opt.x == def.x and opt.y == def.y and artStyle(key) ~= nil
+end
+local function arrange()
+    local n = 0
+    for _, key in ipairs(ABOVE) do
+        local a = alerts[key]
+        if a then
+            local def = artStyle(key)
+            local lift = 0
+            if up(a) and atHome(key) and def and not Styles.Sided(def, key) then lift = ABOVE_STEP * n; n = n + 1 end
+            if a.lift ~= lift then a.lift = lift; apply(a) end
+        end
+    end
+    local low = alerts.lowHealth
+    if low then
+        local wide = up(low) and up(alerts.execute) and atHome("lowHealth") and atHome("execute") and WIDE or 1
+        if low.wide ~= wide then low.wide = wide; apply(low) end
     end
 end
 
@@ -154,7 +208,7 @@ end
 function Alerts:OnAlert(key, shown, info)
     local a = alerts[key]
     if not shown then
-        if a and a.info and not a.hiddenAt then a.hiddenAt = GetTime(); a.wentAt = a.hiddenAt end
+        if a and a.info and not a.hiddenAt then a.hiddenAt = GetTime(); a.wentAt = a.hiddenAt; arrange() end
         return
     end
     if not a then
@@ -166,7 +220,7 @@ function Alerts:OnAlert(key, shown, info)
         -- really went, so it neither pops nor sounds again.
         local now = GetTime()
         local back = a.wentAt ~= nil and now - a.wentAt < AGAIN
-        a.hiddenAt = nil
+        a.hiddenAt, a.appeared = nil, true
         if not back or not a.since then a.since = now end
         Styles.Call(a.style, "SetStacks", nil)    -- a new application counts its parts afresh
         a.shownInfo = nil
@@ -174,7 +228,9 @@ function Alerts:OnAlert(key, shown, info)
         if info.veiled then a.body:SetAlpha(0); a.body.veiled = true     -- unseen until the client has had its say
         elseif not back then ns.Sounds.Play(ns.DB:Alert(key).sound) end
     end
-    a.info = info
+    local came = a.info == nil or a.appeared
+    a.info, a.appeared = info, nil
+    if came then arrange() end
 end
 
 -- The alert's icon for lists: its spell or talent as this character knows it.
@@ -192,6 +248,18 @@ function Alerts:Name(key)
     return U.SpellName(id) or key
 end
 
+-- Where the alert's stack gems are, as an offset from the screen centre, for move mode; nil
+-- for an alert without charges to count or a design that draws no gems.
+function Alerts:GemsAt(key)
+    local def, opt = Data.BY_KEY[key], ns.DB:Alert(key)
+    if not (def and def.maxStacks and opt) then return nil end
+    self:Frame(key)
+    local gems = alerts[key].style.gems
+    if not gems then return nil end
+    local scale = math.max(0.1, (opt.size or 1) * (ns.DB:Profile().scale or 1))
+    return (opt.x or 0) + gems.x * scale + (opt.gemX or 0), (opt.y or 0) + gems.y * scale + (opt.gemY or 0)
+end
+
 function Alerts:Frame(key)
     if not alerts[key] then
         alerts[key] = new(key, UIParent)
@@ -202,7 +270,7 @@ function Alerts:Frame(key)
 end
 
 function Alerts:Apply(key)
-    if alerts[key] then apply(alerts[key]) end
+    if alerts[key] then apply(alerts[key]); arrange() end      -- it may have been moved: the others close up
     for _, a in ipairs(previews) do
         if a.key == key then apply(a) end
     end

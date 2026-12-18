@@ -37,7 +37,7 @@ return {
   assert(P.prot.alerts.revenge.enabled and not P.prot.alerts.overpower.enabled and P.prot.alerts.battleShout.enabled)
   assert(P.arms.alerts.overpower.enabled and not P.arms.alerts.revenge.enabled and P.arms.alerts.lowHealth.enabled)
   assert(P.fury.alerts.deathWish.enabled and not P.fury.alerts.sunder.enabled and P.fury.alerts.interrupt.enabled)
-  assert(P.arms.scale == 1 and P.arms.alerts.overpower.size == 1) end},
+  assert(P.arms.scale == 1 and P.arms.alerts.overpower.size == 0.9) end},
 {"a preset may name alerts this version doesn't have", function()
   fresh(nil); DB.PRESET_ALERTS.arms.notYetMade = true; assert(DB:Create("A", nil, "arms") == true)
   assert(RagebornDB.profiles.A.alerts.notYetMade == nil); DB.PRESET_ALERTS.arms.notYetMade = nil end},
@@ -67,7 +67,7 @@ return {
   p.defaultsV, p.scale, p.alerts.execute.size, p.alerts.execute.color = "14", "large", false, "red"
   p.alerts.overpower.showTimer = true
   assert(DB:Use(DB:Current()) == true); p = DB:Profile()
-  assert(p.defaultsV == 15 and p.scale == 1 and p.alerts.execute.size == 1.3 and p.alerts.execute.color.r ~= nil)
+  assert(p.defaultsV == 16 and p.scale == 1 and p.alerts.execute.size == 1.25 and p.alerts.execute.color.r ~= nil)
   assert(p.alerts.overpower.showTimer == true)                -- nothing "brought up" again
   p.defaultsV = 99; DB:Use(DB:Current()); assert(DB:Profile().defaultsV == 99) end},     -- a newer version's marker stays
 {"the target's bars sit side by side, clear of each other and inside a 768 by 1024 screen", function()
@@ -108,7 +108,7 @@ return {
   assert(DB:Import("In", "RB1:(junk=(a=(b=(c=1))),scale=9,sounds=f,alerts=(nope=(size=1),overpower=(size=-3,sound='b%65ll',color=(r=7))))") == true)
   local p = RagebornDB.profiles.In
   assert(p.junk == nil and p.scale == 2 and p.sounds == false and p.enabled == true and p.alerts.nope == nil)
-  local a = p.alerts.overpower; assert(a.size == 0.5 and a.sound == "bell" and a.color.r == 1 and a.color.g == 0.84 and a.opacity == 1)
+  local a = p.alerts.overpower; assert(a.size == 0.5 and a.sound == "bell" and a.color.r == 1 and a.color.g == 0.75 and a.opacity == 0.68)
   assert(p.alerts.revenge.enabled == true); assert(DB:Import("Bare", "RB1:()") == true) end},
 {"import refuses garbage, another version, too much text and wrong types", function()
   fresh(nil)
@@ -197,14 +197,14 @@ return {
     lastStand = {style = "ring", x = 35}}}}, chars = {["Bob-Realm"] = "P"}}
   n2.DB:Init("Bob-Realm")
   local w, o, e, l = n2.DB:Alert("shieldWall"), n2.DB:Alert("overpower"), n2.DB:Alert("execute"), n2.DB:Alert("lastStand")
-  assert(w.style == "gameArt" and w.color.r == 0.78 and w.recolor == true)
+  assert(w.style == "gameArt" and w.color.r == 0.85 and w.recolor == true)
   assert(w.showIcon == true and w.x == -70 and w.y == -200)       -- the player's place and icon stay
-  assert(e.style == "gameArt" and e.color.g == 0.3 and e.recolor == true)
+  assert(e.style == "gameArt" and e.color.g == 0.49 and e.recolor == true)
   assert(o.style == "paint:legacy_overpower_side1" and l.style == "ring" and l.x == 35)
   -- marker 4: an alert already on its game piece takes the new colour once, and keeps its place
   RagebornDB.profiles.P.defaultsV = 6; w.color = {r = 1, g = 1, b = 1}; w.recolor = false; w.x = 40; l.color.r = 0.5
   n2.DB:Init("Bob-Realm"); w, l = n2.DB:Alert("shieldWall"), n2.DB:Alert("lastStand")
-  assert(w.color.r == 0.78 and w.recolor == true and w.x == 40 and l.color.r == 0.5)
+  assert(w.color.r == 0.85 and w.recolor == true and w.x == 40 and l.color.r == 0.5)
   -- where this client lacks the file the alert becomes a shape, in its own place in the row
   n2.Styles.DefaultFor = function(def) return def.defaultStyle end
   RagebornDB.profiles.P.defaultsV = 6; w.style, w.x = "paint:shieldWall_side1", 0
@@ -212,18 +212,18 @@ return {
   w.style = "paint:shieldWall_side1"; n2.DB:Init("Bob-Realm"); assert(n2.DB:Alert("shieldWall").style == "paint:shieldWall_side1")   -- only once
   -- a new profile: every setting of the look is still there to change
   RagebornDB = nil; n2.DB:Init("Bob-Realm"); local f = n2.DB:Alert("execute")
-  assert(f.style == "gameArt" and f.size == 1.3 and f.opacity == 1 and f.x == 0 and f.y == 0 and f.spread == 1) end},
+  assert(f.style == "gameArt" and f.size == 1.25 and f.opacity == 0.6 and f.x == 0 and f.y == 0 and f.spread == 1) end},
 {"procs are told apart by side and size, close in: art as it came takes them once, what the player chose stays", function()
   fresh({profiles = {P = {defaultsV = 13, alerts = {execute = {spread = 1.5, size = 1}, revenge = {spread = 0.6, side = "both"},
     enrage = {size = 0.9, side = "left", spread = 1.75}, battleShout = {x = 0, y = 140}, interrupt = {x = 30, y = 70}}}}, chars = {["Bob-Realm"] = "P"}})
   local e, r, n = DB:Alert("execute"), DB:Alert("revenge"), DB:Alert("enrage")
-  assert(e.spread == 1 and e.size == 1.3 and e.side == "both" and r.spread == 0.6 and r.side == "right")
+  assert(e.spread == 1 and e.size == 1.25 and e.side == "both" and r.spread == 0.6 and r.side == "right")
   assert(n.size == 0.9 and n.side == "left" and n.spread == 1)
   assert(DB:Alert("battleShout").y ~= 140 and DB:Alert("interrupt").y == 70 and DB:Alert("overpower").side == "left") end},
 {"alert defaults for the look", function()
   fresh(nil); local a = DB:Alert("overpower")
   assert(a.side == "left" and a.recolor == true and DB:Alert("enrage").recolor == false)   -- the sword is greyed to steel
-  assert(a.size == 1 and a.opacity == 1 and a.spread == 1 and a.place == "auto")
+  assert(a.size == 0.9 and a.opacity == 0.68 and a.spread == 1 and a.place == "auto" and a.boost == 0)
   assert(a.sound == "none" and a.glow == true and a.glowStyle == "procLoop" and a.stanceHint == true)
   assert(type(a.color.r) == "number" and type(a.glowColor.b) == "number")
   assert(type(a.x) == "number" and type(a.y) == "number") end},
@@ -233,7 +233,7 @@ return {
   for _, def in ipairs(ns.Data.ALERTS) do
     local a = DB:Alert(def.key)
     local lasting = (def.kind == "active" or def.kind == "buff") and def.proc ~= "queued"     -- these count down
-    assert(a.showTimer == lasting and a.showName == false and a.place == "auto", def.key)
+    assert(a.showTimer == (lasting and a.style ~= "gameArt") and a.showName == false and a.place == "auto", def.key)
     assert(a.showIcon == (shape[def.defaultStyle] or false), def.key)
   end
   assert(DB:Alert("shieldWall").showIcon == true and DB:Alert("battleShout").showIcon == true and DB:Alert("sunder").showIcon == true)
@@ -249,7 +249,7 @@ return {
   fresh({profiles = {P = {scale = 2, alerts = {overpower = {size = 3, enabled = false}}}}, chars = {["Bob-Realm"] = "P"}})
   assert(DB:Current() == "P"); assert(DB:Profile().scale == 2)
   assert(DB:Alert("overpower").size == 3 and DB:Alert("overpower").enabled == false)
-  assert(DB:Alert("overpower").opacity == 1); assert(DB:Alert("revenge").enabled == true) end},
+  assert(DB:Alert("overpower").opacity == 0.68); assert(DB:Alert("revenge").enabled == true) end},
 {"character pointing at a deleted profile falls back to its own", function()
   fresh({profiles = {}, chars = {["Bob-Realm"] = "Gone"}}); assert(DB:Current() == "Bob-Realm") end},
 {"unknown alert key in the save is ignored, not an error", function()
@@ -289,7 +289,7 @@ return {
   DB:Init("Al-Realm"); assert(DB:Current() == "Al-Realm") end},
 {"Reset restores defaults for the current profile only", function()
   fresh(nil); DB:Profile().scale = 1.5; DB:Create("Tank"); DB:Use("Tank"); DB:Profile().scale = 9
-  DB:Alert("overpower").size = 4; DB:Reset(); assert(DB:Profile().scale == 1 and DB:Alert("overpower").size == 1)
+  DB:Alert("overpower").size = 4; DB:Reset(); assert(DB:Profile().scale == 1 and DB:Alert("overpower").size == 0.9)
   DB:Use("Bob-Realm"); assert(DB:Profile().scale == 1.5) end},
 {"List is sorted", function()
   fresh(nil); DB:Create("Zed"); DB:Create("Alpha"); local l = DB:List()
@@ -327,7 +327,7 @@ return {
   fresh({profiles = {P = {defaultsV = 14, alerts = {demoShout = {enabled = true, opacity = 0.5}}}}, chars = {["Bob-Realm"] = "P"}})
   assert(DB:Alert("demoShout").enabled == false and DB:Alert("demoShout").opacity == 0.5)    -- it meant the opposite before
   DB:Alert("demoShout").enabled = true; DB:Init("Bob-Realm"); assert(DB:Alert("demoShout").enabled == true)   -- once only
-  fresh(nil); assert(DB:Profile().defaultsV == 15 and DB:Alert("lastStand").showTimer == true and DB:Alert("enrage").showTimer == true and DB:Alert("overpower").showTimer == false and DB:Alert("demoPull").style == "square" and DB:Alert("battleShout").combatOnly == true) end},
+  fresh(nil); assert(DB:Profile().defaultsV == 16 and DB:Alert("lastStand").showTimer == true and DB:Alert("enrage").showTimer == false and DB:Alert("overpower").showTimer == false and DB:Alert("demoPull").style == "square" and DB:Alert("battleShout").combatOnly == true) end},
 {"every alert a preset names exists", function()
   for name, set in pairs(DB.PRESET_ALERTS) do
     for key in pairs(set) do assert(ns.Data.BY_KEY[key], name .. " " .. key) end

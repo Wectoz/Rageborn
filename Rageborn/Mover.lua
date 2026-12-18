@@ -2,15 +2,17 @@ local ADDON, ns = ...
 
 -- Rageborn: move mode. Every enabled alert is shown (the engine's test mode) with a labelled
 -- handle to drag; dropping saves the alert's position as an offset from the screen centre.
--- Screen-edge alerts have no position and get no handle.
+-- Screen-edge alerts have no position and get no handle. An alert with charges (Gore Drinker)
+-- has a second handle for its stack gems, which can sit anywhere on their own.
 local L = ns.L
 
 local Mover = {}
 ns.Mover = Mover
 
 local HANDLE_W, HANDLE_H = 130, 20
+local GEM_DROP = 28         -- a gems handle sits this far under its gems, so they stay in view
 local on, startedTest = false, false
-local handles, watcher = {}, nil
+local handles, gemHandles, watcher = {}, {}, nil
 
 -- An alert whose spell the character doesn't have is never drawn: no handle for it either.
 local function movable(key)
@@ -35,22 +37,39 @@ local function place()
                 h:SetPoint("CENTER", UIParent, "CENTER", opt.x, opt.y - h.dy)
             end
         end
+        local g = gemHandles[def.key]
+        if g then
+            local gx, gy = ns.Alerts:GemsAt(def.key)
+            g:SetShown(on and gx ~= nil and movable(def.key))
+            if g:IsShown() then
+                g:ClearAllPoints()
+                g:SetPoint("CENTER", UIParent, "CENTER", gx, gy - GEM_DROP)
+            end
+        end
     end
 end
 
--- Saves where the handle is as the alert's position.
+-- Saves where the handle is as the alert's position (or, for a gems handle, as the gems' offset).
 local function save(h)
     local x, y = h:GetCenter()
     if not x then return end
     local opt = ns.DB:Alert(h.key)
+    if h.gems then
+        local gx, gy = ns.Alerts:GemsAt(h.key)
+        if not gx then return end
+        opt.gemX = math.floor((opt.gemX or 0) + x - UIParent:GetWidth() / 2 - gx + 0.5)
+        opt.gemY = math.floor((opt.gemY or 0) + y - UIParent:GetHeight() / 2 + GEM_DROP - gy + 0.5)
+        ns.Alerts:Apply(h.key)
+        return
+    end
     opt.x = math.floor(x - UIParent:GetWidth() / 2 + 0.5)
     opt.y = math.floor(y - UIParent:GetHeight() / 2 + h.dy + 0.5)
     ns.Alerts:Apply(h.key)
 end
 
-local function handle(key)
+local function handle(key, gems)
     local h = CreateFrame("Frame", nil, UIParent)
-    h.key, h.dy = key, 0
+    h.key, h.dy, h.gems = key, 0, gems == true
     h:SetSize(HANDLE_W, HANDLE_H)
     h:SetFrameStrata("HIGH")
     h:SetClampedToScreen(true)
@@ -62,7 +81,7 @@ local function handle(key)
     bg:SetColorTexture(0, 0, 0, 0.75)
     local text = h:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     text:SetPoint("CENTER", h, "CENTER", 0, 0)
-    text:SetText(ns.Alerts:Name(key))
+    text:SetText(gems and L.MOVE_STACKS:format(ns.Alerts:Name(key)) or ns.Alerts:Name(key))
     h:SetScript("OnDragStart", function(self)
         self:StartMoving()
         self:SetScript("OnUpdate", save)       -- the alert follows the handle
@@ -91,6 +110,7 @@ function Mover:Toggle(want)
         end
         for _, def in ipairs(ns.Data.ALERTS) do
             handles[def.key] = handles[def.key] or handle(def.key)
+            if def.maxStacks then gemHandles[def.key] = gemHandles[def.key] or handle(def.key, true) end
         end
         startedTest = not ns.Engine:IsTesting()
         if startedTest then ns.Engine:Test(true) end
@@ -104,7 +124,7 @@ end
 function Mover:ResetPosition(key)
     local opt, def = ns.DB:Alert(key), ns.DB.Defaults().alerts[key]
     if not opt then return end
-    opt.x, opt.y = def.x, def.y
+    opt.x, opt.y, opt.gemX, opt.gemY = def.x, def.y, def.gemX, def.gemY
     ns.Alerts:Apply(key)
     place()
 end

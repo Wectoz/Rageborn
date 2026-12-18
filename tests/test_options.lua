@@ -13,7 +13,7 @@ ColorPickerFrame = { SetupColorPickerAndShow = function(_, info) wheel = info en
                      GetColorRGB = function() return 0.2, 0.4, 0.6 end }
 
 local ns = Stub.load("Util.lua", {})
-for _, f in ipairs({"Locale.lua", "Data.lua", "Database.lua", "ArtList.lua", "PaintedList.lua", "Styles.lua",
+for _, f in ipairs({"Locale.lua", "Data.lua", "Database.lua", "ArtList.lua", "PaintedList.lua", "SigilList.lua", "Styles.lua",
                     "Sounds.lua", "Engine.lua", "Alerts.lua", "Glow.lua", "Mover.lua", "Macros.lua", "Consumables.lua", "Options.lua"}) do Stub.load(f, ns) end
 ns.Say = function() end
 local combat = false
@@ -120,7 +120,7 @@ return {
     if w.kind == "Button" and size and size[1] == 80 and size[2] == 26 then w.scripts.OnClick(w); break end
   end
   wheel.swatchFunc(); assert(o.recolor == true and o.color.r == 0.2 and o.color.b == 0.6)
-  wheel.cancelFunc(); assert(o.recolor == false and o.color.r == 0.78) end},
+  wheel.cancelFunc(); assert(o.recolor == false and o.color.g == 0.75) end},
 {"the window keeps its place on screen at any size, and takes its fonts from the profile", function()
   RagebornDB = nil; DB:Init("Bob-Realm"); O:Open()
   local win, bar
@@ -238,10 +238,10 @@ return {
 {"one alert's glow colour or opacity goes onto every alert, each by its own button", function()
   RagebornDB = nil; DB:Init("Bob-Realm"); O:Open(); O:Select("alert", "overpower")
   local o, e = DB:Alert("overpower"), DB:Alert("execute"); o.glowOpacity = 0.4
-  assert(press(ns.L.OPT_GLOW_OPACITY_ALL) == 1 and e.glowOpacity == 1)            -- asked first: nothing yet
-  asked.fn(); assert(e.glowOpacity == 0.4 and e.glowColor.g == 0.25)             -- colours stay
-  assert(press(ns.L.OPT_GLOW_COLOUR_ALL) == 1 and e.glowColor.g == 0.25)
-  asked.fn(); assert(e.glowColor.g == 0.85 and e.glowColor ~= o.glowColor)
+  assert(press(ns.L.OPT_GLOW_OPACITY_ALL) == 1 and e.glowOpacity == 0.65)            -- asked first: nothing yet
+  asked.fn(); assert(e.glowOpacity == 0.4 and e.glowColor.g == 0.66)             -- colours stay
+  o.glowColor.g = 0.5; assert(press(ns.L.OPT_GLOW_COLOUR_ALL) == 1 and e.glowColor.g == 0.66)
+  asked.fn(); assert(e.glowColor.g == 0.5 and e.glowColor ~= o.glowColor)
   RagebornDB = nil; DB:Init("Bob-Realm") end},
 {"the sample button carries the real glow while Glow is ticked and the page is on show", function()
   RagebornDB = nil; DB:Init("Bob-Realm"); O:Open()
@@ -261,7 +261,7 @@ return {
   local frame, world = stagePreview("overpower")
   local function reach() return world.calls.SetScale[1] * frame.calls.SetScale[1] * (150 * o.spread + 64) end
   local near = world.calls.SetScale[1]
-  assert(near > 0.6 and frame.calls.SetScale[1] == 1 and reach() <= 150.01, near)      -- was 0.3 in a 198 px box
+  assert(near > 0.6 and frame.calls.SetScale[1] == 0.9 and reach() <= 150.01, near)      -- was 0.3 in a 198 px box
   o.size, o.spread = 2, 2; O:Refresh(); assert(frame.calls.SetScale[1] == 2 and reach() <= 150.01 and reach() > 149)
   o.size, o.spread = 0.5, 0.5; O:Refresh(); assert(world.calls.SetScale[1] == near)   -- never closer than at the defaults
   DB:Profile().scale = 2; O:Refresh(); assert(frame.calls.SetScale[1] == 1)            -- the profile's scale counts too
@@ -269,6 +269,23 @@ return {
   frame, world = stagePreview("lowHealth")
   local z = world.calls.SetScale[1]
   assert(math.abs(frame.calls.SetSize[1] * z - 300) < 0.01 and math.abs(frame.calls.SetSize[2] * z - 276) < 0.01)
+  RagebornDB = nil; DB:Init("Bob-Realm") end},
+{"a stage shows the forest scene unstretched and the warrior figure, from textures the game can read", function()
+  RagebornDB = nil; DB:Init("Bob-Realm"); O:Open(); O:Select("alert", "overpower")
+  local frame, world = stagePreview("overpower")
+  local st = rawget(world, "parent")
+  local scene, figure = rawget(st, "scene"), rawget(st, "figure")
+  assert(scene.calls.SetTexture[1]:match("Textures\\stage$") and figure.calls.SetTexture[1]:match("Textures\\figure$"))
+  assert(figure.calls.SetPoint[2] == world and scene.calls.SetAllPoints[1] == st)   -- the figure zooms with the design, the scene does not
+  local c = scene.calls.SetTexCoord                               -- 300 x 276: the middle 92 % of the square scene's height
+  assert(c[1] == 0 and c[2] == 1 and math.abs(c[3] - 0.04) < 1e-9 and math.abs(c[4] - 0.96) < 1e-9)
+  local s = figure.calls.SetSize; assert(math.abs(s[1] / s[2] - 128 / 189) < 0.01)   -- drawn at the picture's own shape
+  for name, size in pairs({ stage = { 256, 256 }, figure = { 128, 256 } }) do
+    local f = assert(io.open("Rageborn/Media/Textures/" .. name .. ".tga", "rb"), name .. " missing")
+    local d = f:read(18); local len = f:seek("end"); f:close()
+    local w, h = d:byte(13) + d:byte(14) * 256, d:byte(15) + d:byte(16) * 256
+    assert(d:byte(3) == 2 and d:byte(17) == 32 and w == size[1] and h == size[2] and len == 18 + w * h * 4, name)
+  end
   RagebornDB = nil; DB:Init("Bob-Realm") end},
 {"gallery tiles are 190 wide, three to a row, each on a stage of its own; the current design is marked", function()
   RagebornDB = nil; DB:Init("Bob-Realm"); O:Open(); O:Select("gallery", "overpower")
@@ -289,7 +306,34 @@ return {
   O:Select("gallery", "overpower", true)                                       -- from the alert's "Browse designs": a click picks
   other.scripts.OnClick(other); assert(DB:Alert("overpower").style == other.style.key and other.current)
   local marked = 0; for _, t in ipairs(tiles) do if t.current then marked = marked + 1 end end; assert(marked == 1)
-  assert(press(ns.L.OPT_ERA_legacy) == 1 and press(ns.L.OPT_ERA_modern) == 1)
+  for _, c in ipairs(ns.Styles.CATEGORIES) do assert(press(ns.L["OPT_CAT_" .. c]) == 1, c) end
+  RagebornDB = nil; DB:Init("Bob-Realm") end},
+{"the gallery has a menu per category; Sigilism lists the alert's own piece first and picking it shows on the alert's page", function()
+  RagebornDB = nil; DB:Init("Bob-Realm"); O:Open(); O:Select("gallery", "execute", true)
+  for _, p in ipairs(ns.SIGIL) do assert(ns.Data.BY_KEY[p.alert], p.alert) end          -- each made for an alert there is
+  local function shownTiles()
+    local list = {}
+    for _, w in ipairs(made) do if rawget(w, "stage") and w.shown then list[#list + 1] = w end end
+    return list
+  end
+  for _, t in ipairs(shownTiles()) do assert(t.style.category == "game", t.style.key) end   -- opens on its current design's menu
+  assert(press(ns.L.OPT_CAT_sigil) == 1)
+  local tiles = shownTiles(); assert(#tiles == #ns.SIGIL)
+  local own, top = nil, math.huge
+  for _, t in ipairs(tiles) do
+    assert(t.style.family == "sigil", t.style.key)
+    local y = -t.calls.SetPoint[5]; if t.style.key == "sigil:execute" then own = y end; top = math.min(top, y)
+  end
+  assert(own == top and own == 22)                                                       -- under the first heading, alone in its row
+  for _, t in ipairs(tiles) do if t.style.key ~= "sigil:execute" then assert(-t.calls.SetPoint[5] > own + 214, t.style.key) end end
+  for _, t in ipairs(tiles) do if t.style.key == "sigil:execute" then t.scripts.OnClick(t) end end
+  assert(DB:Alert("execute").style == "sigil:execute")
+  local named
+  for _, w in ipairs(Stub.regions) do
+    local text = w.calls.SetText and w.calls.SetText[1]
+    if type(text) == "string" and text == "Execute  (" .. ns.L.OPT_CAT_sigil .. ")" then named = true end
+  end
+  assert(named)
   RagebornDB = nil; DB:Init("Bob-Realm") end},
 {"the Rend macro leaves Berserker Stance only, and its text says it stays in Defensive Stance", function()
   assert(ns.Macros.BY_KEY.rendAny.body:find("/cast [stance:3] Battle Stance; Rend", 1, true))
