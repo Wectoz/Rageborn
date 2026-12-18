@@ -56,6 +56,7 @@ L.MOVE_ON = "Drag the labels to move the alerts. Click Done or press Escape when
 L.MOVE_OFF = "Alerts locked in place."
 L.MOVE_OFF_COMBAT = "Alerts locked in place: you entered combat."
 L.MOVE_EMPTY = "Nothing to move yet: switch on an alert that shows on screen first."
+L.MOVE_UNAVAILABLE = "Switch this alert on, with Show on screen ticked, before you move it."
 L.MOVE_BUSY = "Finish moving the alerts first: click Done or press Escape."
 L.MOVE_TITLE = "Move alerts"
 L.MOVE_HELP = "Drag a label to move its alert; hold Shift to stop it snapping into line. Click a label, then nudge it with the arrow keys (Shift: ten steps)."

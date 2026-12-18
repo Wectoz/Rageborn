@@ -98,6 +98,13 @@ local function rect(w, seen)
         if not height then return nil end
         if T then B = T - height elseif B then T = B + height elseif CY then B, T = CY - height / 2, CY + height / 2 else return nil end
     end
+    -- a frame told to stay on the screen is held in by the client, wherever it was put
+    local clamped = w.calls.SetClampedToScreen
+    if clamped and clamped[1] then
+        local dx = math.max(-L, math.min(0, SCREEN_W - R))
+        local dy = math.max(-B, math.min(0, SCREEN_H - T))
+        L, R, B, T = L + dx, R + dx, B + dy, T + dy
+    end
     return L, B, R, T
 end
 Layout.rect, Layout.effScale = rect, effScale

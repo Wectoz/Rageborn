@@ -452,8 +452,13 @@ local function BuildArcs(f, ctx)
     local left = Tex(f, TEX .. "arc", 64, 128, "ARTWORK", -70, 0)
     local right = Tex(f, TEX .. "arc", 64, 128, "ARTWORK", 70, 0)
     right:SetTexCoord(1, 0, 0, 1)
-    local spread = 1
+    local spread, side = 1, "both"
     Sides(s, left, right)
+    local setSides = s.SetSides
+    function s.SetSides(v) side = v or "both"; setSides(side) end
+    function s.Anchor()             -- one arc alone: move mode's label goes on it
+        return side == "left" and -70 * spread or side == "right" and 70 * spread or 0, 0
+    end
     function s.SetColor(r, g, b) left:SetVertexColor(r, g, b, 0.75); right:SetVertexColor(r, g, b, 0.75) end
     function s.SetSpread(k)
         spread = k or 1

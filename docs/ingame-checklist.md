@@ -22,6 +22,10 @@ Drawn outside the game in `docs/ui/mock_move_mode.png` (`tools/move_mock.py`). T
 - [ ] Get attacked while moving, also in the middle of a drag: move mode ends, chat says why, the settings window does not pop up in the fight. No "interface action failed" message and nothing in the taint log.
 - [ ] Open the settings (`/rb` or the minimap button) while moving: move mode ends and the window opens. `/rb test` and a right click on the minimap button do nothing while moving.
 - [ ] On a new profile with nothing switched on, Move says there is nothing to move yet and the window stays.
+- [ ] Move on the page of an alert that is switched off says to switch it on first.
+- [ ] Alt-Z while moving and Alt-Z again: move mode is still there. Escape, then get attacked at once: the settings window does not open in the fight.
+- [ ] Hold an arrow key down with a label picked and get attacked: you can still walk, turn and type afterwards.
+- [ ] Drag a label to the very bottom of the screen and the bar over it: the label steps above the bar and can still be grabbed.
 - [ ] The bar itself can be dragged by its red strip; labels it lands on step out from under it.
 
 ## Controller bars (unseen in the client)

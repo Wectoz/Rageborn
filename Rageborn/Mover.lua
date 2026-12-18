@@ -140,6 +140,17 @@ local function nearest(v, lines)
     return best
 end
 
+-- The lines the dragged alert lands on: the screen's two, and where every other alert is drawn.
+local function otherLines()
+    local d = drag
+    d.linesX, d.linesY = { 0 }, { 0 }
+    each(function(o)
+        if o ~= d.h and not o.gems and o:IsShown() then
+            d.linesX[#d.linesX + 1], d.linesY[#d.linesY + 1] = ns.Alerts:At(o.key)
+        end
+    end)
+end
+
 -- A drag begins. What counts from here on is how far the handle has gone, not where it is:
 -- a handle sits beside its alert as often as on it (on its piece, under another handle, held
 -- in by the screen's edge), and none of that may end up in the saved position.
@@ -159,12 +170,7 @@ local function grab(h)
     else
         drag.wasX, drag.wasY = opt.x, opt.y
         drag.fromX, drag.fromY = ns.Alerts:At(h.key)       -- where it is drawn: it stays under the mouse
-        each(function(o)
-            if o ~= h and not o.gems and o:IsShown() then
-                local other = ns.DB:Alert(o.key)
-                drag.linesX[#drag.linesX + 1], drag.linesY[#drag.linesY + 1] = other.x, other.y
-            end
-        end)
+        otherLines()
     end
     h.dragging = true
     each(function(o) o:SetAlpha(o == h and 1 or DIM) end)
@@ -178,7 +184,7 @@ local function follow()
     if not x then return end
     local mx, my = x - d.x0, y - d.y0
     local nx, ny, lx, ly = d.wasX, d.wasY, nil, nil         -- back where it began: exactly as it was saved
-    if mx ~= 0 or my ~= 0 then
+    if round(mx) ~= 0 or round(my) ~= 0 then         -- a whole step at least: a tremble of the hand is no move
         nx, ny = d.fromX + mx, d.fromY + my
         if not shift() then
             lx, ly = nearest(nx, d.linesX), nearest(ny, d.linesY)
@@ -196,6 +202,7 @@ local function follow()
         opt.x, opt.y = nx, ny
     end
     ns.Alerts:Apply(d.h.key)
+    if not d.h.gems then otherLines() end       -- the others may have closed up
     place()
 end
 
@@ -364,32 +371,42 @@ local function buildBar()
     end
 
     -- Escape ends move mode: the game hides the frames on this list, and the bar going is the end.
+    -- The bar only out of sight because the whole interface is (Alt-Z) is still up: a handle
+    -- in the hand is let go, and move mode is there when the interface comes back.
     if UISpecialFrames then UISpecialFrames[#UISpecialFrames + 1] = "RagebornMoveBar" end
-    bar:SetScript("OnHide", function() if on then Mover:Finish("escape") end end)
+    bar:SetScript("OnHide", function(self)
+        if not on then return end
+        if self:IsShown() then drop(true) else Mover:Finish("escape") end
+    end)
 
     -- The arrow keys nudge the picked alert. Every other key goes on to the game, and so do
-    -- the arrows while nothing is picked. A client that can't pass keys on gets none taken.
-    -- The game doesn't let an addon redirect keys in a fight: there the bar leaves them alone
-    -- (it is hidden by then anyway, and a hidden frame hears no key).
-    if bar.SetPropagateKeyboardInput and pcall(bar.SetPropagateKeyboardInput, bar, true) then
-        bar.keys = true
-        bar:EnableKeyboard(true)
-        bar:SetScript("OnKeyDown", function(self, key)
-            if locked() then return end
-            local typing = GetCurrentKeyBoardFocus ~= nil and GetCurrentKeyBoardFocus() ~= nil     -- a text box has the keys
-            local d = on and picked and not drag and not typing and ARROWS[key]
-            pcall(self.SetPropagateKeyboardInput, self, not d)
-            if d then
+    -- the arrows while nothing is picked or a text box has the keys. The listener is a frame
+    -- of its own that takes itself away the moment the client won't do as asked (it lets no
+    -- addon redirect keys in a fight, and may refuse at other times): a listener left holding
+    -- keys back would cost the player their movement and chat. A client that can't pass keys
+    -- on, or can't say whether it does, never gets one.
+    local keys = CreateFrame("Frame", nil, bar)
+    keys:SetAllPoints(bar)
+    keys:Hide()
+    local function route(pass)
+        if not locked() and pcall(keys.SetPropagateKeyboardInput, keys, pass) then
+            local ok, passes = pcall(keys.GetPropagateKeyboardInput, keys)
+            if ok and passes == pass then return true end
+        end
+        keys:Hide()
+        return false
+    end
+    if GetCurrentKeyBoardFocus and keys.SetPropagateKeyboardInput and keys.GetPropagateKeyboardInput and route(true) then
+        keys:EnableKeyboard(true)
+        keys:SetScript("OnKeyDown", function(_, key)
+            local d = on and picked and not drag and not GetCurrentKeyBoardFocus() and ARROWS[key]
+            if route(not d) and d then
                 local step = shift() and BIG_STEP or 1
                 Mover:Nudge(d[1] * step, d[2] * step)
             end
         end)
-        -- an arrow let go: no key is held back until the next arrow goes down
-        bar:SetScript("OnKeyUp", function(self)
-            if not locked() then pcall(self.SetPropagateKeyboardInput, self, true) end
-        end)
-    else
-        bar.keys = false
+        keys:SetScript("OnKeyUp", function() route(true) end)       -- an arrow let go: no key is held back
+        function bar.Arm() if route(true) then keys:Show() end end
     end
 end
 
@@ -420,7 +437,7 @@ function Mover:IsOn() return on end
 
 -- Picks the handle the bar and the arrow keys are about; nil picks none.
 function Mover:Pick(h)
-    if h == picked then return end
+    if drag or h == picked then return end      -- the one in the hand stays the picked one
     local was = picked
     picked = h
     if was then was.Paint(false) end
@@ -442,16 +459,21 @@ function Mover:Nudge(dx, dy)
     if dx == 0 and dy == 0 then place() return end
     local opt = ns.DB:Alert(picked.key)
     local w, h = UIParent:GetWidth() / 2 - HANDLE_H / 2, UIParent:GetHeight() / 2 - HANDLE_H / 2
-    local function within(v, limit) return math.max(-limit, math.min(limit, v)) end
+    -- v moved by delta, with what is seen (v + offset) kept on the screen; no delta, no change
+    local function step(v, delta, offset, limit)
+        if delta == 0 then return v end
+        return round(math.max(-limit, math.min(limit, v + offset + delta)) - offset)
+    end
     if picked.gems then
         local gx, gy = ns.Alerts:GemsAt(picked.key)
         if not gx then return end
-        opt.gemX = round((opt.gemX or 0) + within(gx + dx, w) - gx)
-        opt.gemY = round((opt.gemY or 0) + within(gy + dy, h) - gy)
+        local x, y = opt.gemX or 0, opt.gemY or 0
+        opt.gemX, opt.gemY = step(x, dx, gx - x, w), step(y, dy, gy - y, h)
     else
         local x, y = ns.Alerts:At(picked.key)
-        opt.x = round(within(x + picked.ax + dx, w) - picked.ax)
-        opt.y = round(within(y + picked.ay + dy, h) - picked.ay)
+        local nx, ny = step(x, dx, picked.ax, w), step(y, dy, picked.ay, h)
+        if nx == opt.x and ny == y then ny = opt.y end      -- held at the edge: nothing moved, its lift stays a lift
+        opt.x, opt.y = nx, ny
     end
     ns.Alerts:Apply(picked.key)
     place()
@@ -464,6 +486,7 @@ function Mover:Toggle(want, key)
     if want == on then return end
     if not want then self:Finish() return end
     if locked() then return L.ERR_IN_COMBAT end         -- never begun in a fight
+    if key and ns.Data.BY_KEY[key] and not movable(key) then return L.MOVE_UNAVAILABLE end
     local any = false
     for _, def in ipairs(ns.Data.ALERTS) do any = any or movable(def.key) end
     if not any then return L.MOVE_EMPTY end             -- nothing to place: the window stays
@@ -479,8 +502,8 @@ function Mover:Toggle(want, key)
     place()
     local h = key and handles[key]
     self:Pick(h and h:IsShown() and h or nil)
-    if bar.keys then pcall(bar.SetPropagateKeyboardInput, bar, true) end
     bar:Show()
+    if bar.Arm then bar.Arm() end
     ns.Say(L.MOVE_ON)
 end
 
@@ -489,6 +512,7 @@ end
 function Mover:Finish(why)
     if not on then return end
     on = false
+    bar:Hide()                  -- first: with it goes the listener for keys, whatever happens next
     drop(true)                  -- a handle in the hand is let go where it is
     if startedTest then
         ns.Engine:Test(false)
@@ -496,13 +520,15 @@ function Mover:Finish(why)
     end
     self:Pick(nil)
     place()
-    if bar.keys and not locked() then pcall(bar.SetPropagateKeyboardInput, bar, true) end
-    bar:Hide()
     ns.Say(why == "combat" and L.MOVE_OFF_COMBAT or L.MOVE_OFF)
     local back = reopen and why ~= "combat" and why ~= "window"
     reopen = false
     if not back then return end
-    local function open() if not on then ns.Options:Open() end end
+    -- by then a fight may have begun, move mode again, or the player opened the window
+    local function open()
+        if on or locked() or ns.Detect.InCombat() == true or ns.Options:IsOpen() then return end
+        ns.Options:Open()
+    end
     -- after Escape the game is still closing windows: the settings window opens a moment later
     if why == "escape" and C_Timer and C_Timer.After then C_Timer.After(0, open) else open() end
 end
