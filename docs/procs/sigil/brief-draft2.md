@@ -27,6 +27,9 @@ What he wants changed, in his order of emphasis:
 3. **Low health is "way too much".** "Low health should be kind of in the background. You can
    see that you're on low health, but not too much."
 4. **Interrupt** "can be a little bit smaller and less intrusive".
+5. **More minimal, across the set.** Added after he looked again: Interrupt and Victory Rush
+   are "still a bit too much. They're big and flashy, although they look cool. A bit more
+   minimalistic. That should go for most of the designs."
 
 ## What "curve around the character" means here
 
@@ -77,6 +80,18 @@ spell's name, what its icon shows, what the move looks like. Battle Shout has to
 sound, a roar, a horn. Execute and Overpower are both blades, so they need different shapes of
 blade and different gestures. Overpower and Revenge are mirror twins in placement, so one must
 attack and the other must answer.
+
+## Minimal
+
+Draft 1 was ornate: many strokes, lace, chains, gems and a wide glow on every piece. Draft 2 is
+the same language with far less of it. For each piece: one motif, one spine, and only the few
+secondary lines the motif needs. As a guide, aim for roughly a third to a half of draft 1's
+stroke count and lit area, a tighter and fainter glow, and plenty of empty space inside the
+silhouette. If a line can be removed and the spell is still recognisable, remove it. Cool
+because it is sharp and exact, not because it is big or busy. The top pieces (Victory Rush,
+Interrupt, Battle Shout) sit right over the character's head and in the middle of the fight, so
+they should be the narrowest and lightest of all: no wider than about 300 px of the 512 px
+master.
 
 ## Quieter pieces
 
