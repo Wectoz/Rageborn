@@ -229,7 +229,7 @@ local function Gems(f, o)
     function g:Set(n, max, capped)
         n = n and n > 0 and n or 0
         local many = n > MAX_STACKS
-        local parts = n == 0 and 0 or many and 1 or math.min(MAX_STACKS, math.max(n, max or 0, self.parts))
+        local parts = n == 0 and 0 or many and 1 or math.min(MAX_STACKS, math.max(n, max or self.parts))     -- a known maximum wins over what was shown before
         local now = GetTime()
         for i = 1, math.max(#self.slots, parts) do
             local sl = slot(i)

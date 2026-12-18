@@ -269,6 +269,9 @@ return {
   for i = 1, 5 do assert(s.gems.slots[i].came == 10) end
   s.SetStacks(4, 5, false); assert(not s.gems.capped)
   Stub.now = 0 end},
+{"a design reused for another alert shows that alert's sockets: five for Sunder, then three for Gore Drinker", function()
+  local s = build("bar", "sunder"); s.SetStacks(3, 5); s.SetStacks(3, 3)
+  local on = 0; for _, sl in ipairs(s.gems.slots) do if sl.on then on = on + 1 end end; assert(on == 3) end},
 {"gems keep their size on screen whatever the alert's size", function()
   local s = build("gameArt", "goreDrinker"); s.SetStacks(3, 3)
   s.gems:SetScale(1 / 0.75); assert(math.abs(s.gems.slots[1].socket.calls.SetSize[1] - 26 / 0.75) < 0.01) end},
