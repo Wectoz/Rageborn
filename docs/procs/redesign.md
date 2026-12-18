@@ -63,6 +63,8 @@ That design, the measurements behind it and what was built are in [design.md](de
 brief ASTRA worked from is [astra-brief.md](astra-brief.md). `sigil/` holds a cyber sigilism set
 drawn by ASTRA 6.3 from the owner's style references: `sigil_astra.py` (Pillow and NumPy only;
 `python3 sigil_astra.py OUTDIR` writes ten white, tintable pieces and a contact sheet) and ASTRA's
-own [NOTES.md](sigil/NOTES.md), kept as it wrote them. It reviewed its sheet twice; a third round
-was cut short and is not included. The set is not in the addon yet and has not been seen in game.
+own [NOTES.md](sigil/NOTES.md), kept as it wrote them. This is its second draft, made from the owner's
+notes on the first ([brief-draft2.md](sigil/brief-draft2.md)): every piece now bends around the
+character, each has one plain motif for its spell, and the set is far sparser. Draft 1 is in the
+file's history. The set is not in the addon yet and has not been seen in game.
 An earlier sketch drawn without ASTRA was rejected by the owner and removed.
