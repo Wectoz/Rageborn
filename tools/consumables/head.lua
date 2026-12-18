@@ -8,7 +8,8 @@ local ADDON, ns = ...
 --          mats = { { item, count, name } }, extra / from = where else it comes from }
 -- patch = the content a row waits for (Consumables.PATCHES); without one it is in the game now.
 -- An enchant: { spell, slot (Consumables.SLOTS), name (shown until the game has the spell's
---          own), effect, prof, skill, mats, from }.
+--          own), effect, prof, skill, mats, from, patch }. One that is an item used on the gear
+--          is a row like a consumable's, with its slot: { item, name, note, slot, from, patch }.
 local L = ns.L
 
 local Consumables = {}
@@ -26,8 +27,10 @@ Consumables.LISTS = LISTS
 
 -- Content in the order it is expected; "now" is what Forever has today: Hyjal Summit, the Barrow
 -- Deeps and Onyxia's Lair are open. Update when a patch lands: drop its key from the rows' patch
--- (tools/consumables/gen.py, PATCH_F).
-Consumables.PATCHES = { "now", "zg" }
+-- (tools/consumables/gen.py, PATCH_F and ENCH_PATCH). Zul'Gurub, Ahn'Qiraj and Naxxramas are
+-- Classic's raids in Classic's order: Forever has not announced them, and their rows are
+-- Classic's items as Forever's data holds them.
+Consumables.PATCHES = { "now", "zg", "aq", "naxx" }
 
 -- The content a saved choice stands for: the key itself, or "now" for one that is no longer in
 -- PATCHES because its content has come out.
@@ -66,15 +69,18 @@ function Consumables.List(role, upTo, all)
 end
 
 -- Gear slots in the order the Enchanting page shows them.
-Consumables.SLOTS = { "weapon", "twohand", "shield", "chest", "cloak", "bracer", "gloves", "boots", "necklace" }
+Consumables.SLOTS = { "weapon", "twohand", "shield", "shoulder", "chest", "cloak", "bracer", "gloves", "boots", "necklace" }
 
--- The enchants for a role by slot: { { slot, rows }, ... }, empty slots left out.
-function Consumables.Enchants(role)
-    local out = {}
+-- The enchants for a role by slot: { { slot, rows }, ... }, empty slots left out. upTo as in
+-- List: enchants that wait for later content are left out until it is chosen.
+function Consumables.Enchants(role, upTo)
+    local rank = {}
+    for i, key in ipairs(Consumables.PATCHES) do rank[key] = i end
+    local limit, out = rank[upTo] or 1, {}
     for _, slot in ipairs(Consumables.SLOTS) do
         local rows = {}
         for _, row in ipairs(ENCHANTS[role] or {}) do
-            if row.slot == slot then rows[#rows + 1] = row end
+            if row.slot == slot and (rank[row.patch] or 1) <= limit then rows[#rows + 1] = row end
         end
         if #rows > 0 then out[#out + 1] = { slot, rows } end
     end

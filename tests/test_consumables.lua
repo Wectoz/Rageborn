@@ -106,6 +106,30 @@ return {
   local function first(role, slot) for _, sec in ipairs(C.Enchants(role)) do if sec[1] == slot then return sec[2][1] end end end
   assert(first("dps", "gloves").spell == 1248640 and first("dps", "cloak").spell == 1219587)
   assert(first("tank", "shield").spell == 1219581 and first("tank", "shield").from:find("Dust to Dust")) end},
+{"later raids: their potions and enchants stay hidden until that content is chosen, each raid adding to the last", function()
+  local ns = load(); local C = ns.Consumables
+  assert(table.concat(C.PATCHES, " ") == "now zg aq naxx")
+  local function potion(upTo, id)
+    for _, sec in ipairs(C.List("dps", upTo, true)) do for _, row in ipairs(sec[2]) do if row[1] == id then return true end end end
+  end
+  assert(not potion("now", 13458) and not potion("zg", 13458) and potion("aq", 13458) and potion("naxx", 13458))
+  assert(not potion("aq", 13456) and potion("naxx", 13456) and potion("naxx", 13459))
+  local function ench(role, upTo, slot)
+    for _, sec in ipairs(C.Enchants(role, upTo)) do if sec[1] == slot then return sec[2] end end
+  end
+  -- shoulders have nothing until Zul'Gurub; Sapphiron's enchants go above the signet
+  assert(not ench("dps", nil, "shoulder") and not ench("tank", "now", "shoulder") and not ench("dps", "gone", "shoulder"))
+  assert(#ench("dps", "zg", "shoulder") == 1 and ench("dps", "aq", "shoulder")[1][1] == 20077)
+  assert(ench("dps", "naxx", "shoulder")[1][1] == 23548 and ench("tank", "naxx", "shoulder")[1][1] == 23549)
+  -- the Ahn'Qiraj formulas: threat on a tank's gloves, dodge on the cloak
+  assert(ench("tank", "now", "gloves")[1].spell == 1248640 and ench("tank", "aq", "gloves")[1].spell == 25072)
+  assert(ench("tank", "now", "cloak")[1].spell == 20015 and ench("tank", "naxx", "cloak")[1].spell == 25086)
+  for _, role in ipairs(C.ROLES) do
+    for _, sec in ipairs(C.Enchants(role, "naxx")) do for _, row in ipairs(sec[2]) do
+      assert(row.slot == sec[1] and (row.spell or (type(row[1]) == "number" and type(row[2]) == "string" and type(row[3]) == "string")))
+      if row.patch then assert(rawget(ns.L, "CONS_PATCH_" .. row.patch) and row.from and row.from:find("Forever"), tostring(row.spell or row[1])) end
+    end end
+  end end},
 {"the generated locale block has an end mark, so regenerating it keeps the strings after it", function()
   local f = assert(io.open("Rageborn/Locale.lua")); local s = f:read("*a"); f:close()
   local a, b = s:find("\n%-%- Consumables page\n"), s:find("%-%- End of the consumables page\n")

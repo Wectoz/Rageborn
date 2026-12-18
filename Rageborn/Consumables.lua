@@ -8,7 +8,8 @@ local ADDON, ns = ...
 --          mats = { { item, count, name } }, extra / from = where else it comes from }
 -- patch = the content a row waits for (Consumables.PATCHES); without one it is in the game now.
 -- An enchant: { spell, slot (Consumables.SLOTS), name (shown until the game has the spell's
---          own), effect, prof, skill, mats, from }.
+--          own), effect, prof, skill, mats, from, patch }. One that is an item used on the gear
+--          is a row like a consumable's, with its slot: { item, name, note, slot, from, patch }.
 local L = ns.L
 
 local Consumables = {}
@@ -65,6 +66,9 @@ local LISTS = {
                 { 13446, "Major Healing Potion", L.CONS_F_13446, prof = "firstaid", skill = 275, mats = { { 8925, 1, "Crystal Vial" }, { 3713, 3, "Soothing Spices" }, { 13464, 1, "Golden Sansam" } } },
                 { 11951, "Whipper Root Tuber", L.CONS_F_11951 },
                 { 13457, "Greater Fire Protection Potion", L.CONS_F_13457, prof = "alchemy", skill = 290, mats = { { 7068, 1, "Elemental Fire" }, { 13463, 1, "Dreamfoil" }, { 8925, 1, "Crystal Vial" } } },
+                { 13458, "Greater Nature Protection Potion", L.CONS_F_13458, prof = "alchemy", skill = 290, mats = { { 7067, 1, "Elemental Earth" }, { 13463, 1, "Dreamfoil" }, { 8925, 1, "Crystal Vial" } }, patch = "aq" },
+                { 13456, "Greater Frost Protection Potion", L.CONS_F_13456, prof = "alchemy", skill = 290, mats = { { 7070, 1, "Elemental Water" }, { 13463, 1, "Dreamfoil" }, { 8925, 1, "Crystal Vial" } }, patch = "naxx" },
+                { 13459, "Greater Shadow Protection Potion", L.CONS_F_13459, prof = "alchemy", skill = 290, mats = { { 3824, 1, "Shadow Oil" }, { 13463, 1, "Dreamfoil" }, { 8925, 1, "Crystal Vial" } }, patch = "naxx" },
                 { 10646, "Goblin Sapper Charge", L.CONS_F_10646, prof = "engineering", skill = 205, mats = { { 4338, 1, "Mageweave Cloth" }, { 10505, 3, "Solid Blasting Powder" }, { 10560, 1, "Unstable Trigger" } } },
                 { 14530, "Heavy Runecloth Bandage", L.CONS_F_14530, prof = "firstaid", skill = 260, mats = { { 14047, 2, "Runecloth" } } },
             } },
@@ -113,6 +117,9 @@ local LISTS = {
                 { 13446, "Major Healing Potion", L.CONS_F_13446, prof = "firstaid", skill = 275, mats = { { 8925, 1, "Crystal Vial" }, { 3713, 3, "Soothing Spices" }, { 13464, 1, "Golden Sansam" } } },
                 { 11951, "Whipper Root Tuber", L.CONS_F_11951 },
                 { 13457, "Greater Fire Protection Potion", L.CONS_F_13457, prof = "alchemy", skill = 290, mats = { { 7068, 1, "Elemental Fire" }, { 13463, 1, "Dreamfoil" }, { 8925, 1, "Crystal Vial" } } },
+                { 13458, "Greater Nature Protection Potion", L.CONS_F_13458, prof = "alchemy", skill = 290, mats = { { 7067, 1, "Elemental Earth" }, { 13463, 1, "Dreamfoil" }, { 8925, 1, "Crystal Vial" } }, patch = "aq" },
+                { 13456, "Greater Frost Protection Potion", L.CONS_F_13456, prof = "alchemy", skill = 290, mats = { { 7070, 1, "Elemental Water" }, { 13463, 1, "Dreamfoil" }, { 8925, 1, "Crystal Vial" } }, patch = "naxx" },
+                { 13459, "Greater Shadow Protection Potion", L.CONS_F_13459, prof = "alchemy", skill = 290, mats = { { 3824, 1, "Shadow Oil" }, { 13463, 1, "Dreamfoil" }, { 8925, 1, "Crystal Vial" } }, patch = "naxx" },
                 { 5634, "Free Action Potion", L.CONS_F_5634, prof = "alchemy", skill = 150, mats = { { 6370, 2, "Blackmouth Oil" }, { 3820, 1, "Stranglekelp" }, { 3372, 1, "Leaded Vial" } } },
                 { 20008, "Living Action Potion", L.CONS_F_20008, prof = "alchemy", skill = 285, mats = { { 13467, 2, "Icecap" }, { 13465, 2, "Mountain Silversage" }, { 10286, 2, "Heart of the Wild" }, { 8925, 1, "Crystal Vial" } } },
                 { 13442, "Mighty Rage Potion", L.CONS_F_13442, prof = "alchemy", skill = 255, mats = { { 8846, 2, "Gromsblood" }, { 8925, 1, "Crystal Vial" } } },
@@ -137,11 +144,15 @@ local ENCHANTS = {
         { spell = 20034, slot = "weapon", name = "Crusader", effect = L.ENCH_E_20034, prof = "enchanting", skill = 300, mats = { { 14344, 4, "Large Brilliant Shard" }, { 12811, 2, "Righteous Orb" } } },
         { spell = 23799, slot = "weapon", name = "Strength", effect = L.ENCH_E_23799, prof = "enchanting", skill = 290, mats = { { 14344, 6, "Large Brilliant Shard" }, { 16203, 6, "Greater Eternal Essence" }, { 16204, 4, "Illusion Dust" }, { 7076, 2, "Essence of Earth" } } },
         { spell = 1248668, slot = "twohand", name = "Strength", effect = L.ENCH_E_1248668, prof = "enchanting", skill = 290, mats = { { 14344, 8, "Large Brilliant Shard" }, { 16203, 10, "Greater Eternal Essence" }, { 16204, 8, "Illusion Dust" }, { 12363, 4, "Arcane Crystal" } } },
+        { 23548, "Might of the Scourge", L.ENCH_I_23548, slot = "shoulder", from = L.CONS_FROM_naxx, patch = "naxx" },
+        { 20077, "Zandalar Signet of Might", L.ENCH_I_20077, slot = "shoulder", from = L.CONS_FROM_zg_rep, patch = "zg" },
         { spell = 20025, slot = "chest", name = "Greater Stats", effect = L.ENCH_E_20025, prof = "enchanting", skill = 300, mats = { { 14344, 4, "Large Brilliant Shard" }, { 16204, 15, "Illusion Dust" }, { 16203, 10, "Greater Eternal Essence" } } },
         { spell = 1219587, slot = "cloak", name = "Agility", effect = L.ENCH_E_1219587, prof = "enchanting", skill = 300, mats = { { 16203, 3, "Greater Eternal Essence" }, { 16204, 9, "Illusion Dust" }, { 7078, 1, "Essence of Fire" } }, from = L.CONS_FROM_favor240H },
+        { spell = 25084, slot = "cloak", name = "Subtlety", effect = L.ENCH_E_25084, prof = "enchanting", skill = 300, mats = { { 20725, 4, "Nexus Crystal" }, { 14344, 6, "Large Brilliant Shard" }, { 11754, 2, "Black Diamond" } }, from = L.CONS_FROM_aq, patch = "aq" },
         { spell = 13882, slot = "cloak", name = "Lesser Agility", effect = L.ENCH_E_13882, prof = "enchanting", skill = 225, mats = { { 11174, 1, "Lesser Nether Essence" } } },
         { spell = 20010, slot = "bracer", name = "Superior Strength", effect = L.ENCH_E_20010, prof = "enchanting", skill = 295, mats = { { 16204, 6, "Illusion Dust" }, { 16203, 6, "Greater Eternal Essence" } } },
         { spell = 1248640, slot = "gloves", name = "Superior Strength", effect = L.ENCH_E_1248640, prof = "enchanting", skill = 300, mats = { { 20725, 4, "Nexus Crystal" }, { 16203, 8, "Greater Eternal Essence" }, { 7076, 2, "Essence of Earth" } }, from = L.CONS_FROM_favor240H },
+        { spell = 25080, slot = "gloves", name = "Superior Agility", effect = L.ENCH_E_25080, prof = "enchanting", skill = 300, mats = { { 20725, 3, "Nexus Crystal" }, { 14344, 8, "Large Brilliant Shard" }, { 7082, 4, "Essence of Air" } }, from = L.CONS_FROM_aq, patch = "aq" },
         { spell = 20013, slot = "gloves", name = "Greater Strength", effect = L.ENCH_E_20013, prof = "enchanting", skill = 295, mats = { { 16203, 4, "Greater Eternal Essence" }, { 16204, 4, "Illusion Dust" } } },
         { spell = 20023, slot = "boots", name = "Greater Agility", effect = L.ENCH_E_20023, prof = "enchanting", skill = 295, mats = { { 16203, 8, "Greater Eternal Essence" } } },
         { spell = 1328948, slot = "boots", name = "Speed", effect = L.ENCH_E_1328948, prof = "enchanting", skill = 280, mats = { { 11178, 2, "Large Radiant Shard" }, { 11176, 8, "Dream Dust" }, { 11175, 2, "Greater Nether Essence" }, { 12361, 1, "Blue Sapphire" } }, from = L.CONS_FROM_favor180H },
@@ -155,11 +166,15 @@ local ENCHANTS = {
         { spell = 1219581, slot = "shield", name = "Excellent Stamina", effect = L.ENCH_E_1219581, prof = "enchanting", skill = 300, mats = { { 14344, 6, "Large Brilliant Shard" }, { 16204, 18, "Illusion Dust" }, { 7076, 2, "Essence of Earth" } }, from = L.CONS_FROM_hyjal_e },
         { spell = 20017, slot = "shield", name = "Greater Stamina", effect = L.ENCH_E_20017, prof = "enchanting", skill = 265, mats = { { 11176, 6, "Dream Dust" } } },
         { spell = 1220623, slot = "shield", name = "Critical Strike", effect = L.ENCH_E_1220623, prof = "enchanting", skill = 300, mats = { { 14344, 5, "Large Brilliant Shard" }, { 16204, 15, "Illusion Dust" }, { 12938, 1, "Blood of Heroes" } }, from = L.CONS_FROM_hyjal_e },
+        { 23549, "Fortitude of the Scourge", L.ENCH_I_23549, slot = "shoulder", from = L.CONS_FROM_naxx, patch = "naxx" },
+        { 20077, "Zandalar Signet of Might", L.ENCH_I_20077, slot = "shoulder", from = L.CONS_FROM_zg_rep, patch = "zg" },
         { spell = 20026, slot = "chest", name = "Major Stamina", effect = L.ENCH_E_20026, prof = "enchanting", skill = 275, mats = { { 16204, 6, "Illusion Dust" }, { 14343, 1, "Small Brilliant Shard" } } },
+        { spell = 25086, slot = "cloak", name = "Dodge", effect = L.ENCH_E_25086, prof = "enchanting", skill = 300, mats = { { 20725, 3, "Nexus Crystal" }, { 14344, 8, "Large Brilliant Shard" }, { 12809, 8, "Guardian Stone" } }, from = L.CONS_FROM_aq, patch = "aq" },
         { spell = 20015, slot = "cloak", name = "Superior Defense", effect = L.ENCH_E_20015, prof = "enchanting", skill = 285, mats = { { 16204, 8, "Illusion Dust" } } },
         { spell = 1219587, slot = "cloak", name = "Agility", effect = L.ENCH_E_1219587, prof = "enchanting", skill = 300, mats = { { 16203, 3, "Greater Eternal Essence" }, { 16204, 9, "Illusion Dust" }, { 7078, 1, "Essence of Fire" } }, from = L.CONS_FROM_favor240H },
         { spell = 20011, slot = "bracer", name = "Superior Stamina", effect = L.ENCH_E_20011, prof = "enchanting", skill = 300, mats = { { 16204, 15, "Illusion Dust" } } },
         { spell = 1248665, slot = "bracer", name = "Superior Deflection", effect = L.ENCH_E_1248665, prof = "enchanting", skill = 300, mats = { { 14344, 3, "Large Brilliant Shard" } }, from = L.CONS_FROM_favor240H },
+        { spell = 25072, slot = "gloves", name = "Threat", effect = L.ENCH_E_25072, prof = "enchanting", skill = 300, mats = { { 20725, 4, "Nexus Crystal" }, { 14344, 6, "Large Brilliant Shard" }, { 18512, 8, "Larval Acid" } }, from = L.CONS_FROM_aq, patch = "aq" },
         { spell = 1248640, slot = "gloves", name = "Superior Strength", effect = L.ENCH_E_1248640, prof = "enchanting", skill = 300, mats = { { 20725, 4, "Nexus Crystal" }, { 16203, 8, "Greater Eternal Essence" }, { 7076, 2, "Essence of Earth" } }, from = L.CONS_FROM_favor240H },
         { spell = 20020, slot = "boots", name = "Greater Stamina", effect = L.ENCH_E_20020, prof = "enchanting", skill = 260, mats = { { 11176, 6, "Dream Dust" } } },
         { spell = 1328948, slot = "boots", name = "Speed", effect = L.ENCH_E_1328948, prof = "enchanting", skill = 280, mats = { { 11178, 2, "Large Radiant Shard" }, { 11176, 8, "Dream Dust" }, { 11175, 2, "Greater Nether Essence" }, { 12361, 1, "Blue Sapphire" } }, from = L.CONS_FROM_favor180H },
@@ -171,8 +186,10 @@ Consumables.ENCHANTS = ENCHANTS
 
 -- Content in the order it is expected; "now" is what Forever has today: Hyjal Summit, the Barrow
 -- Deeps and Onyxia's Lair are open. Update when a patch lands: drop its key from the rows' patch
--- (tools/consumables/gen.py, PATCH_F).
-Consumables.PATCHES = { "now", "zg" }
+-- (tools/consumables/gen.py, PATCH_F and ENCH_PATCH). Zul'Gurub, Ahn'Qiraj and Naxxramas are
+-- Classic's raids in Classic's order: Forever has not announced them, and their rows are
+-- Classic's items as Forever's data holds them.
+Consumables.PATCHES = { "now", "zg", "aq", "naxx" }
 
 -- The content a saved choice stands for: the key itself, or "now" for one that is no longer in
 -- PATCHES because its content has come out.
@@ -211,15 +228,18 @@ function Consumables.List(role, upTo, all)
 end
 
 -- Gear slots in the order the Enchanting page shows them.
-Consumables.SLOTS = { "weapon", "twohand", "shield", "chest", "cloak", "bracer", "gloves", "boots", "necklace" }
+Consumables.SLOTS = { "weapon", "twohand", "shield", "shoulder", "chest", "cloak", "bracer", "gloves", "boots", "necklace" }
 
--- The enchants for a role by slot: { { slot, rows }, ... }, empty slots left out.
-function Consumables.Enchants(role)
-    local out = {}
+-- The enchants for a role by slot: { { slot, rows }, ... }, empty slots left out. upTo as in
+-- List: enchants that wait for later content are left out until it is chosen.
+function Consumables.Enchants(role, upTo)
+    local rank = {}
+    for i, key in ipairs(Consumables.PATCHES) do rank[key] = i end
+    local limit, out = rank[upTo] or 1, {}
     for _, slot in ipairs(Consumables.SLOTS) do
         local rows = {}
         for _, row in ipairs(ENCHANTS[role] or {}) do
-            if row.slot == slot then rows[#rows + 1] = row end
+            if row.slot == slot and (rank[row.patch] or 1) <= limit then rows[#rows + 1] = row end
         end
         if #rows > 0 then out[#out + 1] = { slot, rows } end
     end

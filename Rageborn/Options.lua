@@ -1127,15 +1127,16 @@ local function BuildLibraryList(title, enchanting)
     if not enchanting then
         p.Add(Check(p, 416, 100, 140, L.CONS_ALL, function() return showAll end,
             function(v) showAll = v; sf.pos = 0; p.Refresh() end))
-        -- what is listed: only what the game has now, or also what later content brings
-        Label(p, 570, 106, 12, C.secondary, L.CONS_PATCH)
-        p.Add(Dropdown(p, 640, 100, 200, function()
-                local items = {}
-                for _, k in ipairs(Cons.PATCHES) do items[#items + 1] = { key = k, label = L["CONS_PATCH_" .. k] } end
-                return items
-            end, function() return Cons.Patch(ns.DB:Profile().consPatch) end,
-            function(v) ns.DB:Profile().consPatch = v; sf.pos = 0; p.Refresh() end))
     end
+    -- what is listed: only what the game has now, or also what later content brings (one choice
+    -- for both pages)
+    Label(p, 570, 106, 12, C.secondary, L.CONS_PATCH)
+    p.Add(Dropdown(p, 640, 100, 200, function()
+            local items = {}
+            for _, k in ipairs(Cons.PATCHES) do items[#items + 1] = { key = k, label = L["CONS_PATCH_" .. k] } end
+            return items
+        end, function() return Cons.Patch(ns.DB:Profile().consPatch) end,
+        function(v) ns.DB:Profile().consPatch = v; sf.pos = 0; p.Refresh() end))
 
     local heads, rows = {}, {}
     local stack = Label(child, 0, 0, 12, C.secondary, L.CONS_STACK_forever, 620)
@@ -1260,7 +1261,8 @@ local function BuildLibraryList(title, enchanting)
         for _, h in pairs(heads) do h:Hide() end
         for _, r in ipairs(rows) do r:Hide() end
         stack:Hide(); more:Hide()
-        local sections = enchanting and Cons.Enchants(libRole) or Cons.List(libRole, ns.DB:Profile().consPatch, showAll)
+        local patch = ns.DB:Profile().consPatch
+        local sections = enchanting and Cons.Enchants(libRole, patch) or Cons.List(libRole, patch, showAll)
         local y, n, hidden = 0, 0, 0
         for _, section in ipairs(sections) do
             hidden = hidden + (section[3] or 0)

@@ -9,6 +9,7 @@ The release workflow takes the section for the version it builds as the release 
 - The numbers follow the December hotfixes: stat and health elixirs last an hour, Firewater 30 minutes, healing potions and bandages heal more, and flasks, elixirs and potions cost fewer herbs.
 - New on the Enchanting page: Gloves - Superior Strength, Cloak - Agility, Necklace - Agility, and the two shield enchants from the Guardians of Hyjal.
 - A Greater Fire Protection Potion is on the list for Onyxia.
+- The Content list now reaches past today's game: pick Zul'Gurub, Ahn'Qiraj or Naxxramas to see what those raids added in Classic, such as the protection potions for them, the Ahn'Qiraj glove and cloak enchants and the shoulder enchants. The Enchanting page has the same choice. None of these raids is announced for Forever yet.
 
 ## 0.4.2
 
