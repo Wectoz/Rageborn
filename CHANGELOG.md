@@ -10,7 +10,7 @@ The release workflow takes the section for the version it builds as the release 
 - New on the Enchanting page: Gloves - Superior Strength, Cloak - Agility, Necklace - Agility, and the two shield enchants from the Guardians of Hyjal.
 - Enchanting has a Head and legs section with the libram turn-ins: Arcanum of Rapidity and Lesser Arcanum of Voracity for damage; Lesser Arcanum of Constitution, Arcanum of Protection and Lesser Arcanum of Tenacity for tanking. Click one for the libram and the rest of what the turn-in takes.
 - A Greater Fire Protection Potion is on the list for Onyxia.
-- The Content list now reaches past today's game: pick Zul'Gurub, Ahn'Qiraj or Naxxramas to see what those raids added in Classic, such as the protection potions for them, the Ahn'Qiraj glove and cloak enchants, Zul'Gurub's Presence of Might and the shoulder enchants. The Enchanting page has the same choice. None of these raids is announced for Forever yet.
+- The Content list now reaches past today's game: pick Zul'Gurub, Ahn'Qiraj or Naxxramas to see what you'd pack for those raids going by Classic: the protection potions they call for (which you can already make), and what the raids themselves added, such as the Ahn'Qiraj glove and cloak enchants, Zul'Gurub's Presence of Might and the shoulder enchants. The Enchanting page has the same choice. None of these raids is announced for Forever yet.
 
 ## 0.4.2
 

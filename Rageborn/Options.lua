@@ -1271,7 +1271,11 @@ local function BuildLibraryList(title, enchanting)
                 heads[key] = heads[key] or Heading(child, 0, 0, 624, L[key])
                 At(heads[key], child, 0, y + 4, 624, 18):Show()
                 y = y + 26
-                if section[1] == "elixir" then At(stack, child, 0, y):Show(); y = y + 20 end
+                if section[1] == "elixir" then
+                    -- the stacking rule; in a wide font it runs to a second line
+                    At(stack, child, 0, y):Show()
+                    y = y + math.max(20, math.ceil((stack.GetStringHeight and stack:GetStringHeight() or 0) + 6))
+                end
                 for _, entry in ipairs(section[2]) do
                     n = n + 1
                     local r = rows[n] or row(n)

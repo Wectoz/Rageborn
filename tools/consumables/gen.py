@@ -14,25 +14,28 @@
 # Later content (PATCH_F, ENCH_PATCH): Zul'Gurub, Ahn'Qiraj and Naxxramas are not announced for
 # Forever. Their rows are Classic's items, which Forever's data still holds unchanged, with
 # Classic's sources; Molten Core and Blackwing Lair add nothing a warrior packs that isn't out.
+# The protection potions listed under a raid can be made today: their patch is the raid a warrior
+# packs them for, not when they appear.
+# A note or an effect is one line in a 244 px cell that does not wrap: keep it to 46 characters.
 import csv,re
 csv.field_size_limit(10**9)
 names={d:{r['ID']:r['Display_lang'] for r in csv.DictReader(open(f'/tmp/{d}/ItemSparse.csv',encoding='utf-8'))} for d in ('wowf','wowera')}
 F={
  "dps": [
-  ("flask", [(274274,"+30 Stamina; +2% crit in Hyjal, Barrow Deeps"),(274275,"+30 Stamina; 2% less dodged, parried in Hyjal, Barrow Deeps"),(274273,"+30 Stamina; +2% hit in Hyjal, Barrow Deeps"),(274276,"+30 Stamina; +2% haste in Hyjal, Barrow Deeps"),(13510,"+1200 health, 2 hours")]),
-  ("elixir", [(250351,"+25 Strength, +2% crit, 1 hour"),(9187,"+25 Agility, 1 hour"),(13452,"+25 Agility, +2% crit, 1 hour; crit not with Grizzly"),(12820,"+35 attack power, 30 min"),(246948,"+35 attack power; same buff as Winterfall"),(250350,"+18 Strength, +18 Agility, 1 hour"),(9206,"+25 Strength, 1 hour"),(8410,"+25 Strength, 1 hour"),(13453,"+18 Strength, +18 Stamina, 1 hour"),(8412,"+25 Agility, 1 hour")]),
+  ("flask", [(274274,"+30 Stamina; +2% crit in the Hyjal raids"),(274275,"+30 Stamina; -2% dodged/parried, Hyjal raids"),(274273,"+30 Stamina; +2% hit in the Hyjal raids"),(274276,"+30 Stamina; +2% haste in the Hyjal raids"),(13510,"+1200 health, 2 hours")]),
+  ("elixir", [(250351,"+25 Strength, +2% crit, 1 hour"),(9187,"+25 Agility, 1 hour"),(13452,"+25 Agility, 1 hour; +2% crit without Grizzly"),(12820,"+35 attack power, 30 min"),(246948,"+35 attack power; same buff as Winterfall"),(250350,"+18 Strength, +18 Agility, 1 hour"),(9206,"+25 Strength, 1 hour"),(8410,"+25 Strength, 1 hour"),(13453,"+18 Strength, +18 Stamina, 1 hour"),(8412,"+25 Agility, 1 hour")]),
   ("food", [(20452,"+20 Strength"),(250070,"+20 Strength"),(250071,"+20 Strength"),(13934,"+40 attack power"),(13928,"+1% crit"),(250069,"+20 Agility"),(250072,"+20 Agility"),(18045,"+15 Agility"),(13810,"+10 Strength, 10 min")]),
   ("weapon", [(18262,"+2% crit, 30 min"),(12404,"+8 damage, sharp weapons"),(12643,"+8 damage, blunt weapons"),(23122,"+100 attack power against undead")]),
-  ("combat", [(13442,"Rage and +60 Strength for 20 sec"),(250943,"+80 attack power for 30 sec"),(250942,"+56 attack power for 30 sec"),(5634,"Immune to stuns and slows for 30 sec"),(20008,"Removes stuns and slows; immune 5 sec"),(3387,"Immune to physical attacks for 6 sec"),(13446,"Restores 1750 health"),(11951,"Restores 1000 health"),(13457,"Absorbs 2600 fire damage, 2 min; for Onyxia"),(13458,"Absorbs 2600 nature damage, 2 min; for Ahn'Qiraj"),(13456,"Absorbs 2600 frost damage, 2 min; for Naxxramas"),(13459,"Absorbs 2600 shadow damage, 2 min; for Naxxramas"),(10646,"600 fire damage around you"),(14530,"Heals 2504 over 8 sec")]),
-  ("extra", [(10310,"+17 Strength, 30 min"),(10309,"+17 Agility, 30 min"),(252488,"Attack power and armor on chest, legs, hands or feet"),(6043,"On a two-handed weapon: faster attacks"),(18641,"400 fire damage in an area"),(15993,"400 fire damage and a 3 sec stun"),(8956,"50 fire damage around you every 3 sec")]),
+  ("combat", [(13442,"Rage and +60 Strength for 20 sec"),(250943,"+80 attack power for 30 sec"),(250942,"+56 attack power for 30 sec"),(5634,"Immune to stuns and slows for 30 sec"),(20008,"Removes stuns and slows; immune 5 sec"),(3387,"Immune to physical attacks for 6 sec"),(13446,"Restores 1750 health"),(11951,"Restores 1000 health"),(13457,"Absorbs 2600 fire damage; for Onyxia"),(13458,"Absorbs 2600 nature damage; for Ahn'Qiraj"),(13456,"Absorbs 2600 frost damage; for Naxxramas"),(13459,"Absorbs 2600 shadow damage; for Naxxramas"),(10646,"600 fire damage around you"),(14530,"Heals 2504 over 8 sec")]),
+  ("extra", [(10310,"+17 Strength, 30 min"),(10309,"+17 Agility, 30 min"),(252488,"Attack power, armor: chest, legs, hands, feet"),(6043,"On a two-handed weapon: faster attacks"),(18641,"400 fire damage in an area"),(15993,"400 fire damage and a 3 sec stun"),(8956,"50 fire damage around you every 3 sec")]),
  ],
  "tank": [
-  ("flask", [(13510,"+1200 health, 2 hours"),(274273,"+30 Stamina; +2% hit in Hyjal, Barrow Deeps"),(274275,"+30 Stamina; 2% less dodged, parried in Hyjal, Barrow Deeps")]),
+  ("flask", [(13510,"+1200 health, 2 hours"),(274273,"+30 Stamina; +2% hit in the Hyjal raids"),(274275,"+30 Stamina; -2% dodged/parried, Hyjal raids")]),
   ("elixir", [(20079,"+50 Stamina, 2 hours"),(250329,"+400 health, +500 armor, 1 hour"),(13453,"+18 Strength, +18 Stamina, 1 hour"),(250335,"+400 health, 1 hour"),(13445,"+450 armor, 1 hour"),(21151,"+15 Stamina, 15 min"),(18269,"+10 Stamina, 15 min"),(250334,"+200 health, 1 hour"),(9088,"Attackers may take a disease"),(20004,"20 health every 5 sec, 1 hour")]),
   ("food", [(21023,"+25 Stamina"),(250068,"+20 Stamina"),(20452,"+20 Strength"),(250070,"+20 Strength")]),
   ("weapon", [(18262,"+2% crit, 30 min"),(12404,"+8 damage, sharp weapons"),(12643,"+8 damage, blunt weapons")]),
-  ("combat", [(13455,"+2000 armor for 2 min"),(3387,"Immune to physical attacks for 6 sec"),(13446,"Restores 1750 health"),(11951,"Restores 1000 health"),(13457,"Absorbs 2600 fire damage, 2 min; for Onyxia"),(13458,"Absorbs 2600 nature damage, 2 min; for Ahn'Qiraj"),(13456,"Absorbs 2600 frost damage, 2 min; for Naxxramas"),(13459,"Absorbs 2600 shadow damage, 2 min; for Naxxramas"),(5634,"Immune to stuns and slows for 30 sec"),(20008,"Removes stuns and slows; immune 5 sec"),(13442,"Rage and +60 Strength for 20 sec"),(14530,"Heals 2504 over 8 sec")]),
-  ("extra", [(10305,"+240 armor, 30 min"),(10307,"+16 Stamina, 30 min"),(279258,"Defense and Stamina on chest, legs, hands or feet"),(15564,"Stamina and armor on chest, legs, hands or feet"),(12645,"On the shield: damage on every block"),(8956,"50 fire damage around you every 3 sec"),(15993,"400 fire damage and a 3 sec stun")]),
+  ("combat", [(13455,"+2000 armor for 2 min"),(3387,"Immune to physical attacks for 6 sec"),(13446,"Restores 1750 health"),(11951,"Restores 1000 health"),(13457,"Absorbs 2600 fire damage; for Onyxia"),(13458,"Absorbs 2600 nature damage; for Ahn'Qiraj"),(13456,"Absorbs 2600 frost damage; for Naxxramas"),(13459,"Absorbs 2600 shadow damage; for Naxxramas"),(5634,"Immune to stuns and slows for 30 sec"),(20008,"Removes stuns and slows; immune 5 sec"),(13442,"Rage and +60 Strength for 20 sec"),(14530,"Heals 2504 over 8 sec")]),
+  ("extra", [(10305,"+240 armor, 30 min"),(10307,"+16 Stamina, 30 min"),(279258,"Defense, Stamina: chest, legs, hands, feet"),(15564,"Stamina, armor: chest, legs, hands, feet"),(12645,"On the shield: damage on every block"),(8956,"50 fire damage around you every 3 sec"),(15993,"400 fire damage and a 3 sec stun")]),
  ]}
 E={
  "dps": [
@@ -64,8 +67,8 @@ ENCH={"wowera":{"dps":[20034,23799,20030,20025,20010,20013,25080,13890,20023,138
 # Forever enchants: gear slot, short name (shown until the game has the spell's own) and effect.
 # Effects are the enchantment's numbers from SpellItemEnchantment (build 1.60.1.71542).
 SLOTS=["weapon","twohand","shield","headlegs","shoulder","chest","cloak","bracer","gloves","boots","necklace"]
-ENCH_INFO={20034:("weapon","Crusader","Chance on hit: a heal and +100 Strength for a short time"),
- 23799:("weapon","Strength","+15 Strength"),23800:("weapon","Agility","+15 Agility"),1248760:("weapon","Recovery","When parried or dodged: heals 5% of your health (once per 10 sec)"),
+ENCH_INFO={20034:("weapon","Crusader","Chance on hit: +100 Strength and a heal"),
+ 23799:("weapon","Strength","+15 Strength"),23800:("weapon","Agility","+15 Agility"),1248760:("weapon","Recovery","Parried or dodged: heals 5% health, 10 sec cd"),
  1248668:("twohand","Strength","+25 Strength"),20017:("shield","Greater Stamina","+9 Stamina"),
  1219581:("shield","Excellent Stamina","+12 Stamina"),1220623:("shield","Critical Strike","+1% crit"),
  20025:("chest","Greater Stats","+4 to all stats"),20026:("chest","Major Stamina","+10 Stamina"),

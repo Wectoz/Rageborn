@@ -5,7 +5,8 @@ local function load()
 end
 local function each(ns, fn)
   for _, role in ipairs(ns.Consumables.ROLES) do
-    local sections = ns.Consumables.List(role, nil, true); assert(#sections == 6, role)
+    local last = ns.Consumables.PATCHES[#ns.Consumables.PATCHES]       -- every row, later content included
+    local sections = ns.Consumables.List(role, last, true); assert(#sections == 6, role)
     for _, section in ipairs(sections) do
       assert(rawget(ns.L, "CONS_SEC_" .. section[1]), section[1]); assert(#section[2] > 0, role .. " " .. section[1])
       local seen = {}
@@ -39,8 +40,33 @@ return {
   -- a choice saved for content that has since come out reads as "now"
   assert(C.Patch("hyjal") == "now" and C.Patch("mc") == "now" and C.Patch(nil) == "now" and C.Patch("zg") == "zg")
   for _, k in ipairs({"hyjal", "mc"}) do assert(not has(k, 20079), k) end
-  for _, lists in pairs(C.LISTS.forever) do for _, sec in ipairs(lists) do for _, row in ipairs(sec[2]) do
-    assert(row.patch == nil or (row.patch ~= "now" and has(row.patch, row[1])), tostring(row[1])) end end end end},
+  -- a row's patch is a key of PATCHES other than "now", and the row shows in its own role from
+  -- that content on and not at the content before it
+  local rank = {}
+  for i, k in ipairs(C.PATCHES) do rank[k] = i end
+  local function shown(sections, row)
+    for _, sec in ipairs(sections) do for _, r in ipairs(sec[2]) do if r == row then return true end end end
+    return false
+  end
+  local waiting = 0
+  for role, lists in pairs(C.LISTS.forever) do for _, sec in ipairs(lists) do for _, row in ipairs(sec[2]) do
+    if row.patch then
+      local at = rank[row.patch]; waiting = waiting + 1
+      assert(at and at > 1, role .. " " .. tostring(row[1]) .. " " .. tostring(row.patch))
+      assert(shown(C.List(role, row.patch, true), row) and not shown(C.List(role, C.PATCHES[at - 1], true), row), tostring(row[1]))
+    else
+      assert(shown(C.List(role, "now", true), row), tostring(row[1]))
+    end end end end
+  for _, role in ipairs(C.ROLES) do for _, row in ipairs(C.ENCHANTS[role]) do
+    local id = row.spell or row[1]
+    if row.patch then
+      local at = rank[row.patch]; waiting = waiting + 1
+      assert(at and at > 1, role .. " " .. tostring(id) .. " " .. tostring(row.patch))
+      assert(shown(C.Enchants(role, row.patch), row) and not shown(C.Enchants(role, C.PATCHES[at - 1]), row), tostring(id))
+    else
+      assert(shown(C.Enchants(role, "now"), row), tostring(id))
+    end end end
+  assert(waiting >= 10) end},
 {"Forever lists use Forever's items and names", function()
   local ns, names = load(), {}
   each(ns, function(row) if row[1] then names[row[2]] = true end end)
@@ -67,8 +93,23 @@ return {
   for _, k in ipairs({"OPT_CONSUMABLES", "OPT_ENCHANTING", "CONS_HINT", "ENCH_HINT", "CONS_STACK_forever", "CONS_ALL", "CONS_MORE",
                       "CONS_BAGS", "CONS_SKILL", "CONS_PATCH"}) do assert(rawget(ns.L, k), k) end
   assert(ns.L.CONS_MORE:format(3):find("3") and ns.L.CONS_BAGS:format(0):find("0") and ns.L.CONS_SKILL:format(300):find("300")) end},
-{"the short list keeps the best of each section, a healing potion and a way out of a stun", function()
+{"the short list keeps the best of each section, a healing potion and Free Action against stuns", function()
   local C = load().Consumables
+  -- exactly these, in this order, with the rest counted as hidden
+  local want = {
+    dps = { flask = {274274}, elixir = {250351, 9187}, food = {20452}, weapon = {18262, 12404, 12643}, combat = {13442, 5634, 13446} },
+    tank = { flask = {13510}, elixir = {250329, 13453}, food = {21023}, weapon = {18262, 12404, 12643}, combat = {13455, 13446, 5634} },
+  }
+  for _, role in ipairs(C.ROLES) do
+    local seen, hidden = 0, 0
+    for _, sec in ipairs(C.List(role, "now")) do
+      local ids = {}
+      for _, r in ipairs(sec[2]) do ids[#ids + 1] = r[1] end
+      assert(table.concat(ids, " ") == table.concat(want[role][sec[1]] or {}, " "), role .. " " .. sec[1] .. ": " .. table.concat(ids, " "))
+      seen, hidden = seen + 1, hidden + sec[3]
+    end
+    assert(seen == 6 and hidden > 20, role .. " " .. hidden)       -- "extra" shows nothing but still counts its rows
+  end
   for _, role in ipairs(C.ROLES) do
     local short, full = C.List(role, "zg"), C.List(role, "zg", true)
     for i, sec in ipairs(short) do
@@ -92,7 +133,7 @@ return {
   for i, slot in ipairs(C.SLOTS) do order[slot] = i; assert(rawget(ns.L, "ENCH_SLOT_" .. slot), slot) end
   for _, role in ipairs(C.ROLES) do
     local last, seen = 0, {}
-    for _, sec in ipairs(C.Enchants(role)) do
+    for _, sec in ipairs(C.Enchants(role, C.PATCHES[#C.PATCHES])) do
       assert(order[sec[1]] > last and #sec[2] > 0, role .. " " .. sec[1]); last = order[sec[1]]
       for _, row in ipairs(sec[2]) do
         local id = row.spell or row[1]
@@ -100,10 +141,12 @@ return {
         assert(row.slot == sec[1], id)
         if row.spell then       -- an enchanter's enchant
           assert(type(row.name) == "string" and row.name ~= "", id)
-          assert(type(row.effect) == "string" and row.effect ~= "" and not row.effect:match("^@"), id)
+          assert(type(row.effect) == "string" and row.effect ~= "" and not row.effect:match("^ENCH_"), id)
+          assert(rawget(ns.L, "ENCH_E_" .. id) == row.effect, id)
           assert(row.prof == "enchanting" and type(row.skill) == "number" and #row.mats > 0, id)
         else                    -- an item used on the gear: a libram turn-in
           assert(type(row[2]) == "string" and type(row[3]) == "string" and not row[3]:match("^ENCH_"), id)
+          assert(rawget(ns.L, "ENCH_I_" .. id) == row[3], id)
           assert(row.prof == nil and type(row.from) == "string" and not row.from:match("^CONS_"), id)
         end
         for _, m in ipairs(row.mats or {}) do assert(type(m[1]) == "number" and m[2] >= 1 and type(m[3]) == "string" and m[3] ~= "?", id) end
@@ -144,6 +187,15 @@ return {
       assert(row.slot == sec[1] and (row.spell or (type(row[1]) == "number" and type(row[2]) == "string" and type(row[3]) == "string")))
       if row.patch then assert(rawget(ns.L, "CONS_PATCH_" .. row.patch) and row.from and row.from:find("Forever"), tostring(row.spell or row[1])) end
     end end
+  end end},
+{"a note or an effect fits its one-line cell: 46 characters at most", function()
+  local ns = load(); local C = ns.Consumables
+  for _, role in ipairs(C.ROLES) do
+    for _, sec in ipairs(C.List(role, "naxx", true)) do for _, row in ipairs(sec[2]) do
+      assert(#row[3] <= 46, row[2] .. ": " .. row[3]) end end
+    for _, row in ipairs(C.ENCHANTS[role]) do
+      local text = row.effect or row[3]
+      assert(#text <= 46, tostring(row.spell or row[1]) .. ": " .. text) end
   end end},
 {"the generated locale block has an end mark, so regenerating it keeps the strings after it", function()
   local f = assert(io.open("Rageborn/Locale.lua")); local s = f:read("*a"); f:close()
