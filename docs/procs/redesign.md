@@ -60,5 +60,9 @@ a charge every two seconds, Sunder counts up to five and turns gold.
 
 The owner then asked for one consistent, calm look across every proc, designed by ASTRA 6.3.
 That design, the measurements behind it and what was built are in [design.md](design.md); the
-brief ASTRA worked from is [astra-brief.md](astra-brief.md). `sigil/` holds a first sketch of a
-cyber sigilism set (drawn from tapered thorns, white so it tints in game), not in the addon yet.
+brief ASTRA worked from is [astra-brief.md](astra-brief.md). `sigil/` holds a cyber sigilism set
+drawn by ASTRA 6.3 from the owner's style references: `sigil_astra.py` (Pillow and NumPy only;
+`python3 sigil_astra.py OUTDIR` writes ten white, tintable pieces and a contact sheet) and ASTRA's
+own [NOTES.md](sigil/NOTES.md), kept as it wrote them. It reviewed its sheet twice; a third round
+was cut short and is not included. The set is not in the addon yet and has not been seen in game.
+An earlier sketch drawn without ASTRA was rejected by the owner and removed.
