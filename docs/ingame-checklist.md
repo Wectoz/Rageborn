@@ -43,6 +43,21 @@ Written and tested outside the game only. Check these first; `/rb status` in a f
 - [ ] Crit sound: silent with the addon switched off, and when your target is a friend.
 - [ ] On a German, French or Russian client: a macro written with the client's own word for /cast glows; on Russian, Korean or Chinese the settings window shows spell names, not boxes.
 
+## The settings window's new look (unseen in the client)
+
+Drawn outside the game with `tools/ui_mock.py`; the pictures are `docs/ui/mock_*.png`. A drawing can't show the client's fonts, so look for cut-off words first.
+
+- [ ] Buttons are dark red-brown with a lighter top edge and a clear outline, not black. The title bar is one deep red. Hover lightens a button, pressing darkens it and moves its word down a little.
+- [ ] Tick boxes: an empty box when off, red with a dark tick when on. Dropdowns have a small arrow that turns over while the list is open; the list has a tick on the row in use and opens with that row in view.
+- [ ] Sliders are filled from the left up to the thumb. A greyed slider, tick box or colour can still be read.
+- [ ] The close button is a cross that turns red under the mouse. No word in the window ends in "..." at the default fonts; try Friz Quadrata and Skurri for the text too.
+- [ ] **General**: two columns line up (Enable / Minimap button, Icon / Timer on every alert); the size slider sits beside Move and Test all. "Reset current profile" asks before it resets.
+- [ ] **An alert's page** on Overpower, Battle Shout, Low health and Sunder Armor: no control lies on another, Button glow is under the preview, and a message (press Move in a fight) appears at the bottom right without covering a button.
+- [ ] **Browse designs → Shapes**: six tiles, no scrolling; the design in use has a red frame and a tick. The other tabs still scroll.
+- [ ] **Consumables / Enchanting**: a long effect (Crusader, Flask of the Titans) is on two lines and its row is taller; an open row has a lighter ground.
+- [ ] **Profiles**: nothing is cut off at the foot; New, Copy from, Rename, Delete, Apply and Import each say what they did, by name.
+- [ ] `/console uiScale 1` on a 1280 x 720 window with Window size at 130%: the whole window is on screen and can be closed.
+
 ## Before you start
 
 - [ ] Run `./deploy.sh --probe`, log in on the warrior, enable **Rageborn** and **Rageborn Probe (throwaway)**.

@@ -98,7 +98,7 @@ return {
     for _, w in ipairs(made) do
       if w.scripts.OnClick and w.kind == "Button" then
         local label = rawget(w, "text") and w.text.calls.SetText and w.text.calls.SetText[1]
-        if label ~= "x" then w.scripts.OnClick(w) end      -- everything but close
+        if not rawget(w, "closes") then w.scripts.OnClick(w) end      -- everything but close
       end
       if w.scripts.OnValueChanged then w.scripts.OnValueChanged(w, 75) end
       if w.scripts.OnEnter then w.scripts.OnEnter(w); w.scripts.OnLeave(w) end

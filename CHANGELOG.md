@@ -2,6 +2,18 @@
 
 The release workflow takes the section for the version it builds as the release notes on GitHub and CurseForge. Write it for players.
 
+## 0.4.3
+
+- The settings window has been tidied up, page by page. Buttons, tabs and the title bar now show their real colours: a drawing mistake had turned them almost black.
+- Tick boxes are boxes with a tick. Sliders are filled up to the thumb, dropdowns have an arrow and mark the choice in use, and a greyed-out control can still be read.
+- General is set in two columns. "Reset everything" is now called "Reset current profile", which is what it always did.
+- An alert's page is in a calmer order: its design, how it looks, how it behaves, and Button glow in a block of its own under the preview.
+- The design picker shows all six shapes at once, and the design in use has a red frame and a tick.
+- On Consumables and Enchanting a long effect continues on a second line instead of being cut off.
+- Profiles opens with everything in view, and says what happened ("Created the profile Raid.") instead of "Done".
+- Messages have a box of their own beside the buttons at the bottom, so they no longer lie on top of the page.
+- On a small screen the window shrinks to fit, so the title bar and the bottom buttons can always be reached.
+
 ## 0.4.2
 
 - Button glow now works on ConsolePort's controller bar, and on any other action bar addon built on LibActionButton.

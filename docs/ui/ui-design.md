@@ -2,6 +2,20 @@
 
 An 860 × 560 warrior settings window for Forever. The three companion PNGs are 2× proofs, not texture atlases. Build the chrome with frames, font strings and solid textures. Only the icon and preview wells contain illustration. The proofs show an English-speaking warrior with a mock painted catalogue, white alert tint, and a gold button-glow tint; they do not imply those designs are already installed.
 
+## As built (0.4.3)
+
+The text below this section is the brief the window was first built from. The window has moved on; where the two differ, `Rageborn/Options.lua` is right. What a reader should know before changing it:
+
+- **See it without the game.** `python3 tools/ui_mock.py OUT.png PAGE [KEY] [STATE]` runs `Options.lua` on the tests' fake client and paints what it draws (`--sheet DIR` for every page). The pictures here (`mock_*.png`) are made that way. Fonts and icons are stand-ins; places, sizes and colours are the code's.
+- **A gradient multiplies.** `SetGradient` on a texture multiplies into its colour, so a gradient over a coloured texture comes out nearly black (0.4.2's buttons). `Shade()` puts the gradient on a white texture. In this client the first colour of a `VERTICAL` gradient is the foot.
+- **Palette** (the table `C`): body `161112`, well `0C090A`, cap `211A1B`, control `2A2021`, hover `3A2E30`, rule `4A3536` (dividers), edge `795C5B` (outline of anything that can be pressed or typed in), quiet `8C7B78`, off `9C8C87` (greyed text), secondary `C9B9AD`, head `D8C6B9` (section headings), ink `EFE6D6`, ember `D8372B`, ember ground `3A1614`, selected `7A1E18` (the rail's row in use), bar `5C1512`, track `554042`.
+- **Marks** are small white textures tinted in code: `Media/Textures/tick.tga`, `chevron.tga`, `cross.tga` (drawn by `tools/gen_textures.py`).
+- **Controls.** Button: shaded fill, edge outline, pressed state. Tab: flat, 2 px ember line under the one in use. Tick box: 16 x 16, ember with a dark tick when on. Slider: 4 px track filled to the thumb. Dropdown: well, arrow at the right, tick on the row in use. Scrolled list: a visible rail and a fade at the top and foot.
+- **Grid.** Two columns, used by General and by an alert's page: the left from x 200, the right from x 536 (the preview's left edge) to x 840. The footer rule is at y 499 and the footer's buttons at y 511.
+- **Messages** (`p.Say`) are a box with a strip at the left. A page with room beside its footer buttons sets `p.statusAt = { x, y, w }`; otherwise the box stands over the footer rule and grows upwards.
+- **Fit.** The window is drawn at the size asked for or smaller: `min(asked, screen width / 860, screen height / 560)`.
+- **Tests.** `tests/test_window_look.lua` holds the look (white under gradients, ticks, fills, fit, messages cover nothing); `tests/test_hits.lua` that the mouse reaches every control.
+
 ## What makes it Rageborn
 
 - The shipped fire icon identifies the addon once, in the title bar. The only repeated ember mark is a selection or an enabled check, not gold trim around every control.

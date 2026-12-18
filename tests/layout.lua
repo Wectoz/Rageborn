@@ -60,11 +60,8 @@ end
 
 -- left, bottom, right, top on the screen (y upwards, as the client has it); nil when the frame
 -- has no place: no anchors, or anchors that leave a side open and no size to close it.
-local function rect(w, seen)
-    if w == UIParent then return 0, 0, SCREEN_W, SCREEN_H end
-    seen = seen or {}
-    if seen[w] then return nil end
-    seen[w] = true
+local rect
+local function place(w, seen)
     local s = effScale(w)
     local width, height = rawget(w, "width"), rawget(w, "height")
     width, height = width and width * s, height and height * s
@@ -97,6 +94,17 @@ local function rect(w, seen)
     end
     return L, B, R, T
 end
+-- seen guards against frames anchored in a ring: it holds the frames on the way down to this
+-- one, not every frame met (two anchors on the same frame are no ring).
+function rect(w, seen)
+    if w == UIParent then return 0, 0, SCREEN_W, SCREEN_H end
+    seen = seen or {}
+    if seen[w] then return nil end
+    seen[w] = true
+    local l, b, r, t = place(w, seen)
+    seen[w] = nil
+    return l, b, r, t
+end
 Layout.rect, Layout.effScale = rect, effScale
 
 -- The part of the frame that can be seen: scrolled lists and clipping frames cut their children.
@@ -122,6 +130,8 @@ local function shown(w)
     end
     return true
 end
+
+Layout.visibleRect, Layout.shown = visibleRect, shown
 
 local function takesMouse(w)
     if rawget(w, "mouse") ~= nil then return w.mouse end
