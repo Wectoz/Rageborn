@@ -50,7 +50,11 @@ end
 -- cooldown, and the rank asked about is seldom the one that was pressed.
 local castAt = {}
 local function castKey(spellID) return U.SpellName(spellID) or spellID end
-function Detect.NoteCast(spellID, now) castAt[castKey(spellID)] = now end
+-- The newest cast stands: after a reload the saved casts come back rank by rank, in no order.
+function Detect.NoteCast(spellID, now)
+    local key = castKey(spellID)
+    castAt[key] = math.max(castAt[key] or now, now)
+end
 
 -- Seconds until the spell is off cooldown; 0 when ready (the global cooldown counts as ready).
 function Detect.CooldownLeft(spellID)

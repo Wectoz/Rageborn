@@ -61,13 +61,17 @@ return {
   assert(p.defaultsV == 15 and p.scale == 1 and p.alerts.execute.size == 1.3 and p.alerts.execute.color.r ~= nil)
   assert(p.alerts.overpower.showTimer == true)                -- nothing "brought up" again
   p.defaultsV = 99; DB:Use(DB:Current()); assert(DB:Profile().defaultsV == 99) end},     -- a newer version's marker stays
-{"the target's bars are stacked, not side by side: they are wider than the row's pitch", function()
-  fresh(nil); local ys, n = {}, 0
+{"the target's bars sit side by side, clear of each other and inside a 768 by 1024 screen", function()
+  fresh(nil); local xs = {}
   for _, key in ipairs({ "sunder", "rend", "demoShout", "thunderClap" }) do
     local a = DB:Alert(key)
-    if a.style == "bar" then assert(a.x == 0 and not ys[a.y], key); ys[a.y] = true; n = n + 1 end
+    if a.style == "bar" then
+      assert(a.y - 32 >= -384 and math.abs(a.x) + 95 <= 512, key)        -- a bar reaches 95 to a side and 32 down
+      for _, x in ipairs(xs) do assert(math.abs(x - a.x) >= 190, key) end
+      xs[#xs + 1] = a.x
+    end
   end
-  assert(n == 4) end},
+  assert(#xs == 4) end},
 {"ApplyPreset changes only which alerts are on", function()
   fresh(nil); local n = 0; DB:OnChange(function() n = n + 1 end)
   DB:Profile().scale = 1.5; local a = DB:Alert("overpower"); a.size, a.x, a.style, a.color.r = 1.7, 33, "ring", 0.25

@@ -44,7 +44,9 @@ D("a hidden cooldown is reckoned for every rank of the ability from the one rank
   Detect.NoteCast(6554, 99)
   assert(Detect.CooldownLeft(6554) == 9 and Detect.CooldownLeft(6552) == 9)   -- the lower rank is not "ready"
   assert(Detect.CooldownLeft(72) == 0)                                        -- another ability
-  now = 110; assert(Detect.CooldownLeft(6552) == 0) end),
+  now = 110; assert(Detect.CooldownLeft(6552) == 0)
+  Detect.NoteCast(6552, 108); Detect.NoteCast(6554, 90)                       -- after a reload: the older rank given back last
+  assert(Detect.CooldownLeft(6554) == 8) end),                                -- the newest cast stands
 D("when the game says no cooldown is running, the spell is ready, whatever was reckoned from the cast", function(Detect)
   GetTime = function() return 100 end
   local active = true

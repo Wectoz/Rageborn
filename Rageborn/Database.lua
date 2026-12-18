@@ -20,7 +20,8 @@ local DEFAULTS_V = 15       -- the newest "once" step in repair
 local GROUP_Y = { procs = 0, reminders = -150, defensives = -240, offensives = -240, lowHealth = 0, target = -330 }
 local OLD_GROUP_Y = { reminders = -140, defensives = -200, offensives = -260, target = -320 }
 local PITCH = 70
-local BAR_PITCH = 44        -- the target's bars are wider than the pitch: one under the other
+local BAR_PITCH = 200       -- the target's bars are wider than the pitch; side by side, as a second
+                            -- row under -330 would leave a 768-high screen
 local COLOR = { vignette = { 1, 0.1, 0.1 } }
 -- game art keeps its own colours (white tint) except where the piece is pale or the wrong hue
 local ART_COLOR = { overpower = { 0.78, 0.84, 0.95 }, shieldWall = { 0.78, 0.84, 0.95 },   -- steel
@@ -63,9 +64,8 @@ local function inRow(def)
     return style ~= "gameArt" and style ~= "vignette" and def.defaultOpacity ~= 0
 end
 
--- x: its place in the row (profileDefaults); without one, the middle. down: how far under its
--- group's row (the target's bars, stacked).
-local function alertDefaults(def, x, down)
+-- x: its place in the row (profileDefaults); without one, the middle.
+local function alertDefaults(def, x)
     local style = defaultStyle(def)
     local art = style == "gameArt"
     local c = art and (ART_COLOR[def.key] or { 1, 1, 1 }) or COLOR[style] or { 1, 0.82, 0.2 }
@@ -77,7 +77,7 @@ local function alertDefaults(def, x, down)
         enabled = def.defaultOn, style = style,
         color = { r = c[1], g = c[2], b = c[3] }, size = ART_SIZE[def.key] or 1, opacity = 1,
         onScreen = def.defaultOpacity ~= 0,   -- false: sound and button glow only
-        x = x, y = centred and 0 or (GROUP_Y[def.group] or 0) - (down or 0), spread = 1,
+        x = x, y = centred and 0 or GROUP_Y[def.group] or 0, spread = 1,
         side = ART_SIDE[def.key] or "both", recolor = art and ART_GREY[def.key] or false,   -- two-sided art: which side; painted art: tint it
         place = "auto",                   -- painted art: "auto" (as designed) | "sides" | "top"
         -- only the effect; profile.iconAll / timerAll switch the icon / timer on everywhere
@@ -95,7 +95,7 @@ local function profileDefaults()
     local p = { preset = "standard", enabled = true, scale = 1, iconAll = false, timerAll = false, defaultsV = DEFAULTS_V, sounds = false, critSound = "none", critChannel = "Master", glowEveryMacroSpell = false, consPatch = "now", window = { x = 0, y = 0, scale = 1, headFont = "friz", textFont = "arial" }, minimap = { angle = 200, hide = false }, alerts = {} }
     -- A row fills from the middle outwards, the alerts that start switched on first, so what
     -- most players see sits together. Reminders and the target's row go left and right in turn.
-    local index, place, down = {}, {}, {}
+    local index, place = {}, {}
     for pass = 1, 2 do
         for _, def in ipairs(Data.ALERTS) do
             if inRow(def) and (def.defaultOn == true) == (pass == 1) then
@@ -103,12 +103,14 @@ local function profileDefaults()
                 index[def.group] = i
                 if def.group == "defensives" then place[def.key] = -PITCH * (i - 0.5)
                 elseif def.group == "offensives" then place[def.key] = PITCH * (i - 0.5)
-                elseif def.group == "target" and defaultStyle(def) == "bar" then place[def.key], down[def.key] = 0, BAR_PITCH * (i - 1)
-                else place[def.key] = (i % 2 == 1 and -1 or 1) * PITCH * (math.ceil(i / 2) - 0.5) end
+                else
+                    local pitch = def.group == "target" and defaultStyle(def) == "bar" and BAR_PITCH or PITCH
+                    place[def.key] = (i % 2 == 1 and -1 or 1) * pitch * (math.ceil(i / 2) - 0.5)
+                end
             end
         end
     end
-    for _, def in ipairs(Data.ALERTS) do p.alerts[def.key] = alertDefaults(def, place[def.key], down[def.key]) end
+    for _, def in ipairs(Data.ALERTS) do p.alerts[def.key] = alertDefaults(def, place[def.key]) end
     return p
 end
 DB.Defaults = profileDefaults

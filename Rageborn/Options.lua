@@ -1327,7 +1327,8 @@ local function BuildProfiles()
     p.statusY = 445
     Rule(p, 200, 499, 640)
     p.Add(Button(p, 200, 511, 158, L.OPT_PROFILE_RESET, function()
-        Confirm(L.OPT_RESET_ASK:format(DB:Current()), L.OPT_RESET, function() run(DB.Reset) end)
+        local name = DB:Current()       -- the profile the question names; another in use by then: nothing
+        Confirm(L.OPT_RESET_ASK:format(name), L.OPT_RESET, function() if DB:Current() == name then run(DB.Reset) end end)
     end))
 
     local refreshControls = p.Refresh

@@ -21,12 +21,16 @@ local COMMANDS = {
         if not (StaticPopupDialogs and StaticPopup_Show) then ns.DB:Reset() return end
         StaticPopupDialogs.RAGEBORN_RESET = StaticPopupDialogs.RAGEBORN_RESET or {
             text = "%s", button1 = L.OPT_RESET, button2 = CANCEL, timeout = 0, whileDead = true, hideOnEscape = true,
-            OnAccept = function()
+            -- asked: the profile the question named. Another one is in use by now (the settings
+            -- window, a talent change): nothing is reset.
+            OnAccept = function(_, asked)
                 if InCombatLockdown() then say(L.ERR_IN_COMBAT) return end
+                if asked ~= ns.DB:Current() then say(L.RESET_OTHER_PROFILE) return end
                 ns.DB:Reset()
             end,
         }
-        StaticPopup_Show("RAGEBORN_RESET", L.OPT_RESET_ASK:format(ns.DB:Current()))
+        local name = ns.DB:Current()
+        StaticPopup_Show("RAGEBORN_RESET", L.OPT_RESET_ASK:format(name), nil, name)
     end,
     -- /rb status : what the game lets the addon read right now, and what failed
     status = function()
