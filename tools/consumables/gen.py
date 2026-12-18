@@ -51,14 +51,14 @@ ENCH={"wowera":{"dps":[20034,23799,20030,20025,20010,20013,25080,13890,20023,138
 # Forever enchants: gear slot, short name (shown until the game has the spell's own) and effect.
 # Effects are the enchantment's numbers from SpellItemEnchantment (build 1.60.1.71091).
 SLOTS=["weapon","twohand","shield","chest","cloak","bracer","gloves","boots","necklace"]
-ENCH_INFO={20034:("weapon","Crusader","Chance on hit: heals you and +100 Strength for 15 sec"),
- 23799:("weapon","Strength","+15 Strength"),23800:("weapon","Agility","+15 Agility"),1248760:("weapon","Recovery","@1248760"),
- 1248668:("twohand","Strength","@1248668"),20017:("shield","Greater Stamina","+9 Stamina"),
- 20025:("chest","Greater Stats","+4 to all stats"),20026:("chest","Major Stamina","@20026"),
- 13882:("cloak","Lesser Agility","+3 Agility"),20015:("cloak","Superior Defense","@20015"),
- 20010:("bracer","Superior Strength","+9 Strength"),20011:("bracer","Superior Stamina","+9 Stamina"),1248665:("bracer","Superior Deflection","@1248665"),
- 20013:("gloves","Greater Strength","@20013"),
- 20023:("boots","Greater Agility","+7 Agility"),20020:("boots","Greater Stamina","+7 Stamina"),1328948:("boots","Speed","@1328948"),
+ENCH_INFO={20034:("weapon","Crusader","Chance on hit: a heal and +100 Strength for a short time"),
+ 23799:("weapon","Strength","+15 Strength"),23800:("weapon","Agility","+15 Agility"),1248760:("weapon","Recovery","When parried or dodged: heals 5% of your health (once per 10 sec)"),
+ 1248668:("twohand","Strength","+25 Strength"),20017:("shield","Greater Stamina","+9 Stamina"),
+ 20025:("chest","Greater Stats","+4 to all stats"),20026:("chest","Major Stamina","+10 Stamina"),
+ 13882:("cloak","Lesser Agility","+3 Agility"),20015:("cloak","Superior Defense","+70 armor"),
+ 20010:("bracer","Superior Strength","+9 Strength"),20011:("bracer","Superior Stamina","+9 Stamina"),1248665:("bracer","Superior Deflection","+9 Defense"),
+ 20013:("gloves","Greater Strength","+10 Strength"),
+ 20023:("boots","Greater Agility","+7 Agility"),20020:("boots","Greater Stamina","+7 Stamina"),1328948:("boots","Speed","+8% run speed"),
  1249019:("necklace","Strength","+5 Strength"),1249060:("necklace","Deflection","+5 Defense")}
 ENCH_FROM={1248760:"favor45",1249019:"favor120F",1249060:"favor120F",1328948:"favor180H",1248665:"favor240H"}
 
@@ -152,7 +152,8 @@ def enchants(src):
 # levels of the trainer recipes it left unchanged.
 lua=open('tools/consumables/head.lua').read().replace('@FOREVER@',block(F,"F","wowf")).replace('@ENCHANTS@',enchants("wowf"))
 open('Rageborn/Consumables.lua','w').write(lua)
-loc=open('tools/consumables/loc.txt').read()+''.join('L.CONS_FROM_%s = "%s"\n'%kv for kv in FROM_TEXT.items())+''.join('L.%s = "%s"\n'%kv for kv in sorted(notes.items()))
+used=set(FROM_F.values())|set(ENCH_FROM.values())      # Era's sources are no longer written
+loc=open('tools/consumables/loc.txt').read()+''.join('L.CONS_FROM_%s = "%s"\n'%kv for kv in FROM_TEXT.items() if kv[0] in used)+''.join('L.%s = "%s"\n'%kv for kv in sorted(notes.items()))
 # only the block between the two marks is replaced; the strings after it stay
 p='Rageborn/Locale.lua'; s=open(p).read(); mark,end='\n-- Consumables page\n','-- End of the consumables page\n'
 head,tail=(s[:s.index(mark)],s[s.index(end):]) if mark in s and end in s else (s,end)

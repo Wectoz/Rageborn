@@ -165,8 +165,8 @@ Consumables.ENCHANTS = ENCHANTS
 Consumables.PATCHES = { "now", "mc", "zg", "hyjal" }
 
 -- The short list: how many of the best rows each section shows until "Show all" is ticked,
--- and the rows it always shows (a healing potion and a way out of a stun next to the role's
--- own potion, so "In the fight" never turns into three damage potions).
+-- and the rows it always shows (a healing potion and Free Action against stuns next to the
+-- role's own potion, so "In the fight" never turns into damage potions only).
 Consumables.SHORT = { flask = 1, elixir = 2, food = 1, weapon = 3, combat = 1, extra = 0 }
 Consumables.KEEP = { [13446] = true, [5634] = true }
 

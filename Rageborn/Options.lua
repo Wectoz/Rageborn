@@ -1088,7 +1088,7 @@ local function BuildLibraryList(title, enchanting)
     local p = Page(L.OPT_LIBRARY, title)
     local D, Cons = ns.Detect, ns.Consumables
     libRole = libRole or (D.Spec() == "prot" and "tank" or "dps")
-    local showAll, open = false, {}
+    local showAll, open, shownRole = false, {}, nil
     local sf, child = Scroller(p, 200, 140, 624, 380)
     Label(p, 200, 530, 12, C.secondary, enchanting and L.ENCH_HINT or L.CONS_HINT, 640)
 
@@ -1179,6 +1179,9 @@ local function BuildLibraryList(title, enchanting)
             elseif r.more then
                 open[r.key] = not open[r.key] or nil
                 p.Refresh()
+                -- an opened recipe near the foot of the list scrolls up into view
+                local foot = r.y + (r.rowH or 28)
+                if open[r.key] and foot > sf.pos + 380 then sf.pos = math.min(r.y, foot - 380); sf.Sync() end
             end
         end)
         rows[i] = r
@@ -1191,7 +1194,7 @@ local function BuildLibraryList(title, enchanting)
         local count
         if entry.spell then
             local full = U.SpellName(entry.spell)
-            r.name:SetText(full and full:match(" %- (.+)$") or entry.name or full or "")
+            r.name:SetText(full and (full:match(" %- (.+)$") or full) or entry.name or "")
             r.icon:SetTexture(U.SpellTexture(entry.spell))
             r.note:SetText(entry.effect or "")
             r.right:SetText(entry.skill and L.CONS_SKILL:format(entry.skill) or "")
@@ -1237,6 +1240,7 @@ local function BuildLibraryList(title, enchanting)
     function p.Refresh()
         refreshControls()
         for key, line in pairs(tabs) do line:SetShown(key == libRole) end
+        if shownRole ~= libRole then sf.pos, shownRole = 0, libRole end     -- the other page may have changed it
         for _, h in pairs(heads) do h:Hide() end
         for _, r in ipairs(rows) do r:Hide() end
         stack:Hide(); more:Hide()
@@ -1255,6 +1259,7 @@ local function BuildLibraryList(title, enchanting)
                     local r = rows[n] or row(n)
                     local h = show(r, entry)
                     At(r, child, 0, y, 624, h):Show()
+                    r.y, r.rowH = y, h
                     y = y + h + 2
                 end
                 y = y + 6

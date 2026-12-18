@@ -2,9 +2,9 @@
 -- Consumables page
 L.OPT_CONSUMABLES = "Consumables"
 L.OPT_ENCHANTING = "Enchanting"
-L.CONS_HINT = "Best first. Click a row for its recipe; shift-click a name to search the auction house."
-L.ENCH_HINT = "Best first for each slot. Click a row for the recipe; hover for the game's tooltip."
-L.CONS_STACK_forever = "One flask at a time. Different elixirs are reported to stack on Forever."
+L.CONS_HINT = "Best first. Click a row with + for its source and materials; shift-click a name to search the auction house."
+L.ENCH_HINT = "Best first for each slot. Click a row for its source and materials; hover for the game's tooltip."
+L.CONS_STACK_forever = "One flask at a time. Different elixirs are reported to stack on Forever; whether two with crit both count is untested."
 L.CONS_PATCH = "Content:"
 L.CONS_ALL = "Show all"
 L.CONS_MORE = "%d more in the full list: tick Show all."
