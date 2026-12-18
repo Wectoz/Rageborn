@@ -55,6 +55,7 @@ You only see alerts for abilities your character actually has.
 | `/rb move` | Drag alerts where you want them. Type it again to lock them |
 | `/rb reset` | Put the current profile back to its defaults |
 | `/rb sounds` | Turn all sounds on or off |
+| `/rb status` | Show what the game lets the addon read right now, and any errors. Useful in a bug report |
 
 ## Which versions of the game
 
@@ -75,7 +76,6 @@ The glow finds buttons on the default bars, EllesmereUI, Dominos, Bartender4 and
 - Low health in a fight is drawn by the game itself from your health, which addons can't read there. It has no sound and no button glow in a fight.
 - The macros are written in your game's language.
 - The crit sound plays on any crit against your target, including other people's. The game doesn't tell addons who landed it.
-- If you swap stance in the middle of a fight and your bar changes with it, the glow may not find the new buttons until combat ends.
 - Demoralizing Shout on a pull counts enemies by their nameplates, so enemy nameplates need to be on.
 - The game hides some information from addons during combat. An alert that can't be read right then stays as it was until it can.
 - You can't create macros or switch profiles in combat. That's the game's rule, not mine.

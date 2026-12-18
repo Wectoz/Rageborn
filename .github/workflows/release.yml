@@ -1,4 +1,4 @@
-# Tests on every push. A tag v<version> also builds the zip, makes a GitHub release and
+# Tests and lint on every push to main and on every pull request. A tag v<version> on main also builds the zip, makes a GitHub release and
 # uploads it to CurseForge (repository secret CF_API_TOKEN, from
 # https://legacy.curseforge.com/account/api-tokens).
 name: release
@@ -9,24 +9,42 @@ on:
   pull_request:
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   CF_PROJECT: 1830313
 
 jobs:
-  release:
+  test:
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -y -q lua5.1 lua-check
+      - run: lua5.1 tests/run.lua
+      - run: luacheck Rageborn RagebornProbe
+      - name: Every Lua file is in the TOC, and every TOC file exists
+        run: |
+          cd Rageborn
+          grep -v '^#' Rageborn.toc | tr -d '\r' | sed '/^$/d' | sort > /tmp/toc
+          ls *.lua | sort > /tmp/have
+          diff /tmp/toc /tmp/have
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - run: sudo apt-get update -q && sudo apt-get install -y -q lua5.1
-      - run: lua5.1 tests/run.lua
 
       - name: Build the zip
-        if: startsWith(github.ref, 'refs/tags/v')
         run: |
+          # only what is on main is released: a tag on another branch stops here
+          git fetch -q origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::tag $GITHUB_REF_NAME is not on main"; exit 1; }
           version=$(sed -n 's/^## Version: *//p' Rageborn/Rageborn.toc | tr -d '\r')
           [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "::error::tag $GITHUB_REF_NAME, but the TOC says $version"; exit 1; }
           # 16001 -> 1.60.1, the name CurseForge gives the game version
@@ -38,7 +56,6 @@ jobs:
           { echo "VERSION=$version"; echo "GAME=$game"; } >> "$GITHUB_ENV"
 
       - name: GitHub release
-        if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -47,11 +64,11 @@ jobs:
             $(case "$VERSION" in *beta*) echo --prerelease ;; esac)
 
       - name: CurseForge upload
-        if: startsWith(github.ref, 'refs/tags/v')
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
         run: |
-          [ -n "$CF_API_TOKEN" ] || { echo "::warning::no CF_API_TOKEN secret: not uploaded to CurseForge"; exit 0; }
+          # red, not a warning: a green run must mean CurseForge has the file
+          [ -n "$CF_API_TOKEN" ] || { echo "::error::no CF_API_TOKEN secret: the GitHub release is made, but nothing was uploaded to CurseForge"; exit 1; }
           api=https://wow.curseforge.com/api
           # shortcut: the game version is found by its name alone; if CurseForge ever has two
           # with one name (or none), this stops and the type ID has to be named here.

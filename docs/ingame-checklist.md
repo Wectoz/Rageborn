@@ -5,6 +5,24 @@ written, but no line was ticked as it went, so the whole list is still open. Wha
 lets an addon read in a fight is in `docs/probe-results.md`. Tick a line when it works; write what you saw next to one that doesn't. Parts 1 and 2 need no
 fighting; do them first, because an error at load makes the rest pointless.
 
+## Changed after the code review of 2026-12-18 (unseen in the client)
+
+Written and tested outside the game only. Check these first; `/rb status` in a fight says what the game hides.
+
+- [ ] `/rb status` out of a fight and in one: prints a line per read and no errors.
+- [ ] **Interrupt** on a caster mob: shows while it casts, not on a cast the game marks as uninterruptible. After Pummel it stays away for the cooldown (it used to come straight back when you know two ranks).
+- [ ] **Low health** in a fight: no Lua error (the hidden health answer is no longer compared with anything).
+- [ ] **Execute** with rage going up and down around its cost: one pop and one sound, not one per rage tick.
+- [ ] The alerts still feel instant: they are now worked out once a frame instead of on every event.
+- [ ] Swap stance in a fight so a bar page turns: the glow finds the button on the new page.
+- [ ] `/rb test`, then pull: test mode ends by itself. `/rb move` in a fight is refused. `/rb reset` asks first.
+- [ ] Overpower's stance hint goes away when you switch target.
+- [ ] Die, get raised in the fight: Battle Shout's reminder shows. Take a shout from someone before the pull: no reminder on the pull.
+- [ ] Sunder on a mob: the bar drains. With another warrior: their Sunder on a second mob shows 1 there, not your first mob's count.
+- [ ] A new profile's target bars (Sunder, Rend, Demo Shout, Thunder Clap) are stacked and don't overlap.
+- [ ] Crit sound: silent with the addon switched off, and when your target is a friend.
+- [ ] On a German, French or Russian client: a macro written with the client's own word for /cast glows; on Russian, Korean or Chinese the settings window shows spell names, not boxes.
+
 ## Before you start
 
 - [ ] Run `./deploy.sh --probe`, log in on the warrior, enable **Rageborn** and **Rageborn Probe (throwaway)**.

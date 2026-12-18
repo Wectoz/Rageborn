@@ -41,6 +41,14 @@ two Revenge casts, two kills). "plain" = readable, "secret" = hidden, "nil" = no
 
 ### Still open
 
+- **The reads added to the probe on 2026-12-18** (after the code review): rage (`UnitPower`),
+  loss of control, `targettarget`, the target's GUID, the nameplates' units, a channelled cast,
+  the cooldown flags `isActive` / `isEnabled` / `isOnGCD` (declared never hidden) with
+  `GetSpellBaseCooldown`, and whether a hidden value may be compared with `nil`. Rage dump, the
+  fear and racial breaks, Taunt on a lost target and the pull reminders stand on these and have
+  never been seen working in a fight. `/rb status` in the addon itself shows the same at a
+  glance. Until the flags are probed the addon only believes `isActive == false` ("ready").
+
 - **Low health in a fight.** The player's health is hidden both as a number and as a percent, so
   the alert is drawn veiled and the client sets its opacity from a curve (`Detect.HealthAlpha`,
   the way BetterBlizzPlates shows its execute range). Unseen in the client so far. No sound and
