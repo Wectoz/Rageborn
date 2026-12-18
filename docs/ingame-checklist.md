@@ -5,6 +5,12 @@ written, but no line was ticked as it went, so the whole list is still open. Wha
 lets an addon read in a fight is in `docs/probe-results.md`. Tick a line when it works; write what you saw next to one that doesn't. Parts 1 and 2 need no
 fighting; do them first, because an error at load makes the rest pointless.
 
+## Everything off on install (unseen in the client)
+
+- [ ] A character that never ran Rageborn: no alert, glow or sound anywhere; one chat line on login says everything starts off and points to `/rb`. The next login doesn't say it again.
+- [ ] A character that already had Rageborn keeps every alert it had on.
+- [ ] Profiles → Arms/Fury/Protection/Standard → Apply switches the set on. `/rb reset` turns every alert off again.
+
 ## Changed after the code review of 2026-12-18 (unseen in the client)
 
 Written and tested outside the game only. Check these first; `/rb status` in a fight says what the game hides.

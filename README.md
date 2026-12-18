@@ -16,7 +16,7 @@ Get it from CurseForge: https://www.curseforge.com/wow/addons/rageborn
 
 With the CurseForge app, search for Rageborn under WoW Forever and click Install.
 
-Type `/rb` in game to open the settings. There's also a minimap button.
+Everything starts off, so installing it changes nothing on your screen. Type `/rb` in game to open the settings and switch on the alerts you want, or pick Arms, Fury or Protection under Profiles to get a ready set. There's also a minimap button.
 
 <details>
 <summary>Installing by hand</summary>
@@ -54,7 +54,7 @@ You only see alerts for abilities your character actually has.
 
 **Enchanting.** The best enchants for each gear slot, for damage or for tanking: weapon, two-hander, shield, chest, cloak, bracers, gloves, boots, and Forever's necklace enchants. Each row says what the enchant gives, with the numbers taken from Forever's game data. Click a row for its source and materials, hover it for the game's own tooltip.
 
-**Profiles.** Start from Arms, Fury or Protection and change what you like, or start empty and turn on only what you want. You can have the addon switch profile when you respec, and you can copy a profile out as text to share with someone.
+**Profiles.** A new character starts with every alert off. Pick Arms, Fury, Protection or Standard to switch on a ready set and change what you like, or turn on only the alerts you want. You can have the addon switch profile when you respec, and you can copy a profile out as text to share with someone.
 
 ## Commands
 
