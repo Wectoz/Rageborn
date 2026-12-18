@@ -85,6 +85,7 @@ Written and tested outside the game only. Check these first; `/rb status` in a f
 
 ### Gallery
 
+- [ ] **Game art** has an **Evoker** heading with Essence Burst and Lifespark, and the Mage row has Hyperthermia and Overpowered Missiles. Lifespark and Overpowered Missiles sit above the character, the other two at both sides. No Demon Hunter heading yet (Forever's files lack those two pieces).
 - [ ] Browse designs opens the Gallery for that alert; **Game art**, **Sigilism**, **Painted** and **Shapes** switch the list, all four tabs fit on the row, and the one in use is underlined; an alert opens on the category its design is in.
 - [ ] Sigilism and Painted list "Made for this alert" first, then "Made for other alerts"; every piece can be picked on any alert.
 - [ ] Every tile shows its design in the forest scene around the warrior figure.

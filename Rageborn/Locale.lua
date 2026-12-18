@@ -49,6 +49,8 @@ L.CLASS_SHAMAN = "Shaman"
 L.CLASS_WARLOCK = "Warlock"
 L.CLASS_DEATHKNIGHT = "Death Knight"
 L.CLASS_MONK = "Monk"
+L.CLASS_DEMONHUNTER = "Demon Hunter"
+L.CLASS_EVOKER = "Evoker"
 L.CLASS_GENERIC = "Generic"
 
 L.ALERT_lowHealth = "Low health"

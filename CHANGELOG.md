@@ -2,6 +2,10 @@
 
 The release workflow takes the section for the version it builds as the release notes on GitHub and CurseForge. Write it for players.
 
+## 0.4.3
+
+- More of the game's own proc art in the Gallery, under Game art: the pieces retail has added since the old ones. Essence Burst and Lifespark (Evoker), Hyperthermia and Overpowered Missiles (Mage). Voidfall and Moment of Craving (Demon Hunter) are on the list too and show up once Forever's files include them.
+
 ## 0.4.2
 
 - Button glow now works on ConsolePort's controller bar, and on any other action bar addon built on LibActionButton.

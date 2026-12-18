@@ -8,7 +8,8 @@ numbers and by eye before they go into the addon.
   python3 -I tools/proc_audit.py catalogue CACHE OUT    every piece there is, as drawn and greyed
 
 The pieces are the client's own files; the copies used here come from the SpellActivationOverlay
-addon's repository and are never committed. SPEC is JSON (docs/procs/audit/current.json is what
+addon's repository, or by file ID from wago.tools for the newer pieces that repository lacks,
+and are never committed. SPEC is JSON (docs/procs/audit/current.json is what
 the addon ships today):
   { "opacity": 0.9,                       every piece, times its own
     "alerts": { "execute": { "art": "Raging Blow", "tint": [1, 0.3, 0.2], "grey": true,
@@ -24,13 +25,19 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 RAW = "https://raw.githubusercontent.com/ennvina/SpellActivationOverlay/master/textures/"
-TOP = {"Blood Surge", "Serendipity", "Brain Freeze", "Impact", "GenericTop 01", "GenericTop 02", "Fury of Stormrage"}
+CASC = "https://wago.tools/api/casc/%s?download"      # a file of the newest retail build, by ID
+TOP = {"Blood Surge", "Serendipity", "Brain Freeze", "Impact", "GenericTop 01", "GenericTop 02", "Fury of Stormrage",
+       "Lifespark", "Overpowered Missiles", "Moment of Craving"}
 SIDE_X, TOP_Y = 150, 110                 # Styles.lua: where a piece sits, times nothing (spread 1)
 
 
-def names():
+def entries():
     src = open(os.path.join(ROOT, "Rageborn", "ArtList.lua")).read()
-    return [n for _, n, _ in re.findall(r'\{ (\d+), "([^"]+)", "(\w+)" \}', src)]
+    return [(int(i), n) for i, n, _ in re.findall(r'\{ (\d+), "([^"]+)", "(\w+)" \}', src)]
+
+
+def names():
+    return [n for _, n in entries()]
 
 
 def fname(name):
@@ -39,15 +46,19 @@ def fname(name):
 
 def fetch(cache):
     os.makedirs(cache, exist_ok=True)
-    for n in names():
+    def get(url, path):
+        code = subprocess.run(["curl", "-sL", "-o", path, "-w", "%{http_code}", url],
+                              capture_output=True, text=True).stdout
+        ok = code == "200" and open(path, "rb").read(4) == b"BLP2"
+        if not ok and os.path.exists(path):
+            os.remove(path)
+        return ok
+    for file, n in entries():
         path = os.path.join(cache, fname(n))
         if os.path.exists(path):
             continue
-        code = subprocess.run(["curl", "-sL", "-o", path, "-w", "%{http_code}", RAW + fname(n)],
-                              capture_output=True, text=True).stdout
-        if code != "200":
-            os.remove(path)
-        print(("got  " if code == "200" else "none ") + n)
+        ok = get(RAW + fname(n), path) or get(CASC % file, path)
+        print(("got  " if ok else "none ") + n)
 
 
 def have(cache):
