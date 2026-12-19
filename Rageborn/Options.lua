@@ -2,7 +2,7 @@ local ADDON, ns = ...
 
 -- Rageborn: the settings window (docs/ui/ui-design.md). 860 x 560, drawn from plain frames,
 -- solid textures and font strings; coordinates are x, y from the window's top left.
---   rail   General, the alerts the character knows by group, Gallery, Macros, Consumables, Enchanting, Trinkets, Profiles
+--   rail   General, Raid ready, the alerts the character knows by group, Gallery, Macros, Consumables, Enchanting, Trinkets, Profiles
 --   pages  one frame each over the whole window, built on first use
 -- A page lists its controls; Refresh() makes every control re-read its setting, so a
 -- control never has to know who else changed it.
@@ -1153,6 +1153,90 @@ local function BuildMacros()
     return p
 end
 
+---------------------------------------------------------------- Raid ready
+-- The raid-ready check's settings (Ready.lua): when it looks, what it looks for, and what it
+-- finds on you right now.
+local READY_TINT = { ok = "ink", low = "ember", missing = "ember", unknown = "quiet", off = "quiet" }
+
+local function BuildReady()
+    local p = Page(L.OPT_SETTINGS, L.OPT_READY)
+    local Ready = ns.Ready
+    local function opt() return ns.DB:Profile().ready end
+    -- a warning that stands follows the settings too
+    local function set(name) return function(v) opt()[name] = v; p.Refresh(); Ready:Changed() end end
+    local function flag(name)
+        return function() return opt()[name] end, set(name)
+    end
+    -- greyed while the box it belongs to is unticked
+    local function under(control, name)
+        local refresh = control.Refresh
+        function control.Refresh() refresh(); control.Able(opt()[name] == true) end
+        return p.Add(control)
+    end
+    Label(p, 200, 94, 12, C.secondary, L.READY_HELP, 640)
+
+    Heading(p, 200, 136, 640, L.READY_WHEN)
+    p.Add(Check(p, 200, 158, 300, L.READY_ENABLE, flag("enabled")))
+    under(Check(p, 200, 188, 300, L.READY_PARTY, flag("party")), "enabled")
+    p.Add(Slider(p, 520, 155, 300, L.READY_MINUTES, 1, 10, 1, L.READY_MINUTES_FMT,
+        function() return opt().minutes end, set("minutes")))
+
+    Heading(p, 200, 228, 640, L.READY_WHAT)
+    p.Add(Check(p, 200, 250, 150, L.READY_KIND_flask, flag("flask")))
+    p.Add(Check(p, 200, 280, 150, L.READY_KIND_food, flag("food")))
+    p.Add(Check(p, 520, 250, 110, L.READY_KIND_elixir, flag("elixir")))
+    Label(p, 640, 256, 12, C.secondary, L.READY_WANT)
+    under(Dropdown(p, 716, 250, 60, function()
+            local items = {}
+            for n = 1, 3 do items[n] = { key = n, label = tostring(n) } end
+            return items
+        end, function() return opt().elixirs end, set("elixirs")), "elixir")
+    p.Add(Check(p, 520, 280, 150, L.READY_KIND_weapon, flag("weapon")))
+    under(Check(p, 680, 280, 160, L.READY_MAIN_HAND, flag("mainHand")), "weapon")
+    Label(p, 200, 312, 12, C.secondary, L.READY_ELIXIR_HELP .. " " .. L.READY_MAIN_HAND_HELP, 640)
+
+    -- what the check finds now: a line per thing it looks at, two for two weapons
+    Heading(p, 200, 378, 640, L.READY_NOW)
+    local lines = {}
+    for i = 1, 5 do lines[i] = Label(p, 200, 382 + i * 20, 13, C.ink, "", 300) end
+    local now = p.Add({ Refresh = function()
+        local rows, n = Ready.Check(), 0
+        local function say(text, state)
+            n = n + 1
+            if not lines[n] then return end
+            local c = C[READY_TINT[state]]
+            lines[n]:SetText(text); lines[n]:SetTextColor(c[1], c[2], c[3])
+        end
+        for _, kind in ipairs(Ready.KINDS) do
+            if not opt()[kind] then say(L.READY_OFF:format(L["READY_KIND_" .. kind]), "off") end
+            for _, row in ipairs(rows) do
+                if row.kind == kind then say(Ready.Text(row), row.state) end
+            end
+        end
+        for i = n + 1, #lines do lines[i]:SetText("") end
+    end })
+    p.Add(Button(p, 520, 400, 120, L.READY_CHECK_NOW, function() Ready:Run(true) end))
+    p.Add(Button(p, 648, 400, 120, L.READY_TEST, function() Ready:Test() end))
+    Label(p, 520, 434, 12, C.secondary, L.READY_TEST_HELP, 320)
+    -- a drink, a meal, a stone, another weapon, the end of a fight: the lines follow; and once a
+    -- second anyway, since the times move with nothing else happening. Not in a fight: buffs
+    -- change all the time there and the game hides them anyway.
+    local watch = CreateFrame("Frame", nil, p)
+    for _, event in ipairs({ "UNIT_AURA", "UNIT_INVENTORY_CHANGED" }) do ns.U.Listen(watch, event, "player") end
+    for _, event in ipairs({ "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "WEAPON_ENCHANT_CHANGED", "PLAYER_REGEN_ENABLED" }) do
+        ns.U.Listen(watch, event)
+    end
+    local function look() if p:IsVisible() and not inCombat() then now.Refresh() end end
+    local nextLook = 0
+    watch:SetScript("OnEvent", look)
+    watch:SetScript("OnUpdate", function()
+        if GetTime() < nextLook then return end
+        nextLook = GetTime() + 1
+        look()
+    end)
+    return p
+end
+
 ---------------------------------------------------------------- Consumables
 -- Shift-click on an item's name: into the auction house search box when that is open,
 -- otherwise as a link into the chat line, the way the game's own items do it.
@@ -1610,7 +1694,7 @@ local function BuildProfiles()
 end
 
 local BUILD = { general = BuildGeneral, alert = BuildAlert, gallery = BuildGallery, macros = BuildMacros, consumables = BuildConsumables,
-                enchanting = BuildEnchanting, trinkets = BuildTrinkets, profiles = BuildProfiles }
+                enchanting = BuildEnchanting, trinkets = BuildTrinkets, profiles = BuildProfiles, ready = BuildReady }
 
 ----------------------------------------------------------------------
 -- The window and its rail
@@ -1767,9 +1851,10 @@ local function BuildWindow()
     At(divider, win, 179, 41, 1, H - 42)
 
     RailRow(win, 8, 48, 159, L.OPT_GENERAL, 8, "general")
-    Rule(win, 12, 79, 152)
-    win.knownOnly = KnownOnly(win, 16, 80, 151)
-    railScroll, railChild = Scroller(win, 8, 108, 159, 280)
+    RailRow(win, 8, 74, 159, L.OPT_READY, 8, "ready")
+    Rule(win, 12, 105, 152)
+    win.knownOnly = KnownOnly(win, 16, 106, 151)
+    railScroll, railChild = Scroller(win, 8, 134, 159, 254)
     for _, group in ipairs(Data.GROUPS) do
         railHeads[group] = Label(railChild, 8, 0, 11, C.secondary, L["GROUP_" .. group]:upper())
     end

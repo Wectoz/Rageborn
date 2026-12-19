@@ -14,10 +14,12 @@ ColorPickerFrame = { SetupColorPickerAndShow = function(_, info) wheel = info en
 
 local ns = Stub.load("Util.lua", {})
 for _, f in ipairs({"Locale.lua", "Data.lua", "Database.lua", "ArtList.lua", "PaintedList.lua", "SigilList.lua", "Styles.lua",
-                    "Sounds.lua", "Engine.lua", "Alerts.lua", "Glow.lua", "Mover.lua", "Macros.lua", "Consumables.lua", "Trinkets.lua", "Options.lua"}) do Stub.load(f, ns) end
+                    "Sounds.lua", "Engine.lua", "Alerts.lua", "Glow.lua", "Mover.lua", "Macros.lua", "Consumables.lua", "Trinkets.lua", "ReadyData.lua", "Ready.lua", "Options.lua"}) do Stub.load(f, ns) end
 ns.Say = function() end
+ns.Ready.Line = function() end
 local combat = false
-ns.Detect = setmetatable({ IsKnown = function(id) return id ~= 871 end, InCombat = function() return combat end },
+ns.Detect = setmetatable({ IsKnown = function(id) return id ~= 871 end, InCombat = function() return combat end,
+                           BuffsLeft = function() return {}, false end },
   { __index = function() return function() end end })
 local O, DB = ns.Options, ns.DB
 RagebornDB = nil; DB:Init("Bob-Realm")
@@ -93,7 +95,42 @@ return {
   for _, d in ipairs(ns.Data.ALERTS) do
     O:Select("alert", d.key); O:Select("gallery", d.key)
   end
-  O:Select("macros"); O:Select("consumables"); O:Select("enchanting"); O:Select("profiles"); O:Select("nonsense"); O:Select("general") end},
+  O:Select("ready"); O:Select("macros"); O:Select("consumables"); O:Select("enchanting"); O:Select("profiles"); O:Select("nonsense"); O:Select("general") end},
+{"the Raid ready page: its boxes write the profile, what belongs to an unticked box is greyed, and it says what is on you now", function()
+  RagebornDB = nil; DB:Init("Bob-Realm"); O:Open(); O:Select("ready")
+  local r, L = DB:Profile().ready, ns.L
+  local function says(text)
+    for _, w in ipairs(Stub.regions) do if w.calls.SetText and w.calls.SetText[1] == text then return true end end
+  end
+  assert(r.enabled == false and not ticked(L.READY_ENABLE) and box(L.READY_PARTY).on == false)
+  assert(press(L.READY_ENABLE) == 1 and r.enabled == true and ticked(L.READY_ENABLE) and box(L.READY_PARTY).on == true)
+  assert(press(L.READY_PARTY) == 1 and r.party == true)
+  assert(says("Flask missing") and says("Elixirs missing") and says("Food: can't tell right now"))  -- this client has no name for Well Fed
+  local named = ns.U.SpellName; ns.U.SpellName = function(id) return id == ns.ReadyData.WELL_FED and "Well Fed" or named(id) end
+  press(L.READY_PARTY); press(L.READY_PARTY); assert(says("Food missing")); ns.U.SpellName = named
+  assert(press(L.READY_KIND_flask) == 1 and r.flask == false and says(L.READY_OFF:format(L.READY_KIND_flask)))
+  assert(box(L.READY_MAIN_HAND).on == true and press(L.READY_KIND_weapon) == 1 and r.weapon == false and box(L.READY_MAIN_HAND).on == false)
+  press(L.READY_MAIN_HAND); assert(r.mainHand == true)          -- greyed: a click changes nothing
+  -- the lines follow you: on an event, and a second later with no event at all; not in a fight
+  local watch
+  for _, w in ipairs(made) do if w.scripts.OnEvent and w.scripts.OnUpdate and w.calls.RegisterUnitEvent then watch = w end end
+  assert(watch, "the page's watcher")
+  local buffs = {}
+  ns.Detect.BuffsLeft = function(ids) local t = {}; for _, id in ipairs(ids) do t[id] = buffs[id] end; return t, false end
+  buffs[17626] = 400; watch.scripts.OnEvent(watch, "UNIT_AURA", "player"); assert(says("Flask: 6 min left") or r.flask == false)
+  r.flask = true; watch.scripts.OnEvent(watch, "BAG_UPDATE_DELAYED"); assert(says("Flask: 6 min left"))
+  buffs[17626] = 200; Stub.now = Stub.now + 2; watch.scripts.OnUpdate(watch); assert(says("Flask: 3 min left"))
+  buffs[17626] = 100; watch.scripts.OnUpdate(watch); assert(says("Flask: 3 min left"))       -- once a second, not every frame
+  combat = true; Stub.now = Stub.now + 2; watch.scripts.OnUpdate(watch); assert(says("Flask: 3 min left"))
+  combat = false; watch.scripts.OnEvent(watch, "PLAYER_REGEN_ENABLED"); assert(says("Flask: 1 min left"))
+  r.flask = false; ns.Detect.BuffsLeft = function() return {}, false end
+  local told = 0
+  local changed = ns.Ready.Changed; ns.Ready.Changed = function() told = told + 1 end
+  assert(pick("3") and r.elixirs == 3 and told == 1)            -- a warning that stands hears of a changed setting
+  press(L.READY_KIND_food); assert(told == 2); ns.Ready.Changed = changed
+  local shown = 0
+  local was = ns.Ready.Test; ns.Ready.Test = function() shown = shown + 1 end
+  assert(press(L.READY_TEST) == 1 and shown == 1); ns.Ready.Test = was end},
 {"the macros page lists every macro, names the spells not learned, and Create reports instead of failing", function()
   O:Select("macros"); press(ns.L.MACRO_ALL)
   local M = ns.Macros

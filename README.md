@@ -52,6 +52,8 @@ You only see alerts for abilities your character actually has.
 
 **Consumables.** A short packing list of what to bring, for damage or for tanking: flask, elixirs, food, what goes on your weapon, potions for the fight and small extras, best first, one line each. It shows how many you already have in your bags. Click a row for who makes it, at what skill, and what it takes to craft. Shift-click a name with the auction house open and it's typed into the search box for you. The lists are Forever's own, because Forever changed a lot of these items. Items from content that isn't out yet are hidden until you pick it under Content: Zul'Gurub, Ahn'Qiraj or Naxxramas, with what those raids brought in Classic.
 
+**Raid-ready check.** Before a pull it looks at your flask, elixirs, food buff and weapon stones, and warns you about what is missing or about to run out. It looks when someone starts a ready check or a pull countdown, shows a small list of what is wrong with the item to use and how many you carry, and each line goes away as you put it right. Elixirs are counted as the fewest that give your highest bonus to each stat: Grizzly and Mongoose are two, Grizzly and Greater Strength are one. Any flask and any food counts, and anything on a weapon for a time counts as its stone. It is off until you switch it on under Raid ready, where you also pick what it looks for; `/rb ready` checks at any time, also alone.
+
 **Enchanting.** The best enchants for each gear slot, for damage or for tanking: weapon, two-hander, shield, head and legs (the libram turn-ins), chest, cloak, bracers, gloves, boots, and Forever's necklace enchants, plus the shoulder enchants once you pick later content. Each row says what the enchant gives, with the numbers taken from Forever's game data. Click a row for its source and materials, hover it for the game's own tooltip.
 
 **Trinkets.** What the best warriors wear, with a tab for Arms, Fury and Protection. Each row shows what the trinket gives and how many of the top 100 on Warcraft Logs wear it, counted over every boss of Hyjal Summit, the Barrow Deeps and Onyxia. Seal of the Dawn has its own list for the undead bosses, and Protection has a second list for staying alive, because Warcraft Logs ranks tanks by damage. Click a row for where the trinket comes from. The ones you already own are bright.
@@ -66,6 +68,7 @@ You only see alerts for abilities your character actually has.
 | `/rb test` | Show all your alerts so you can see how they look |
 | `/rb move` | Drag alerts where you want them. The settings window steps aside; click Done or press Escape to lock them |
 | `/rb reset` | Put the current profile back to its defaults |
+| `/rb ready` | Check your flask, elixirs, food and weapon stones now |
 | `/rb sounds` | Turn all sounds on or off |
 | `/rb status` | Show what the game lets the addon read right now, and any errors. Useful in a bug report |
 

@@ -47,6 +47,8 @@ local COMMANDS = {
         for err in pairs(ns.Engine.errors) do n = n + 1; print("  " .. L.STATUS_ERROR .. " " .. err) end
         if n == 0 then print("  " .. L.STATUS_NO_ERRORS) end
     end,
+    -- /rb ready : the raid-ready check now, whatever its settings: flask, elixirs, food, weapon stones
+    ready = function() if ns.Ready then ns.Ready:Run(true) end end,
     -- /rb sounds : all sounds on or off
     sounds = function()
         local p = ns.DB:Profile()
@@ -92,7 +94,7 @@ frame:SetScript("OnEvent", function(_, event, name)
     else
         if ns.BETA then say(L.BETA_LOGIN:format(ns.VERSION))
         elseif ns.DB and ns.DB.fresh then say(L.FIRST_LOGIN) end
-        for _, key in ipairs({ "Engine", "Alerts", "Sounds", "Bars", "Glow", "Options", "Minimap" }) do
+        for _, key in ipairs({ "Engine", "Alerts", "Sounds", "Bars", "Glow", "Options", "Minimap", "Ready" }) do
             if ns[key] and ns[key].Start then ns[key]:Start() end
         end
     end

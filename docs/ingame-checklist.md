@@ -27,6 +27,7 @@ Drawn outside the game in `docs/ui/mock_move_mode.png` (`tools/move_mock.py`). T
 - [ ] Hold an arrow key down with a label picked and get attacked: you can still walk, turn and type afterwards.
 - [ ] Drag a label to the very bottom of the screen and the bar over it: the label steps above the bar and can still be grabbed.
 - [ ] The bar itself can be dragged by its red strip; labels it lands on step out from under it.
+
 ## Animated button effects (unseen in the client)
 
 Drawn and checked outside the game only (`tools/fx_sheet.py`). The first thing to find out is whether the client plays a flipbook from an addon's own file at all.
@@ -41,6 +42,24 @@ Drawn and checked outside the game only (`tools/fx_sheet.py`). The first thing t
 - [ ] A bar whose buttons change size (Edit Mode's icon size, a bar addon's scale): the effect follows the new size the next time it lights.
 - [ ] A profile from before this version: buttons you never restyled now wear their effect; one you had set to Marching ants still has it; one whose glow colour you had changed wears its effect in that colour (Tint ticked).
 - [ ] `/rb status` shows no error after an effect has played in a fight.
+
+## Raid-ready check (unseen in the client)
+
+Written and tested outside the game only. The first three lines need no group.
+
+- [ ] `/rb` → Raid ready: the page opens; **Right now** lists flask, elixirs, food and each weapon as they are on you. Drink, eat or use a stone with the page open: the line follows without a click.
+- [ ] `/rb ready` alone: one chat line per thing, and the warning near the top of the screen for what is wrong. Each row names an item from your bags (or says you carry none). Click closes it; a drag moves it and it comes back there.
+- [ ] **Show a test** on the page: four made-up lines. Nothing you drink changes them. Where it overlaps the settings window it is drawn on top, and a drag there moves the warning, not the window.
+- [ ] Dual wield: a line per hand. With a shield or a two-hander: one line, "Weapon stone". A sword gets a sharpening stone named, a mace the weightstone; an Elemental or Consecrated stone in the bags is named for either.
+- [ ] Two elixirs with the same stat (Grizzly and Greater Strength) count as one: "Elixirs: 1 of 2". Grizzly and Greater Agility: fine.
+- [ ] A meal that is not on the Consumables list counts as food. A flask that is not on the list (Chromatic Resistance) counts as a flask.
+- [ ] Ticked, in a raid: a ready check shows the warning and one chat line; a pull countdown (`/pull 10`) right after shows it without a second chat line. Put things right while it stands: the rows go, then "Raid ready". Pulling hides it.
+- [ ] In a 5-man group nothing shows until "In a 5-man group too" is ticked. Unticked "Check before a pull": nothing shows on a ready check, `/rb ready` still works.
+- [ ] With a shaman's Windfury on the main hand: what the line says (it should count as something on the weapon), and that unticking "Main hand too" drops the line.
+- [ ] `/rb ready` in a fight: no error; lines the game hides say "can't tell right now", and the chat line does not say "raid ready" while one does.
+- [ ] Grizzly, Mongoose, Greater Strength and Greater Agility all up: "Elixirs" counts two, not three.
+- [ ] Leave the warning up with a buff a little over the minutes you set: its line appears by itself when the time crosses, with no click. The times on the settings page count down too.
+- [ ] With a stone on: `/dump C_PaperDollInfo.GetTemporaryEnchantmentInfo(16)` (and 17). Note `enchantID`, `remainingTimeMs` and `hasExpirationTime`, with a stone and under a Windfury totem: the check reads all three.
 
 ## Controller bars (unseen in the client)
 

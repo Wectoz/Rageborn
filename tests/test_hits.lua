@@ -18,9 +18,10 @@ ColorPickerFrame = { SetupColorPickerAndShow = function() end, GetColorRGB = fun
 
 local ns = Stub.load("Util.lua", {})
 for _, f in ipairs({"Locale.lua", "Data.lua", "Database.lua", "ArtList.lua", "PaintedList.lua", "SigilList.lua", "Styles.lua",
-                    "Sounds.lua", "Engine.lua", "Alerts.lua", "Glow.lua", "Mover.lua", "Macros.lua", "Consumables.lua", "Trinkets.lua", "Options.lua"}) do Stub.load(f, ns) end
+                    "Sounds.lua", "Engine.lua", "Alerts.lua", "Glow.lua", "Mover.lua", "Macros.lua", "Consumables.lua", "Trinkets.lua", "ReadyData.lua", "Ready.lua", "Options.lua"}) do Stub.load(f, ns) end
 ns.Say = function() end
-ns.Detect = setmetatable({ IsKnown = function() return true end, InCombat = function() return false end },
+ns.Detect = setmetatable({ IsKnown = function() return true end, InCombat = function() return false end,
+                           BuffsLeft = function() return {}, false end },
   { __index = function() return function() end end })
 local O, DB = ns.Options, ns.DB
 
@@ -31,7 +32,7 @@ local function visit(check)
   for _, def in ipairs(ns.Data.ALERTS) do O:Select("alert", def.key); check("alert " .. def.key) end
   O:Select("gallery", "overpower"); check("gallery")
   O:Select("gallery", "lowHealth", true); check("gallery as picker")
-  for _, page in ipairs({ "macros", "consumables", "enchanting", "trinkets", "profiles" }) do O:Select(page); check(page) end
+  for _, page in ipairs({ "ready", "macros", "consumables", "enchanting", "trinkets", "profiles" }) do O:Select(page); check(page) end
 end
 
 return {

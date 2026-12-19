@@ -27,6 +27,8 @@ Mover.lua
 Macros.lua
 Consumables.lua
 Trinkets.lua
+ReadyData.lua
+Ready.lua
 Options.lua
 Minimap.lua
 Bars.lua

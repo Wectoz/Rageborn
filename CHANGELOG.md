@@ -44,6 +44,7 @@ The release workflow takes the section for the version it builds as the release 
 - Execute's button is on fire in execute range. A riposte cuts across Overpower, Revenge, Shield Block and Sunder Armor are plated in steel, Victory Rush and Rend bleed, Thunder Clap and the interrupt crackle with lightning, the shouts send out a war cry, and the rage dump, Taunt and your racial wear a laurel. A button glow you already changed stays as you set it, and a glow colour you picked is kept: the effect comes tinted with it.
 - An effect comes in its own colours. Tick Tint next to the glow colour, or pick a colour, to have it in yours.
 - If the game can't play an effect, the button pulses instead.
+- New: a raid-ready check. On a ready check or a pull countdown it warns you when your flask, elixirs, food or weapon stone is missing or about to run out, with the item to use and how many you carry. Lines go away as you put them right. It is off until you switch it on under Raid ready in `/rb`; `/rb ready` checks at any time.
 
 ## 0.4.2
 
