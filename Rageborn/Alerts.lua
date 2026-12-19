@@ -276,18 +276,25 @@ local function arrange()
     -- Icons, times and names of alerts whose design stands at the screen's centre would be drawn
     -- on each other: side by side instead, in the list's order. One row for the designs that
     -- draw them at the centre, one for those that draw them under the character.
-    local rows, slot = { centre = {}, under = {} }, {}
-    for _, def in ipairs(Data.ALERTS) do
-        local a = alerts[def.key]
-        if up(a) and a.style and a.style.freeDetails and centred(a) and detailed(def) then
-            local row = rows[a.style.underGems and "under" or "centre"]
-            row[#row + 1] = a
-            slot[a] = { row, #row }
+    -- A veiled alert (low health in a fight) is up the whole fight and seen only now and then:
+    -- it takes no place among the others, which would leave a gap there, and stands past the
+    -- row's end instead.
+    local rows, slot = { centre = { n = 0 }, under = { n = 0 } }, {}
+    for pass = 1, 2 do
+        for _, def in ipairs(Data.ALERTS) do
+            local a = alerts[def.key]
+            if up(a) and (a.info.veiled ~= nil) == (pass == 2) and a.style and a.style.freeDetails and centred(a) and detailed(def) then
+                local row = rows[a.style.underGems and "under" or "centre"]
+                row[#row + 1] = a
+                if pass == 1 then row.n = #row end
+                slot[a] = { row, #row }
+            end
         end
     end
     for _, a in pairs(alerts) do
         local s = slot[a]
-        local shift = s and (s[2] - (#s[1] + 1) / 2) * DETAIL_STEP or 0
+        -- the middle of the alerts that are seen for sure; with none, of the first one
+        local shift = s and (s[2] - (math.max(1, s[1].n) + 1) / 2) * DETAIL_STEP or 0
         if (a.shift or 0) ~= shift then a.shift = shift; apply(a) end
     end
 end
@@ -328,7 +335,8 @@ function Alerts:OnAlert(key, shown, info)
         a.sounded = true
         ns.Sounds.Play(ns.DB:Alert(key).sound)
     end
-    local came = a.info == nil or a.appeared
+    -- it came, or the game now shows what it hid (or hides it again): the row is counted anew
+    local came = a.info == nil or a.appeared or a.info.veiled ~= info.veiled
     a.info, a.appeared = info, nil
     if came then arrange() end
 end

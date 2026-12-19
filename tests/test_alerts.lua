@@ -364,4 +364,16 @@ return {
   o.style = "ring"; o.colors.shape.g = 0.7; A:Apply("revenge"); assert(seen[2] == 0.7)
   ns.Styles.Call = call; reset() end},
 
+{"low health hidden by the fight takes no place among the icons of the alerts that are seen; it stands beyond them", function()
+  reset()
+  for _, k in ipairs({"execute", "lowHealth"}) do DB:Alert(k).showIcon = true; A:Frame(k); A:Apply(k) end
+  local function iconAt(key) return A:Style(key).icon.calls.SetPoint[4] * DB:Alert(key).size end      -- on screen
+  local function near(a, b) return math.abs(a - b) < 1e-6 end
+  A:OnAlert("lowHealth", true, { threshold = 35, veiled = true })     -- a fight: up all along, seen only while health is low
+  assert(near(iconAt("lowHealth"), 0))
+  A:OnAlert("execute", true, { spellID = 5308 })
+  assert(near(iconAt("execute"), 0), iconAt("execute")); assert(near(iconAt("lowHealth"), 110), iconAt("lowHealth"))
+  A:OnAlert("lowHealth", true, { threshold = 35 })                    -- the fight is over, health still low: seen for sure, so in the row
+  assert(near(iconAt("execute"), -55) and near(iconAt("lowHealth"), 55))
+  A:OnAlert("execute", false); A:OnAlert("lowHealth", false) end},
 }
