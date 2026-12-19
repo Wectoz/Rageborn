@@ -1740,7 +1740,9 @@ local TRINKET_TAB = { arms = 12294, fury = 23881, prot = 23922 }       -- Mortal
 local function BuildTrinkets()
     local p = Page(L.OPT_LIBRARY, L.OPT_TRINKETS)
     local T = ns.Trinkets
-    local spec = ns.Detect.Spec() or "fury"
+    -- the tab follows the character: a respec moves it, a tab picked by hand stays until then
+    local played = ns.Detect.Spec()
+    local spec = played or "fury"
     local sf, child = Scroller(p, 200, 174, 624, 346)
     local sample = Label(p, 200, 136, 12, C.secondary, "", 624)
     Rule(p, 200, 525, 640)          -- as on the other lists: the hint is the page's foot
@@ -1775,6 +1777,8 @@ local function BuildTrinkets()
     local refreshControls = p.Refresh
     function p.Refresh()
         refreshControls()
+        local now = ns.Detect.Spec()
+        if now and now ~= played then played, spec, sf.pos = now, now, 0 end
         for key, line in pairs(tabs) do line:SetShown(key == spec) end
         sample:SetText(L.TRINK_SAMPLE:format(L["PRESET_" .. spec], T.READ_TEXT))
         for _, h in pairs(heads) do h:Hide() end
