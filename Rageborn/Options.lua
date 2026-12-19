@@ -609,7 +609,7 @@ local function BuildGeneral()
     Label(p, 200, 267, 13, C.ink, L.OPT_CRIT_SOUND)
     p.Add(Dropdown(p, 344, 262, 200, critItems, function() return prof().critSound end,
         function(v) prof().critSound = v; p.Refresh() end))
-    local play = p.Add(Button(p, 552, 262, 54, L.OPT_PLAY, function() ns.Sounds.Play(prof().critSound, true, prof().critChannel) end))
+    local play = p.Add(Button(p, 552, 262, 54, L.OPT_PLAY, function() ns.Sounds.Try(prof().critSound, prof().critChannel) end))
     function play.Refresh() play.Able(prof().critSound ~= "none") end
     -- no volume for one sound in this game: the channel it plays on, whose volume the game sets
     p.Add(Dropdown(p, 614, 262, 190, function()

@@ -4,7 +4,8 @@ CreateFrame = function() return widget() end
 UIParent, GameFontNormal = widget(), widget()
 local played = {}
 local channel
-PlaySound = function(kit, ch) played[#played + 1] = kit; channel = ch end
+local refuse          -- the game refusing to play: PlaySound answers false
+PlaySound = function(kit, ch) played[#played + 1] = kit; channel = ch; if refuse then return false end end
 
 local ns = Stub.load("Util.lua", {})
 for _, f in ipairs({"Locale.lua", "Data.lua", "Database.lua", "ArtList.lua", "PaintedList.lua", "SigilList.lua", "Styles.lua",
@@ -24,10 +25,9 @@ local function showIcons(...) for _, k in ipairs({ ... }) do DB:Alert(k).enabled
 local function hide(...) for _, k in ipairs({ ... }) do A:OnAlert(k, false) end; Stub.now = Stub.now + 5; A:Update(Stub.now, 0.02) end
 
 return {
-{"sound list: none, ten game sounds, then spell sounds of all nine classes; unique keys", function()
-  assert(#ns.Sounds.LIST == 104 and ns.Sounds.LIST[1].key == "none" and ns.Sounds.LIST[1].kit == nil)
-  local crit = ns.Sounds.CritList()       -- every sound once: none, the starred blows, the rest
-  assert(#crit == 104 and crit[1].key == "none" and crit[2].label == "* Execute" and crit[2].key == "kit3133" and crit[9].label:sub(1, 1) ~= "*")
+{"sound list: none, ten game sounds, combat sounds, then spell sounds of all nine classes; unique keys", function()
+  assert(#ns.Sounds.LIST == 126 and ns.Sounds.LIST[1].key == "none" and ns.Sounds.LIST[1].kit == nil)
+  assert(ns.Sounds.LIST[12].label == "Combat: Sword clash" and ns.Sounds.LIST[12].kit == 154 and ns.Sounds.Find("combat: sword clash").key == "kit154")
   local classes, n = {}, 0
   for _, s in ipairs(ns.Sounds.LIST) do
     if s.class then
@@ -35,11 +35,37 @@ return {
       if not classes[s.class] then classes[s.class] = true; n = n + 1 end
     end
   end
-  assert(n == 10 and classes.WARRIOR and classes.WARLOCK)
-  local seen = {}
+  assert(n == 11 and classes.COMBAT and classes.WARRIOR and classes.WARLOCK)
+  local seen, kits = {}, {}
   for i, s in ipairs(ns.Sounds.LIST) do
     assert(not seen[s.key] and type(s.label) == "string" and not s.label:match("^SOUND_"), s.key); seen[s.key] = true
     assert(i == 1 or type(s.kit) == "number", s.key)
+    if s.class then assert(not kits[s.kit], s.label); kits[s.kit] = true end      -- no sound listed under two names
+  end end},
+{"crit list: none, the starred favourites (steel first, then the warrior's own), then every other sound once", function()
+  local crit, seen = ns.Sounds.CritList(), {}
+  assert(#crit == #ns.Sounds.LIST and crit[1].key == "none")
+  local stars = { "kit154", "Sword clash", "kit182", "Axe clash", "kit168", "Great axe clash", "kit998", "Steel parry",
+                  "kit1150", "Dagger through mail", "kit136", "Greatsword on shield", "kit956", "Heavy mace hit",
+                  "kit3133", "Execute", "kit3112", "Cleave", "kit3134", "Rend", "kit3264", "Eviscerate" }
+  for i = 1, #stars, 2 do            -- together at the top, in this order, without the group's name
+    local row = crit[(i + 1) / 2 + 1]
+    assert(row.key == stars[i] and row.label == "* " .. stars[i + 1], row.label)
+  end
+  for i, s in ipairs(crit) do
+    assert(not seen[s.key], s.key); seen[s.key] = true
+    assert((s.label:sub(1, 2) == "* ") == (i > 1 and i <= #stars / 2 + 1), s.label)
+  end
+  for _, s in ipairs(ns.Sounds.LIST) do assert(seen[s.key], s.key) end end},
+{"a sound that lost its star is still in the list under its class, and a saved profile that has it keeps it", function()
+  local label = {}
+  for _, s in ipairs(ns.Sounds.CritList()) do label[s.key] = s.label end
+  assert(label.kit14663 == "Warrior: Devastate" and label.kit5674 == "Warrior: Whirlwind" and label.kit5530 == "Rogue: Sinister Strike")
+  for i, key in ipairs({ "kit14663", "kit5674", "kit5530" }) do
+    RagebornDB = { profiles = { Old = { critSound = key, sounds = true } }, chars = { ["Bob-Realm"] = "Old" } }
+    DB:Init("Bob-Realm"); played = {}
+    assert(DB:Profile().critSound == key, key)
+    ns.Sounds.OnCombat("target", "WOUND", "CRITICAL", i); assert(played[1] == tonumber(key:sub(4)), key)
   end end},
 {"Play plays the kit; none and unknown keys are silent", function()
   reset(); ns.Sounds.Play("none"); ns.Sounds.Play("gone"); ns.Sounds.Play(nil); assert(#played == 0)
@@ -54,6 +80,17 @@ return {
   DB:Profile().critChannel = "Dialog"; S.OnCombat("target", "WOUND", "CRITICAL", 12); assert(channel == "Dialog")   -- its volume: that channel's
   for _, k in ipairs(S.CHANNELS) do assert(rawget(ns.L, "OPT_CHANNEL_" .. k), k) end
   DB:Profile().critChannel = "Master" end},
+{"crits closer than 0.3 s share one sound; a crit that didn't count holds nothing back", function()
+  reset(); local S = ns.Sounds; DB:Profile().critSound = "bell"
+  S.OnCombat("target", "WOUND", "CRITICAL", 200); S.OnCombat("target", "WOUND", "CRITICAL", 200.29); assert(#played == 1)
+  S.OnCombat("target", "WOUND", "CRITICAL", 200.3); assert(#played == 2)          -- 0.3 s after the one that played
+  UnitCanAttack = function() return false end; S.OnCombat("target", "WOUND", "CRITICAL", 210)       -- a friend took it
+  UnitCanAttack = nil; S.OnCombat("target", "WOUND", "CRITICAL", 210.1); assert(#played == 3)       -- the enemy's, right after
+  DB:Profile().enabled = false; S.OnCombat("target", "WOUND", "CRITICAL", 220)
+  DB:Profile().enabled = true; S.OnCombat("target", "WOUND", "CRITICAL", 220.1); assert(#played == 4)
+  DB:Profile().critSound = "none"; S.OnCombat("target", "WOUND", "CRITICAL", 230)                   -- nothing to play: still the last crit
+  DB:Profile().critSound = "bell"; S.OnCombat("target", "WOUND", "CRITICAL", 230.1); assert(#played == 4)
+  S.OnCombat("target", "WOUND", "CRITICAL", 5); assert(#played == 5) end},        -- a clock that went back holds nothing
 {"no crit sound while the addon is switched off, nor for a hit a friendly target took", function()
   reset(); local S = ns.Sounds; DB:Profile().critSound = "bell"
   DB:Profile().enabled = false; S.OnCombat("target", "WOUND", "CRITICAL", 30); assert(#played == 0)
@@ -67,10 +104,22 @@ return {
   reset(); local S = ns.Sounds
   S.OnCombat("target", "WOUND", "CRITICAL", 20); assert(#played == 0)
   DB:Profile().sounds = false; S.Play("bell"); assert(#played == 0); S.Play("bell", true); assert(#played == 1) end},
-{"Find matches a key or a label whatever the capitals", function()
+{"Find matches a key or a label whatever the capitals, and a label without its group", function()
   local S = ns.Sounds
   assert(S.Find("RAIDWARNING").key == "raidWarning" and S.Find("raid warning").key == "raidWarning")
-  assert(S.Find("none").key == "none" and S.Find("") == nil and S.Find(nil) == nil) end},
+  assert(S.Find("none").key == "none" and S.Find("") == nil and S.Find(nil) == nil)
+  assert(S.Find("Sword Clash").key == "kit154" and S.Find("combat: sword clash").key == "kit154" and S.Find("KIT154").key == "kit154")
+  assert(S.Find("execute").key == "kit3133" and S.Find("warrior") == nil and S.Find("clash") == nil) end},
+{"trying a sound out plays it on the given channel whatever the sounds switch, and says when the game refuses", function()
+  reset(); local S, said = ns.Sounds, {}
+  ns.Say = function(text) said[#said + 1] = text end
+  DB:Profile().sounds = false
+  S.Try("kit154", "Dialog"); assert(played[1] == 154 and channel == "Dialog" and #said == 0)
+  S.Try("none"); assert(#played == 1 and #said == 0)
+  refuse = true; S.Try("kit998"); refuse = nil
+  assert(played[2] == 998 and channel == "Master" and #said == 1 and said[1] == ns.L.SOUND_REFUSED)
+  assert(S.Play("kit154", true) == true)
+  ns.Say = nil end},
 {"an alert appears, plays its sound once, fades and hides", function()
   reset(); DB:Alert("overpower").sound = "readyCheck"
   A:OnAlert("overpower", true, { spellID = 7384, expires = 105, duration = 5 })

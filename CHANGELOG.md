@@ -29,6 +29,10 @@ The release workflow takes the section for the version it builds as the release 
 - Click a label to pick an alert, then use the arrow keys to nudge it one step at a time, or ten with Shift. The bar shows its exact position.
 - With nothing switched on yet, Move tells you so instead of showing an empty screen.
 - More of the game's own proc art in the Gallery, under Game art: the pieces retail has added since the old ones. Essence Burst and Lifespark (Evoker), Hyperthermia and Overpowered Missiles (Mage). Voidfall and Moment of Craving (Demon Hunter) are on the list too and show up once Forever's files include them.
+- More sounds for your crits: swords and axes clashing, a steel parry, a dagger through mail, a greatsword on a shield, a heavy mace hit and more, taken from the game's own weapon sounds. They are in every sound list under "Combat", and the best of them are starred at the top of the crit sound list.
+- The starred crit sounds are now the ones you hear the moment the hit lands. Whirlwind, Sinister Strike and Devastate lost their star because they come in late or play quietly. They are still in the list, and a profile that uses one keeps it.
+- `/rb crit` takes a sound by its name, such as `/rb crit sword clash`, and plays it at the volume you chose for crits. If the game can't play a sound you try out, Rageborn now says so.
+- Fixed: a crit on a friendly target could swallow the sound of your next crit on an enemy.
 
 ## 0.4.2
 
