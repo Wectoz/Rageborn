@@ -77,6 +77,51 @@ ReadyData.STONE = {
     [23122] = 2684,           -- Consecrated Sharpening Stone
 }
 
+-- The weapons each of those goes on: item -> a bit per kind of weapon (the game's weapon
+-- subclass: 0 and 1 axes, 4 and 5 maces, 6 polearms, 7 and 8 swords, 10 staves, 13 fist
+-- weapons, 15 daggers). A weightstone is for blunt weapons only, a plain sharpening stone
+-- for edged ones; the Elemental and the Consecrated stone go on both.
+ReadyData.FITS = {
+    [18262] = 42483,          -- Elemental Sharpening Stone
+    [12404] = 33219,          -- Dense Sharpening Stone
+    [12643] = 9264,           -- Dense Weightstone
+    [23122] = 1097203,        -- Consecrated Sharpening Stone
+}
+
+-- How long each buff of BUFF lasts when it is fresh, in seconds: spell -> seconds.
+ReadyData.LASTS = {
+    [10667] = 3600,
+    [10669] = 3600,
+    [11334] = 3600,
+    [11348] = 3600,
+    [11371] = 3600,
+    [11405] = 3600,
+    [17038] = 1800,
+    [17537] = 3600,
+    [17538] = 3600,
+    [17626] = 7200,
+    [18125] = 600,
+    [22789] = 900,
+    [24361] = 3600,
+    [24382] = 7200,
+    [25661] = 900,
+    [25804] = 900,
+    [1248406] = 900,
+    [1248420] = 900,
+    [1248422] = 900,
+    [1249519] = 900,
+    [1249523] = 900,
+    [1250920] = 3600,
+    [1250928] = 3600,
+    [1250931] = 3600,
+    [1250985] = 3600,
+    [1250986] = 3600,
+    [1293740] = 7200,
+    [1293741] = 7200,
+    [1293742] = 7200,
+    [1293743] = 7200,
+}
+
 -- What a shaman's totem keeps on a weapon, ten seconds at a time: Windfury and Flametongue
 -- Totem, every rank. A stone can't go on with it, and its seconds are not "about to run out".
 ReadyData.TOTEM = {

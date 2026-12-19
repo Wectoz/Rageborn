@@ -419,11 +419,11 @@ function Detect.BuffsLeft(spellIDs, name)
     return left, hidden
 end
 
--- What a hand holds (16 main, 17 off): "sharp" or "blunt" for a weapon a stone goes on, "none"
--- for an empty hand, a shield or something held; nil when it can't be read.
+-- What a hand holds (16 main, 17 off): "weapon" and the game's weapon subclass (4 a mace, 7 a
+-- sword ...) for a weapon a stone goes on, "none" for an empty hand, a shield or something
+-- held; nil when it can't be read.
 local STONED = { INVTYPE_WEAPON = true, INVTYPE_2HWEAPON = true, INVTYPE_WEAPONMAINHAND = true, INVTYPE_WEAPONOFFHAND = true }
-local BLUNT = { [4] = true, [5] = true, [10] = true, [13] = true }      -- maces, staves, fist weapons
-local NO_STONE = { [14] = true, [20] = true }                          -- miscellaneous, fishing poles
+local NO_STONE = { [14] = true, [20] = true }       -- miscellaneous, fishing poles
 function Detect.Hand(slot)
     local ok, item = pcall(GetInventoryItemID, "player", slot)
     if not ok or U.IsSecret(item) then return nil end
@@ -431,7 +431,7 @@ function Detect.Hand(slot)
     local _, _, _, equipLoc, _, _, subclass = Call(C_Item and C_Item.GetItemInfoInstant or GetItemInfoInstant, item)
     if type(equipLoc) ~= "string" then return nil end
     if not STONED[equipLoc] or NO_STONE[subclass] then return "none" end
-    return BLUNT[subclass] and "blunt" or "sharp"
+    return "weapon", type(subclass) == "number" and subclass or nil
 end
 
 -- Seconds left of what is on the weapon in a hand for a time (a stone, an oil, a shaman's

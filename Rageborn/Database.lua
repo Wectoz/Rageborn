@@ -548,7 +548,7 @@ local MAX_IMPORT, MAX_DEPTH = 65536, 8
 local RANGE = { size = { 0.5, 2 }, spread = { 0.5, 2 }, scale = { 0.5, 2 }, opacity = { 0, 1 }, threshold = { 0, 100 },
                 r = { 0, 1 }, g = { 0, 1 }, b = { 0, 1 }, x = { -5000, 5000 }, y = { -5000, 5000 },
                 gemX = { -5000, 5000 }, gemY = { -5000, 5000 }, boost = { 0, 1 }, glowOpacity = { 0, 1 },
-                minutes = { 1, 15 }, elixirs = { 1, 3 } }      -- the raid-ready check
+                minutes = { 1, 10 }, elixirs = { 1, 3 } }      -- the raid-ready check
 
 local function pack(v)
     local t = type(v)

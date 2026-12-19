@@ -2,7 +2,8 @@
 # Run from the repo root, after gen.py: python3 tools/consumables/buffs.py
 # Needs the Forever client's data tables as CSV in /tmp/wowf, from
 # https://wago.tools/db2/<Table>/csv?build=<build>: ItemSparse, ItemEffect, ItemXItemEffect,
-# SpellName, SpellEffect, SpellMisc, SpellDuration, SpellItemEnchantment. Build used: 1.60.1.71542.
+# SpellName, SpellEffect, SpellMisc, SpellDuration, SpellItemEnchantment, SpellEquippedItems.
+# Build used: 1.60.1.71542.
 #
 # For every flask, elixir and food row of Rageborn/Consumables.lua: the buff the item leaves
 # (the spell it casts when that lasts, else the lasting spell that one triggers: food gives
@@ -42,10 +43,13 @@ def buff(item):
             t = e['EffectTriggerSpell']
             if t != '0' and seconds(t) >= LASTS and auras(t) and not eating(t): return t, seconds(t)
     return None
+fits = {r['SpellID']: r['EquippedItemSubclass'] for r in load('SpellEquippedItems') if r['EquippedItemClass'] == '2'}
+# The temporary enchantment an item puts on a weapon, and the kinds of weapon it goes on (a
+# bit per weapon subclass: 0 axes ... 4 maces ... 7 swords).
 def enchant(item):
     for s in uses[item]:
         for e in effects[s]:
-            if e['Effect'] == ENCHANT_TEMP: return e['EffectMiscValue_0']
+            if e['Effect'] == ENCHANT_TEMP: return e['EffectMiscValue_0'], fits[s]
     return None
 
 src = open('Rageborn/Consumables.lua').read()
@@ -57,11 +61,12 @@ def rows(section):
             if i not in ids: ids.append(i)
     return ids
 
-out = []
+out, lasts = [], {}
 for section in ('flask', 'elixir', 'food'):
     for i in rows(section):
         b = buff(i); assert b, (section, i, names.get(i))
         out.append('    [%s] = %s,%s-- %s: %s, %d min\n' % (i, b[0], ' ' * max(1, 20 - len(i) - len(b[0])), names[i], sn[b[0]], b[1] // 60))
+        lasts[b[0]] = b[1]
 # What each elixir's buff gives, for "one elixir per stat": spell -> { stat = points }.
 # Left out: what is no stat (a size change, a chance to hit back with a disease).
 STAT = {('29', '0'): 'str', ('29', '1'): 'agi', ('29', '2'): 'sta', ('29', '3'): 'int', ('29', '4'): 'spi'}
@@ -80,10 +85,11 @@ for i in rows('elixir'):
         gives.append('%s = %d' % (key, float(e['EffectBasePointsF'])))
     assert gives, (i, b)
     stats.append('    [%s] = { %s },%s-- %s\n' % (b, ', '.join(gives), ' ' * max(1, 34 - len(b) - len(', '.join(gives))), names[i]))
-stones = []
+stones, stonefits = [], []
 for i in rows('weapon'):
     e = enchant(i); assert e, (i, names.get(i))
-    stones.append('    [%s] = %s,%s-- %s\n' % (i, e, ' ' * max(1, 20 - len(i) - len(e)), names[i]))
+    stones.append('    [%s] = %s,%s-- %s\n' % (i, e[0], ' ' * max(1, 20 - len(i) - len(e[0])), names[i]))
+    stonefits.append('    [%s] = %s,%s-- %s\n' % (i, e[1], ' ' * max(1, 20 - len(i) - len(e[1])), names[i]))
 
 # what a shaman's totem puts on a weapon for ten seconds at a time (Windfury, Flametongue):
 # kept up by the totem, so its few seconds are not "about to run out"
@@ -129,6 +135,17 @@ ReadyData.STATS = {
 ReadyData.STONE = {
 %s}
 
+-- The weapons each of those goes on: item -> a bit per kind of weapon (the game's weapon
+-- subclass: 0 and 1 axes, 4 and 5 maces, 6 polearms, 7 and 8 swords, 10 staves, 13 fist
+-- weapons, 15 daggers). A weightstone is for blunt weapons only, a plain sharpening stone
+-- for edged ones; the Elemental and the Consecrated stone go on both.
+ReadyData.FITS = {
+%s}
+
+-- How long each buff of BUFF lasts when it is fresh, in seconds: spell -> seconds.
+ReadyData.LASTS = {
+%s}
+
 -- What a shaman's totem keeps on a weapon, ten seconds at a time: Windfury and Flametongue
 -- Totem, every rank. A stone can't go on with it, and its seconds are not "about to run out".
 ReadyData.TOTEM = {
@@ -143,7 +160,7 @@ ReadyData.FLASKS = {
 ReadyData.FOODS = {
 %s}
 ReadyData.WELL_FED = 19705
-''' % (BUILD, ''.join(out), ''.join(stats), ''.join(stones), ''.join('    [%s] = true,\n' % t for t in totems), wrap(flasks), wrap(foods))
+''' % (BUILD, ''.join(out), ''.join(stats), ''.join(stones), ''.join(stonefits), ''.join('    [%s] = %d,\n' % kv for kv in sorted(lasts.items(), key=lambda kv: int(kv[0]))), ''.join('    [%s] = true,\n' % t for t in totems), wrap(flasks), wrap(foods))
 assert '19705' in foods
 open('Rageborn/ReadyData.lua', 'w').write(lua)
 print(len(out), len(stats), len(stones), len(flasks), len(foods))

@@ -21,7 +21,6 @@ ns.Ready = Ready
 
 Ready.KINDS = { "flask", "elixir", "food", "weapon" }
 local MAIN, OFF = 16, 17
-local BLUNT_STONE = { [12643] = true }      -- Dense Weightstone: the one row for maces, staves and fist weapons
 local STAY = { auto = 30, manual = 12, done = 3 }       -- seconds the warning stays: a ready check lasts about 30
 local SAME_CHAT = 60        -- a ready check and the pull timer after it: the chat line is said once
 
@@ -32,34 +31,40 @@ local function gives(id)
     return ns.ReadyData.STATS[id] or { [id] = 1 }
 end
 
--- How many of these elixir buffs count: each stat goes to the elixir that gives the most of it.
--- Where two give the same, one that already counts takes it, so Phalanx (health and armor)
--- with Greater Fortitude (the same health) is one, and Grizzly with Mongoose (Strength, Agility,
--- the same crit) is two.
+-- How many of these elixir buffs count: the fewest of them that together give the most of every
+-- stat any of them gives. So Phalanx (health and armor) with Greater Fortitude (the same health)
+-- is one, Grizzly with Mongoose (Strength, Agility, the same crit) is two, and adding Giants and
+-- Greater Agility to those two still makes two. Searched in full: nobody has many elixirs up.
 function Ready.Useful(ids)
-    local best = {}
+    local best, stats = {}, {}
     for _, id in ipairs(ids) do
         for stat, points in pairs(gives(id)) do
-            if points > (best[stat] or 0) then best[stat] = points end
+            if points > 0 then
+                if not best[stat] then stats[#stats + 1] = stat end
+                if points > (best[stat] or 0) then best[stat] = points end
+            end
         end
     end
-    local counts, ties = {}, {}
-    for stat, top in pairs(best) do
-        local who = {}
+    local fewest, picked, n = #ids, {}, 0
+    local function cover(i)
+        if n >= fewest then return end      -- no better than what was found already
+        while i <= #stats do                -- the next stat nobody picked is the best at
+            local held = false
+            for id in pairs(picked) do held = held or gives(id)[stats[i]] == best[stats[i]] end
+            if not held then break end
+            i = i + 1
+        end
+        if i > #stats then fewest = n return end
         for _, id in ipairs(ids) do
-            if gives(id)[stat] == top then who[#who + 1] = id end
+            if not picked[id] and gives(id)[stats[i]] == best[stats[i]] then
+                picked[id], n = true, n + 1
+                cover(i + 1)
+                picked[id], n = nil, n - 1
+            end
         end
-        if #who == 1 then counts[who[1]] = true else ties[#ties + 1] = who end
     end
-    table.sort(ties, function(a, b) return a[1] < b[1] end)     -- the same answer whatever order pairs() took
-    for _, who in ipairs(ties) do
-        local taken = false
-        for _, id in ipairs(who) do taken = taken or counts[id] == true end
-        if not taken then counts[who[1]] = true end
-    end
-    local n = 0
-    for _ in pairs(counts) do n = n + 1 end
-    return n
+    cover(1)
+    return fewest
 end
 
 -- The elixir buffs of both roles' lists, each once.
@@ -84,7 +89,8 @@ Ready.Elixirs = elixirs
 -- What is on the player now:
 --   flask, food   { left = seconds of the one that lasts longest (nil: none), hidden }
 --   elixirs       { left = { [buff] = seconds }, hidden }
---   hands         main, off = { holds = "sharp" | "blunt" | "none" | nil, left = seconds | true | false | nil }
+--   hands         main, off = { holds = "weapon" | "none" | nil, sub = the weapon's subclass,
+--                               left = seconds | true | false | nil }
 -- hidden: the client kept an answer back, so what was not found may still be there.
 function Ready.Read()
     local D, RD = ns.Detect, ns.ReadyData
@@ -101,17 +107,19 @@ function Ready.Read()
         local on, enchant = D.WeaponBuff(slot)
         -- a shaman's totem keeps it up ten seconds at a time: there, with no time to tell
         if type(on) == "number" and enchant and RD.TOTEM[enchant] then on = true end
-        return { holds = D.Hand(slot), left = on }
+        local holds, sub = D.Hand(slot)
+        return { holds = holds, sub = sub, left = on }
     end
     facts.hands = { main = hand(MAIN), off = hand(OFF) }
     return facts
 end
 
--- The verdict: a list of { kind, state, left, have, want, hand } for what the player has ticked.
+-- The verdict: a list of { kind, state, left, have, want, hand, sub } for what the player has ticked.
 --   state  "ok" | "low" (under opt.minutes left) | "missing" | "unknown" (the client hid it)
 --   left   seconds, where there is a time to tell
 --   have, want   elixirs that count now, and asked for
 --   hand   "main" | "off" | "only" (the one weapon: a two-hander, or a shield beside it)
+--   sub    the weapon's subclass, for the stone that fits it
 function Ready.Judge(facts, opt)
     local warn = (opt.minutes or 5) * 60
     local rows = {}
@@ -143,7 +151,7 @@ function Ready.Judge(facts, opt)
         for _, hand in ipairs({ { "main", main, opt.mainHand ~= false }, { "off", off, true } }) do
             local holds, left = hand[2].holds, hand[2].left
             if hand[3] and holds ~= "none" then
-                local row = { kind = "weapon", hand = two and hand[1] or "only", holds = holds }
+                local row = { kind = "weapon", hand = two and hand[1] or "only", sub = hand[2].sub }
                 if holds == nil or left == nil then row.state = "unknown"; add(row)
                 else timed(row, left ~= false and left or nil, false) end
             end
@@ -152,42 +160,59 @@ function Ready.Judge(facts, opt)
     return rows
 end
 
--- The item to use for a row that is missing or running out: item, how many are carried. The
--- first row of the role's list that would help and is in the bags; with none carried, the
--- first that would help (count 0). Nothing when the list has no such row.
+-- The item to use for a row that is missing or running out: item, how many are carried. Of
+-- the role's list, the rows that would help: an elixir that makes one more count (beside all
+-- that are up when too few count now; beside the ones that stay when one is about to go), a
+-- stone the game lets on this kind of weapon. Of those the first that is in the bags, else the
+-- first (count 0); one whose buff, fresh, would already be "about to run out" only when no
+-- other helps. Nothing when the list has no such row.
 function Ready.Suggest(row, facts, opt)
     local D, RD = ns.Detect, ns.ReadyData
     local role = D.Spec() == "prot" and "tank" or "dps"
     local warn = (opt.minutes or 5) * 60
-    local lasting = {}      -- the elixirs that will still be up
-    for id, left in pairs(facts.elixirs.left) do if left >= warn then lasting[#lasting + 1] = id end end
-    table.sort(lasting)
+    local beside = {}
+    for id, left in pairs(facts.elixirs.left) do
+        if row.state ~= "low" or left >= warn then beside[#beside + 1] = id end
+    end
+    local counted = Ready.Useful(beside)
     local function helps(item)
         if row.kind == "elixir" then
             local buff = RD.BUFF[item]
             if not buff then return false end
             local with = { buff }
-            for _, id in ipairs(lasting) do if id ~= buff then with[#with + 1] = id end end
-            table.sort(with)
-            return facts.elixirs.left[buff] == nil and Ready.Useful(with) > Ready.Useful(lasting)
-                or facts.elixirs.left[buff] ~= nil and facts.elixirs.left[buff] < warn      -- the one running out: drink it again
+            for _, id in ipairs(beside) do if id ~= buff then with[#with + 1] = id end end
+            return Ready.Useful(with) > counted
         elseif row.kind == "weapon" then
-            return (BLUNT_STONE[item] == true) == (row.holds == "blunt")
+            local fits = RD.FITS[item]
+            return not (fits and row.sub) or math.floor(fits / 2 ^ row.sub) % 2 == 1
         end
         return true
     end
-    local first
+    local function lasts(item)
+        local fresh = RD.LASTS[RD.BUFF[item] or 0]
+        return not fresh or fresh > warn
+    end
+    local first, short, shortCount, firstShort
     for _, section in ipairs(ns.Consumables.List(role, ns.DB:Profile().consPatch, true)) do
         for _, entry in ipairs(section[1] == row.kind and section[2] or {}) do
             local item = entry[1]
             if item and helps(item) then
                 local _, _, count = D.Item(item)
-                if (count or 0) > 0 then return item, count end
-                first = first or item
+                count = count or 0
+                if lasts(item) then
+                    if count > 0 then return item, count end
+                    first = first or item
+                elseif count > 0 then
+                    if not short then short, shortCount = item, count end
+                else
+                    firstShort = firstShort or item
+                end
             end
         end
     end
-    return first, 0
+    if first then return first, 0 end
+    if short then return short, shortCount end
+    return firstShort, 0
 end
 
 -- Everything at once: the verdict, with an item for each row that is wrong.
@@ -229,6 +254,14 @@ local function wrong(rows)
     return out
 end
 Ready.Wrong = wrong
+
+-- Something could not be told: with nothing wrong beside it, that is still not "raid ready".
+local function unsure(rows)
+    for _, row in ipairs(rows) do
+        if row.state == "unknown" then return true end
+    end
+    return false
+end
 
 ----------------------------------------------------------------------
 -- The warning: a small panel of its own under UIParent. Nothing of the game's ready check is
@@ -321,11 +354,13 @@ local function build()
     ns.DB:OnChange(function() if panel:IsShown() then place() end end)
 end
 
--- Shows these rows for a number of seconds. done: nothing is wrong any more.
+-- Shows these rows for a number of seconds. done: nothing is wrong any more ("ok"), or nothing
+-- that can be told ("unsure": the client hides the rest).
 local function show(rows, seconds, done)
     build()
-    panel.title:SetText(done and L.READY_DONE or L.READY_TITLE)
-    panel.title:SetTextColor(done and 0.45 or 1, done and 0.9 or 0.35, done and 0.45 or 0.3)
+    panel.title:SetText(done == "unsure" and L.READY_REST or done and L.READY_DONE or L.READY_TITLE)
+    if done == "unsure" then panel.title:SetTextColor(1, 0.82, 0.3)
+    else panel.title:SetTextColor(done and 0.45 or 1, done and 0.9 or 0.35, done and 0.45 or 0.3) end
     panel.hint:SetShown(not done)
     for i, row in ipairs(rows) do
         local r = line(i)
@@ -353,12 +388,14 @@ end
 function Ready:IsShown() return panel ~= nil and panel:IsShown() and showing or false end
 
 -- While the warning stands: looked at again after a drink, a meal, a stone. What was put right
--- goes; with nothing left it says so and closes. Its time is not started again.
+-- goes; with nothing left it says so and closes ("raid ready" only when nothing is hidden
+-- either). Its time is not started again.
 function Ready:Follow()
-    local rows = wrong(Ready.Check())
+    local all = Ready.Check()
+    local rows = wrong(all)
     if #rows == 0 then
         showing = "done"
-        show(rows, STAY.done, true)
+        show(rows, STAY.done, unsure(all) and "unsure" or "ok")
     else
         show(rows, math.max(0, closeAt - GetTime()))
     end
@@ -368,12 +405,13 @@ end
 function Ready.Line(text) print("  " .. text) end
 
 -- The check itself. manual (/rb ready, the settings' button): every line is said in chat,
--- whatever the settings and wherever you are. Otherwise only what is wrong, once a minute.
+-- whatever the settings and wherever you are, and "raid ready" only when nothing is wrong and
+-- nothing is hidden. Otherwise only what is wrong, once a minute.
 function Ready:Run(manual)
     local rows = Ready.Check()
     local bad = wrong(rows)
     if manual then
-        ns.Say(#bad == 0 and L.READY_ALL_OK or L.READY_SOME)
+        ns.Say(#bad > 0 and L.READY_SOME or unsure(rows) and L.READY_UNSURE or L.READY_ALL_OK)
         for _, row in ipairs(rows) do Ready.Line(Ready.Text(row)) end
         if #rows == 0 then Ready.Line(L.READY_NOTHING) end
     elseif #bad > 0 then
@@ -399,7 +437,7 @@ function Ready:Test()
         { kind = "flask", state = "missing" },
         { kind = "elixir", state = "missing", have = 1, want = 2 },
         { kind = "food", state = "low", left = 170 },
-        { kind = "weapon", hand = "only", holds = "sharp", state = "missing" },
+        { kind = "weapon", hand = "only", state = "missing" },
     }
     for _, row in ipairs(rows) do row.item, row.count = Ready.Suggest(row, facts, opt) end
     showing = "test"

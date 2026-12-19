@@ -1093,7 +1093,7 @@ local function BuildReady()
     Heading(p, 200, 136, 640, L.READY_WHEN)
     p.Add(Check(p, 200, 158, 300, L.READY_ENABLE, flag("enabled")))
     under(Check(p, 200, 188, 300, L.READY_PARTY, flag("party")), "enabled")
-    p.Add(Slider(p, 520, 155, 300, L.READY_MINUTES, 1, 15, 1, L.READY_MINUTES_FMT,
+    p.Add(Slider(p, 520, 155, 300, L.READY_MINUTES, 1, 10, 1, L.READY_MINUTES_FMT,
         function() return opt().minutes end, function(v) opt().minutes = v; p.Refresh() end))
 
     Heading(p, 200, 228, 640, L.READY_WHAT)
