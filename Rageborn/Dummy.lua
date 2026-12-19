@@ -88,6 +88,24 @@ local function knows(ids, isKnown)
     return false
 end
 
+-- The alert's spells this character knows, one list per ability (the ranks of one share its
+-- name), each with that name. An alert for two abilities (Pummel and Shield Bash, Heroic Strike
+-- and Cleave) gets a beat for each, so each one's button is seen to light.
+local function abilities(spells, isKnown)
+    local lists, by = {}, {}
+    for _, id in ipairs(spells) do
+        if isKnown(id) == true then
+            local title = U.SpellName(id) or ""
+            if not by[title] then
+                by[title] = { name = title }
+                lists[#lists + 1] = by[title]
+            end
+            table.insert(by[title], id)
+        end
+    end
+    return lists
+end
+
 -- The beats of one alert's scene and how long it lasts.
 local function script(def, opt, isKnown)
     local beats, len = {}, 4
@@ -119,8 +137,16 @@ local function script(def, opt, isKnown)
     elseif def.kind == "usable" and def.needsShield then
         beat(0, L.DUMMY_SHIELD, function(w) w.shield = true; press(w) end)
     elseif def.kind == "usable" and def.proc == "targetCasting" then
-        beat(0, L.DUMMY_CASTING, function(w) w.casting = true; press(w) end)
-        beat(3, L.DUMMY_CAST_OVER, function(w) w.casting = false end)
+        -- the game says which interrupt can be pressed (the stance, a shield): one cast for each
+        local each = abilities(spells, isKnown)
+        for i, ids in ipairs(each) do
+            beat((i - 1) * 3, #each > 1 and L.DUMMY_CASTING_WITH:format(ids.name) or L.DUMMY_CASTING, function(w)
+                w.casting = true
+                set(spells, nil, w.usable); set(ids, true, w.usable)
+            end)
+        end
+        len = math.max(1, #each) * 3 + 1
+        beat(len - 1, L.DUMMY_CAST_OVER, function(w) w.casting = false end)
     elseif def.kind == "usable" and def.window then
         local text = L["DUMMY_PROC_" .. tostring(def.proc)]
         local right = def.stances and def.stances[1]
@@ -136,7 +162,13 @@ local function script(def, opt, isKnown)
     elseif def.kind == "usable" then
         beat(0, rawget(L, "DUMMY_SAY_" .. key) or L.DUMMY_USABLE, press)
     elseif def.kind == "active" and def.proc == "queued" then
-        beat(0, L.DUMMY_QUEUED, function(w) set(spells, true, w.queued) end)
+        local each = abilities(spells, isKnown)
+        for i, ids in ipairs(each) do
+            beat((i - 1) * 2.5, #each > 1 and L.DUMMY_QUEUED_NAMED:format(ids.name) or L.DUMMY_QUEUED, function(w)
+                set(spells, nil, w.queued); set(ids, true, w.queued)
+            end)
+        end
+        len = math.max(1, #each) * 2.5 + 1.5
     elseif def.kind == "active" then
         local show = math.min(def.duration or SHOWN, SHOWN)
         beat(0, L.DUMMY_PRESSED:format(show), function(w, now)

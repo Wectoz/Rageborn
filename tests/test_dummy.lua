@@ -189,6 +189,32 @@ T("Rage dump names Heroic Strike, then Cleave with a second enemy, and goes once
   D:Stop(); fake.known = { [845] = false, [7369] = false, [11608] = false, [11609] = false, [20569] = false }; E:Refresh()
   assert(#D:Scenes("rageDump")[1].beats == 2) end),       -- no Cleave learned: no Cleave beat
 
+T("an alert for two abilities plays each in turn, so each one's button lights: Pummel and Shield Bash, Heroic Strike and Cleave", function()
+  local NAMES = { [6552] = "Pummel", [6554] = "Pummel", [72] = "Shield Bash", [1671] = "Shield Bash", [1672] = "Shield Bash" }
+  for _, id in ipairs({ 78, 284, 285, 1608, 11564, 11565, 11566, 11567, 25286 }) do NAMES[id] = "Heroic Strike" end
+  for _, id in ipairs({ 845, 7369, 11608, 11609, 20569 }) do NAMES[id] = "Cleave" end
+  C_Spell = { GetSpellName = function(id) return NAMES[id] end }
+  local function spellsShown(key, seconds)
+    local ids = {}
+    D:Start(key); play(seconds, function() local i = told[key]; if i and ids[#ids] ~= i.spellID then ids[#ids + 1] = i.spellID end end)
+    local text = panel().text.calls.SetText[1]
+    D:Stop()
+    return table.concat(ids, ","), text
+  end
+  local ok, err = pcall(function()
+    local ids = spellsShown("interrupt", 6.5)
+    assert(ids == "6554,1672", ids)                                     -- Pummel's highest rank, then Shield Bash's
+    assert(D:Scenes("interrupt")[1].beats[2].text:find("Shield Bash is the interrupt", 1, true))
+    fake.known = { [72] = false, [1671] = false, [1672] = false }; E:Refresh()
+    local only, text = spellsShown("interrupt", 2)
+    assert(only == "6554" and #D:Scenes("interrupt")[1].beats == 2 and not text:find("Pummel"), only)   -- one interrupt: one cast, no name needed
+    fake.known = true; E:Refresh()
+    DB:Alert("queued").enabled = true
+    ids = spellsShown("queued", 5.5); assert(ids == "25286,20569", ids)
+  end)
+  C_Spell = nil
+  assert(ok, err) end),
+
 T("Battle Shout runs out with its seconds, then is missing; a missing debuff goes once it is on the target", function()
   D:Start("battleShout")
   local timed, bare = false, false
