@@ -98,8 +98,8 @@ Styles.CATEGORIES = { "game", "sigil", "painted", "shape" }
 -- painted), the art made for other alerts, the shape styles, then the rest of the game art.
 -- Without an alert the made-for art is simply first.
 -- category (one of Styles.CATEGORIES) keeps only that gallery menu's designs.
-local ART_CLASSES = { "WARRIOR", "GENERIC", "DEATHKNIGHT", "DRUID", "HUNTER", "MAGE", "MONK", "PALADIN", "PRIEST",
-                      "ROGUE", "SHAMAN", "WARLOCK" }
+local ART_CLASSES = { "WARRIOR", "GENERIC", "DEATHKNIGHT", "DEMONHUNTER", "DRUID", "EVOKER", "HUNTER", "MAGE", "MONK",
+                      "PALADIN", "PRIEST", "ROGUE", "SHAMAN", "WARLOCK" }
 function Styles.List(alertKey, category)
     local list = {}
     local function take(test)
@@ -580,7 +580,8 @@ Styles.Register({ key = "vignette", family = "shape", label = L.STYLE_VIGNETTE, 
 ----------------------------------------------------------------------
 -- Art drawn once above the character; everything else is drawn on both sides, mirrored
 local TOP = { [449487] = true, [469752] = true, [449488] = true, [457658] = true, [450923] = true, [450924] = true,
-              [460831] = true }
+              [460831] = true,
+              [4699057] = true, [6160020] = true, [7549806] = true }     -- Lifespark, Overpowered Missiles, Moment of Craving
 
 -- "gameArt": each alert's own default overlay
 -- (the owner's picks: one piece and one placement per proc)

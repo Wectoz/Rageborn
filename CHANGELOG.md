@@ -28,6 +28,7 @@ The release workflow takes the section for the version it builds as the release 
 - A dragged alert snaps to the middle of the screen and into line with your other alerts. Hold Shift to place it freely.
 - Click a label to pick an alert, then use the arrow keys to nudge it one step at a time, or ten with Shift. The bar shows its exact position.
 - With nothing switched on yet, Move tells you so instead of showing an empty screen.
+- More of the game's own proc art in the Gallery, under Game art: the pieces retail has added since the old ones. Essence Burst and Lifespark (Evoker), Hyperthermia and Overpowered Missiles (Mage). Voidfall and Moment of Craving (Demon Hunter) are on the list too and show up once Forever's files include them.
 
 ## 0.4.2
 

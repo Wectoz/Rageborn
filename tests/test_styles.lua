@@ -199,6 +199,22 @@ return {
     end
   end
   assert(first == "WARRIOR" and seen.GENERIC and seen.MAGE) end},
+{"the gallery offers every game piece the client has, whatever its class", function()
+  local listed = {}
+  for _, d in ipairs(Styles.List(nil, "game")) do listed[d.key] = true end
+  for _, a in ipairs(ns.ART) do
+    assert(listed["art" .. a[1]] or not Styles.FileExists(a[1]), a[2] .. " (" .. a[3] .. ") is not in the gallery")
+  end end},
+{"retail's newer overlay pieces are in the list, with their classes", function()
+  local class = {}
+  for _, a in ipairs(ns.ART) do assert(not class[a[1]], a[2] .. " listed twice"); class[a[1]] = a[3] end
+  assert(class[4699056] == "EVOKER" and class[4699057] == "EVOKER")              -- Essence Burst, Lifespark
+  assert(class[6160020] == "MAGE" and class[6160021] == "MAGE")                  -- Overpowered Missiles, Hyperthermia
+  assert(class[7549744] == "DEMONHUNTER" and class[7549806] == "DEMONHUNTER")    -- Voidfall, Moment of Craving
+  end},
+{"the newer pieces drawn above the character are not sided; the others are", function()
+  for _, file in ipairs({ 4699057, 6160020, 7549806 }) do assert(Styles.Get("art" .. file).sides == false, file) end
+  for _, file in ipairs({ 4699056, 6160021, 7549744 }) do assert(Styles.Get("art" .. file).sides == true, file) end end},
 {"painted art is registered from the list", function()
   assert(#ns.PAINTED >= 21)
   for _, p in ipairs(ns.PAINTED) do
