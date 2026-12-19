@@ -4,7 +4,8 @@ The release workflow takes the section for the version it builds as the release 
 
 ## 0.5.1
 
-- The cyber sigilism set is now the look alerts start with: Overpower, Revenge, Execute, Victory Rush, Interrupt, Gore Drinker, Enrage, Battle Shout, Shield Wall and Low health each begin on their sigil, at the size and place their game piece had. Alerts are still all off after an install. Nothing you already see changes: an alert that is switched on keeps the design it has, and one that is off and that you never set up takes its sigil for when you switch it on. The game's own art is still in the Gallery.
+- The cyber sigilism set is now the look alerts start with: Overpower, Revenge, Execute, Victory Rush, Interrupt, Gore Drinker, Enrage, Battle Shout, Shield Wall and Low health each begin on their sigil, around your character like their game piece and with its size, opacity and side settings. Alerts are still all off after an install. Nothing you already see changes: an alert that is switched on keeps the design it has, and one that is off and that you never set up takes its sigil for when you switch it on. The game's own art is still in the Gallery. On a client that lacks one of the game's files, an older profile also keeps the icon, timer and place in the row its alert had.
+- A profile shared as text now names the design of every alert that is on, so someone still on 0.5.0 sees what you see. The text is a few hundred characters longer for it. A text made by 0.5.0 or older is read with the game art it was made with.
 
 ## 0.5.0
 

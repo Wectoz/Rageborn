@@ -9,9 +9,11 @@ fighting; do them first, because an error at load makes the rest pointless.
 
 - [ ] After updating, with your own profile: every alert that was on looks as it did before (game pieces stay game pieces).
 - [ ] Switch on an alert you never touched (one of Overpower, Revenge, Execute, Victory Rush, Interrupt, Gore Drinker, Enrage, Battle Shout, Shield Wall, Low health): it comes on as its sigil, in its own colour, where the game piece would stand.
-- [ ] Profiles: **New** with the Fury preset, then `/rb test`: the ten alerts above show their sigils; cooldowns and reminders are icons in their rows as before. **Reset** does the same and leaves everything off.
+- [ ] Profiles: type a name, start from **Standard**, press **New**, then pick the new profile under **Current profile** (New does not switch to it). `/rb test`: the ten alerts above show their sigils; cooldowns and reminders are icons in their rows as before.
+- [ ] With that throwaway profile still the current one, **Reset current profile**: every alert is off, and each of the ten you switch on comes on as its sigil. Delete the profile afterwards.
 - [ ] On a sigil alert's page, Browse designs opens on Sigilism with its own piece first; Game art still lists its game piece, and picking it puts the old look back.
 - [ ] Export a profile, import it under another name: both look the same.
+- [ ] If you have a text exported by 0.5.0 or older: import it. The alerts that were on show their game pieces, as when it was made.
 
 ## Move mode (unseen in the client)
 
