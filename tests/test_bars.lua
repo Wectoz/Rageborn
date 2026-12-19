@@ -115,4 +115,69 @@ return {
   scans = 0; fire("ACTIONBAR_SLOT_CHANGED"); fire("UPDATE_MACROS"); fire("ACTIONBAR_SLOT_CHANGED")
   assert(scans == 0 and #timers == 1); runTimers(); assert(scans == 1)
   fire("SPELLS_CHANGED"); runTimers(); assert(scans == 2) end},
+{"the game's controller bars are read: four bars of eight", function()
+  local pad = "GamepadMainActionBarFramePageUnit"
+  local top = button(pad .. "TopCenteredAnchorTopBarActionButton1", 21)
+  local left = button(pad .. "LeftCenteredAnchorLeftBarActionButton8", 28)
+  local right = button(pad .. "RightCenteredAnchorRightBarActionButton4", 34)
+  local bottom = button(pad .. "BottomCenteredAnchorBottomBarActionButton5", 45)
+  fresh({ [21] = {"spell", 7384}, [28] = {"spell", 772}, [34] = {"spell", 6572}, [45] = {"spell", 11585} })
+  same(Bars:ButtonsFor(772), left); same(Bars:ButtonsFor(6572), right); same(Bars:ButtonsFor(7384), top, bottom)
+  for _, b in ipairs({ top, left, right, bottom }) do b.action = nil end
+  fresh({}) end},
+-- Controller Forever: its own buttons stand in for the game's, which stay there but invisible.
+{"Controller Forever's own buttons light by what they show now", function()
+  local pad = "GamepadMainActionBarFramePageUnit"
+  local n1, n2 = button(pad .. "TopCenteredAnchorTopBarActionButton2", 22), button(pad .. "LeftCenteredAnchorLeftBarActionButton2", 32)
+  local own, other = Stub.widget(), Stub.widget()
+  local standIn = { [n1] = own, [n2] = own }       -- compact: one button shows whichever set is held
+  ControllerForever = { PadDisplay = { frameFor = function(native) return standIn[native] end } }
+  own.action = { actionType = "spell", spellID = 772 }
+  fresh({ [22] = {"spell", 6572}, [32] = {"spell", 772} })
+  same(Bars:ButtonsFor(772), n2, own); same(Bars:ButtonsFor(6572), n1)      -- own shows Rend, not Revenge
+  local listed = 0; for _, b in ipairs(Bars:Buttons()) do if b == own then listed = listed + 1 end end
+  assert(listed == 1, "listed once, so its glow is made ahead")
+  -- a macro on it: the spell it shows, or every spell it names with the setting on
+  own.action = { actionType = "macro", macroName = "Dance", macroText = "/cast Revenge\n/cast Rend" }
+  macros.Dance = { spell = 6572 }
+  Bars:Rescan(); same(Bars:ButtonsFor(6572), n1, own); same(Bars:ButtonsFor(772), n2)
+  profile.glowEveryMacroSpell = true; same(Bars:ButtonsFor(772), n2, own); profile.glowEveryMacroSpell = false
+  -- one that is hidden, shows nothing, or something else (an item) is not lit
+  own.action = { actionType = "spell", spellID = 772 }; own:Hide(); Bars:Rescan(); same(Bars:ButtonsFor(772), n2)
+  own:Show(); own.action = nil; Bars:Rescan(); same(Bars:ButtonsFor(772), n2)
+  own.action = { actionType = "item", itemID = 772 }; Bars:Rescan(); same(Bars:ButtonsFor(772), n2)
+  -- a broken or missing PadDisplay costs nothing
+  ControllerForever.PadDisplay.frameFor = function() error("broken") end; Bars:Rescan(); same(Bars:ButtonsFor(772), n2)
+  ControllerForever = { }; Bars:Rescan(); same(Bars:ButtonsFor(772), n2)
+  standIn[n1], standIn[n2] = other, nil
+  ControllerForever = nil; n1.action, n2.action = nil, nil; fresh({}) end},
+{"holding a trigger turns what Controller Forever's buttons show: the glow follows, with no bar event", function()
+  local pad = "GamepadMainActionBarFramePageUnit"
+  local n1 = button(pad .. "TopCenteredAnchorTopBarActionButton3", 23)
+  local own = Stub.widget()
+  ControllerForever = { PadDisplay = { frameFor = function(native) return native == n1 and own or nil end } }
+  own.action = { actionType = "spell", spellID = 6572 }
+  fresh({ [23] = {"spell", 6572} }); scans = 0
+  local tick = events.scripts.OnUpdate
+  assert(tick, "a watch on Controller Forever's buttons")
+  tick(events, 0.5); assert(scans == 0, "nothing changed, nothing told")
+  own.action = { actionType = "spell", spellID = 772 }           -- the trigger is held: another set shows
+  tick(events, 0.01); assert(scans == 0, "looked at a few times a second, not every frame")
+  tick(events, 0.2); assert(scans == 1); same(Bars:ButtonsFor(772), own); same(Bars:ButtonsFor(6572), n1)
+  tick(events, 0.2); assert(scans == 1, "told once per change")
+  inCombat = true; own.action = { actionType = "spell", spellID = 6572 }
+  tick(events, 0.2); assert(scans == 2, "in a fight too"); same(Bars:ButtonsFor(6572), n1, own)
+  inCombat = false
+  ControllerForever = nil; tick(events, 0.2); same(Bars:ButtonsFor(6572), n1)
+  n1.action = nil; fresh({}) end},
+{"a page turn on the game's controller bars is seen with no event of the game's", function()
+  local pad = "GamepadMainActionBarFramePageUnit"
+  local n1 = button(pad .. "RightCenteredAnchorRightBarActionButton6", 36)
+  fresh({ [36] = {"spell", 6572}, [96] = {"spell", 772} }); scans = 0
+  local tick = events.scripts.OnUpdate
+  tick(events, 0.2); assert(scans == 0)
+  n1.action = 96                                                  -- the page turned: another slot
+  tick(events, 0.2); assert(scans == 1); same(Bars:ButtonsFor(772), n1); same(Bars:ButtonsFor(6572))
+  tick(events, 0.2); assert(scans == 1)
+  n1.action = nil; fresh({}) end},
 }

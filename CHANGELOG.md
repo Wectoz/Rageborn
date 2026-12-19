@@ -2,6 +2,12 @@
 
 The release workflow takes the section for the version it builds as the release notes on GitHub and CurseForge. Write it for players.
 
+## 0.5.3
+
+**New**
+
+- **Button glow with a controller.** The glow now lights the game's own controller bars (the controller interface), on the bar of every trigger, and follows the spell when the bars' page turns. With **Controller Forever** it goes on Controller Forever's own buttons, since the game's are hidden under them: hold a trigger and the glow moves to the button that shows the spell, and goes off where the spell is no longer shown. ConsolePort's bar already had it.
+
 ## 0.5.2
 
 **Better**
