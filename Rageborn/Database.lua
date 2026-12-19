@@ -755,10 +755,10 @@ local function fit(src, defaults)
     return out
 end
 
--- What of v its default doesn't already say; nil when that is nothing. A table of plain
--- values (a colour) goes whole when any of it differs: half a colour laid over another
--- version's default would be a third colour. What the defaults don't have at all (an alert
--- or a setting this version dropped) is left out: no reader of this version would keep it.
+-- What of v its default doesn't already say; nil when that is nothing. A colour goes whole
+-- when any of it differs: half a colour laid over another version's default would be a
+-- third colour. What the defaults don't have at all (an alert or a setting this version
+-- dropped) is left out: no reader of this version would keep it.
 local function changes(v, default)
     if type(v) ~= "table" then
         if v == default then return nil end
@@ -774,7 +774,7 @@ local function changes(v, default)
         if c ~= nil then out[k], any = c, true end
     end
     if not any then return nil end
-    return plain and whole or out
+    return plain and default.r ~= nil and whole or out
 end
 
 -- A colour to three decimals: finer than the screen's 255 steps, and a third the length of
@@ -799,18 +799,21 @@ function DB:Export(name)
     local profile = store.profiles.copy
     for _, a in pairs(profile.alerts) do
         if type(a) == "table" then
-            if type(a.color) == "table" then round(a.color) end
             if type(a.glowColor) == "table" then round(a.glowColor) end
+            for _, c in pairs(type(a.colors) == "table" and a.colors or {}) do     -- one per kind of design
+                if type(c) == "table" then round(c) end
+            end
         end
     end
     local defaults = profileDefaults()
     if isPreset(profile.preset) then applyPreset(defaults, profile.preset) end
     local shared = changes(profile, defaults) or {}
     shared.window, shared.minimap = nil, nil
-    -- always said: the preset fills in the alerts the text leaves out, and the marker tells
-    -- the reader that nothing here needs bringing up to date (repair). The alerts too, if
-    -- only as "()": the text is then read the way a saved profile is, step by step.
-    shared.preset, shared.defaultsV = profile.preset, profile.defaultsV
+    -- always said: the preset fills in the alerts the text leaves out, and the markers tell
+    -- the reader that nothing here needs bringing up to date (repair): without the effects'
+    -- one, a glow the sender put back on the proc loop would take its effect again. The
+    -- alerts too, if only as "()": the text is then read the way a saved profile is, step by step.
+    shared.preset, shared.defaultsV, shared.glowFx = profile.preset, profile.defaultsV, profile.glowFx
     shared.alerts = shared.alerts or {}
     for key, a in pairs(shared.alerts) do
         local whole = profile.alerts[key]

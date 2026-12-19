@@ -113,13 +113,14 @@ return {
   assert(text:find("execute=(enabled=t,size=1.5)", 1, true) and text:find("overpower=(enabled=f,x=120)", 1, true))
   assert(text:find("racial=(enabled=f)", 1, true) and not text:find("revenge") and not text:find("scale"))
   -- a colour goes whole; an opacity takes "Show on screen" with it (alone, it reads as the old switch)
-  e.color.g = 0.25; assert(r.onScreen == false); r.opacity = 0.5; text = DB:Export()
-  assert(text:find("color=%(b=[%d%.]+,g=0.25,r=[%d%.]+%)") and text:find("racial=(enabled=f,onScreen=f,opacity=0.5)", 1, true))
+  e.colors.game.g = 0.25; assert(r.onScreen == false); r.opacity = 0.5; text = DB:Export()
+  assert(text:find("colors=%(game=%(b=[%d%.]+,g=0.25,r=[%d%.]+%)%)") and text:find("racial=(enabled=f,onScreen=f,opacity=0.5)", 1, true))
   assert(DB:Import("Copy", text) == true); local copy = RagebornDB.profiles.Copy
   assert(copy.alerts.racial.onScreen == false and copy.alerts.racial.opacity == 0.5 and copy.alerts.revenge.enabled == false)
   copy.window, copy.minimap = DB:Profile().window, DB:Profile().minimap; assert(same(copy, DB:Profile())) end},
 {"whatever is changed, export then import gives the profile back", function()
   local styles = { "square", "ring", "gameArt", "bar", "vignette", "paint:execute_side1" }
+  local kinds = { "game", "sigil", "painted", "shape" }
   local seed = 7       -- the same changes at every run: a small generator of its own
   local function rnd(n) seed = (seed * 1103515245 + 12345) % 2147483648; return math.floor(seed / 65536) % n + 1 end
   for round = 1, 60 do
@@ -128,7 +129,7 @@ return {
     for _ = 1, rnd(40) do
       local a, what = p.alerts[ns.Data.ALERTS[rnd(#ns.Data.ALERTS)].key], rnd(12)
       if what == 1 then a.enabled = not a.enabled elseif what == 2 then a.x, a.y = rnd(1600) - 800, rnd(800) - 400
-      elseif what == 3 then a.color.g = rnd(100) / 100 elseif what == 4 then a.size = 0.5 + rnd(150) / 100
+      elseif what == 3 then a.colors[kinds[rnd(4)]].g = rnd(100) / 100 elseif what == 4 then a.size = 0.5 + rnd(150) / 100
       elseif what == 5 then a.opacity = (rnd(101) - 1) / 100 elseif what == 6 then a.onScreen = not a.onScreen
       elseif what == 7 then a.style = styles[rnd(#styles)] elseif what == 8 then a.glowColor = { r = rnd(100) / 100, g = 0.5, b = 0 }
       elseif what == 9 then a.showTimer = not a.showTimer elseif what == 10 then a.threshold = rnd(100)

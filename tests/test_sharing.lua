@@ -12,7 +12,7 @@ local function client(missing, database)
     return f
   end
   local ns = Stub.load("Util.lua", {})
-  for _, f in ipairs({ "Locale.lua", "Data.lua", "ArtList.lua", "PaintedList.lua", "SigilList.lua", "Styles.lua" }) do Stub.load(f, ns) end
+  for _, f in ipairs({ "Locale.lua", "Data.lua", "ArtList.lua", "PaintedList.lua", "SigilList.lua", "FxList.lua", "Styles.lua" }) do Stub.load(f, ns) end
   for _, file in pairs(ns.Styles.OWN_ART) do ns.Styles.FileExists(file) end      -- asked once and remembered: now, with this client's answer
   assert(loadfile(database or "Rageborn/Database.lua"))("Rageborn", ns)
   CreateFrame = realCreateFrame
@@ -37,31 +37,61 @@ end
 local function shared(p) local c = {}; for k, v in pairs(p) do if k ~= "window" and k ~= "minimap" then c[k] = v end end return c end
 local seed
 local function rnd(n) seed = (seed * 1103515245 + 12345) % 2147483648; return math.floor(seed / 65536) % n + 1 end
-local STYLES = { "square", "ring", "gameArt", "bar", "vignette", "arcs" }
+local STYLES = { "square", "ring", "gameArt", "bar", "vignette", "arcs", "paint:execute_side1", "sigil:overpower" }
+local KINDS = { "game", "sigil", "painted", "shape" }
+local GLOWS = { "procLoop", "ants", "pulse", "flames", "embers", "warcry" }
 -- a profile changed the way the settings window changes one
 local function changed(ns, edits)
   local DB = on(ns, nil); DB:ApplyPreset(DB.PRESETS[rnd(#DB.PRESETS)]); local p = DB:Profile()
   for _ = 1, edits do
-    local a, what = p.alerts[ns.Data.ALERTS[rnd(#ns.Data.ALERTS)].key], rnd(16)
+    local a, what = p.alerts[ns.Data.ALERTS[rnd(#ns.Data.ALERTS)].key], rnd(20)
     if what == 1 then a.enabled = not a.enabled elseif what == 2 then a.x, a.y = rnd(1600) - 800, rnd(800) - 400
-    elseif what == 3 then a.color = { r = rnd(256) / 256, g = rnd(100) / 100, b = 0.5 } elseif what == 4 then a.size = 0.5 + rnd(150) / 100
+    elseif what == 3 then a.colors[KINDS[rnd(4)]] = { r = rnd(256) / 256, g = rnd(100) / 100, b = 0.5 } elseif what == 4 then a.size = 0.5 + rnd(150) / 100
     elseif what == 5 then a.opacity = (rnd(101) - 1) / 100 elseif what == 6 then a.onScreen = not a.onScreen
     elseif what == 7 then a.style = STYLES[rnd(#STYLES)] elseif what == 8 then a.glowColor = { r = rnd(1000) / 1000, g = 0.5, b = 0 }
     elseif what == 9 then a.showTimer = not a.showTimer elseif what == 10 then a.threshold = rnd(100)
     elseif what == 11 then a.sound, p.sounds = "bell", true elseif what == 12 then p.scale, a.side = 0.5 + rnd(150) / 100, "left"
     elseif what == 13 then p.iconAll, p.timerAll = rnd(2) == 1, rnd(2) == 1 elseif what == 14 then p.critSound, p.consPatch = "bell", "later"
-    elseif what == 15 then a.gemX, a.gemY, a.boost = rnd(100) - 50, rnd(100) - 50, rnd(100) / 100 else p.glowEveryMacroSpell, a.glowOpacity = true, rnd(100) / 100 end
+    elseif what == 15 then a.gemX, a.gemY, a.boost = rnd(100) - 50, rnd(100) - 50, rnd(100) / 100
+    elseif what == 16 then p.glowEveryMacroSpell, a.glowOpacity = true, rnd(100) / 100
+    -- newer settings: a button effect (or the plain glow back), its Tint, Tint on art, the short list, the raid-ready check
+    elseif what == 17 then a.glowStyle = GLOWS[rnd(#GLOWS)] elseif what == 18 then a.glowTint = not a.glowTint
+    elseif what == 19 then a.tintSigil, a.tintPainted, a.recolor = rnd(2) == 1, rnd(2) == 1, rnd(2) == 1
+    else p.knownOnly, p.ready.enabled, p.ready.minutes, p.ready.x = rnd(2) == 1, rnd(2) == 1, rnd(10), rnd(400) - 200 end
   end
   return DB, p
 end
 -- what a text can't carry exactly: a colour is written to three decimals
 local function rounded(p)
   for _, a in pairs(p.alerts) do
-    for _, c in ipairs({ a.color, a.glowColor }) do
+    for _, c in ipairs({ a.glowColor, a.colors.game, a.colors.sigil, a.colors.painted, a.colors.shape }) do
       for _, k in ipairs({ "r", "g", "b" }) do c[k] = math.floor(c[k] * 1000 + 0.5) / 1000 end
     end
   end
   return p
+end
+-- A profile nobody has touched, on that preset, as this client makes it
+local function untouched(ns, preset)
+  local senders = RagebornDB
+  local DB = on(ns, nil); DB:ApplyPreset(preset); local p = ns.U.DeepCopy(DB:Profile())
+  RagebornDB = senders
+  return p
+end
+-- What a released version makes of a text: of the settings it knows, each one the sender set
+-- arrives, and each one the sender left alone is the reader's own default (the defaults are
+-- not the same in every version). The one colour of old is not looked at: this version keeps
+-- a colour for each kind of design, which 0.4.2 has no place for. Returns what went wrong.
+local function arrived(got, sent, mine, theirs, path)
+  for k, v in pairs(got) do
+    local where = path .. "." .. tostring(k)
+    if k == "color" then                                                    -- not carried
+    elseif type(v) == "table" and type(sent[k]) == "table" and not (sent[k].r and v.r) then
+      local wrong = arrived(v, sent[k], type(mine[k]) == "table" and mine[k] or {}, type(theirs[k]) == "table" and theirs[k] or {}, where)
+      if wrong then return wrong end
+    elseif not (same(v, sent[k]) or same(sent[k], mine[k]) and same(v, theirs[k])) then
+      return where
+    end
+  end
 end
 
 return {
@@ -76,7 +106,8 @@ return {
     local DB, p = changed(sender, rnd(45)); local text = DB:Export(); local sent = rounded(shared(sender.U.DeepCopy(p)))
     assert(not text:find("[^\33-\126]"))
     assert(same(read(reader, text), sent), "this version, round " .. round)
-    assert(same(read(old, text), sent), "0.4.2, round " .. round)
+    local wrong = arrived(read(old, text), sent, untouched(sender, p.preset), untouched(old, p.preset), "profile")
+    assert(not wrong, "0.4.2, round " .. round .. ": " .. tostring(wrong))
   end end},
 {"a text with everything in it, as 0.4.2 wrote, still imports; exported again it is short", function()
   local ns = client(); local DB = on(ns, nil)
@@ -84,13 +115,21 @@ return {
   assert(#old > 11000 and DB:Import("Old", old) == true); local p = RagebornDB.profiles.Old
   assert(p.preset == "fury" and p.scale == 1.35 and p.critSound == "bell" and p.sounds == true)
   local e = p.alerts.execute
-  assert(e.style == "gameArt" and e.size == 1.5 and e.x == -212 and e.y == 40 and e.color.g == 0.25 and e.showName == true)
+  assert(e.style == "gameArt" and e.size == 1.5 and e.x == -212 and e.y == 40 and e.colors.game.g == 0.25 and e.color == nil and e.showName == true)
   assert(p.alerts.overpower.enabled == true and p.alerts.deathWish.glowColor.b == 0.3 and p.alerts.sunder.enabled == false)
   local text = DB:Export("Old"); assert(#text < 300, #text); assert(DB:Import("Again", text) == true)
   assert(same(RagebornDB.profiles.Again, p))
   -- and 0.4.2 itself, given its own long text or the short one, makes the same profile
+  -- (but for the one colour of old, which the short text has per kind of design, and the
+  -- marker: the short text carries this version's, and 0.4.2 keeps the newer one)
   local released = client(nil, "tests/fixtures/Database-0.4.2.lua")
-  assert(same(read(released, old), read(released, text))) end},
+  local long, short = read(released, old), read(released, text)
+  assert(long.alerts.execute.color.g == 0.25 and long.defaultsV == 16 and short.defaultsV == ns.DB.Defaults().defaultsV)
+  for _, made in ipairs({ long, short }) do
+    made.defaultsV = nil
+    for _, a in pairs(made.alerts) do a.color = nil end
+  end
+  assert(same(long, short)) end},
 {"a typical profile is a few hundred characters; a setting copied to every alert can pass Discord's 2000", function()
   local ns = client(); seed = 5
   for _ = 1, 10 do local DB = changed(ns, 12); assert(#DB:Export() < 700, #DB:Export()) end
@@ -101,12 +140,13 @@ return {
   assert(same(read(client(), text), shared(DB:Profile()))) end},
 {"a colour is written to three decimals: what the colour picker hands over is three times as long", function()
   local ns = client(); local DB = on(ns, nil); local e = DB:Alert("execute")
-  e.color = { r = 0.81230002641677856, g = 0.062745101749897, b = 1 }; e.glowColor.b = 0.33333334326744
-  local text = DB:Export(); assert(text:find("color=(b=1,g=0.063,r=0.812)", 1, true) and text:find("b=0.333,", 1, true), text)
-  assert(e.color.r == 0.81230002641677856)        -- the profile itself keeps what was picked
-  local got = read(client(), text).alerts.execute; assert(got.color.r == 0.812 and got.color.g == 0.063 and got.glowColor.b == 0.333)
+  e.colors.sigil = { r = 0.81230002641677856, g = 0.062745101749897, b = 1 }; e.glowColor.b = 0.33333334326744
+  local text = DB:Export(); assert(text:find("colors=(sigil=(b=1,g=0.063,r=0.812))", 1, true) and text:find("b=0.333,", 1, true), text)
+  assert(e.colors.sigil.r == 0.81230002641677856)        -- the profile itself keeps what was picked
+  local got = read(client(), text).alerts.execute; assert(got.colors.sigil.r == 0.812 and got.colors.sigil.g == 0.063 and got.glowColor.b == 0.333)
+  assert(same(got.colors.game, e.colors.game) and same(got.colors.painted, e.colors.painted))      -- the kinds left alone: the defaults
   -- a colour left alone is not written, rounded or not
-  DB = on(ns, nil); assert(DB:Export() == "RB1:(alerts=(),defaultsV=" .. DB:Profile().defaultsV .. ",preset='empty')") end},
+  DB = on(ns, nil); assert(DB:Export() == "RB1:(alerts=(),defaultsV=" .. DB:Profile().defaultsV .. ",glowFx=" .. DB:Profile().glowFx .. ",preset='empty')") end},
 {"what the sender never touched takes the reader's own defaults; what was set arrives", function()
   -- the reader's game lacks Overpower's piece of art: its Overpower is the arcs, in the row
   local sender = client(); local piece = sender.Styles.OWN_ART.overpower; local reader = client({ [piece] = true })
@@ -117,11 +157,31 @@ return {
   -- the sender chose a design, a size and a place for it: those arrive whatever the reader's default
   local o = DB:Alert("overpower"); o.style, o.size, o.x = "ring", 1.2, 60
   got = read(reader, DB:Export()).alerts.overpower; assert(got.style == "ring" and got.size == 1.2 and got.x == 60) end},
+{"a button glow put back on the plain proc loop by hand arrives so: the text says the effects have been met", function()
+  local sender, reader = client(), client(); local DB = on(sender, nil)
+  assert(DB:Alert("execute").glowStyle == "flames" and DB:Profile().glowFx == 1)
+  DB:Alert("execute").glowStyle = "procLoop"                                -- the plain glow, as before the effects
+  local o = DB:Alert("overpower"); o.glowColor = { r = 0, g = 0, b = 1 }    -- a colour, with Tint left unticked
+  local text = DB:Export(); assert(text:find("glowFx=1", 1, true), text)
+  local got = read(reader, text)
+  assert(got.alerts.execute.glowStyle == "procLoop" and got.glowFx == 1)
+  assert(got.alerts.overpower.glowStyle == "riposte" and got.alerts.overpower.glowTint == false and got.alerts.overpower.glowColor.b == 1)
+  -- a text from before the effects (it names none): its glows take their effects, as a saved profile's do
+  got = read(reader, "RB1:(alerts=(execute=(enabled=t,glowStyle='procLoop'),rend=(enabled=t,glowStyle='ants')),defaultsV=16,preset='fury')")
+  assert(got.alerts.execute.glowStyle == "flames" and got.alerts.rend.glowStyle == "ants") end},
+{"the raid-ready check's settings travel one by one, not as a block", function()
+  local sender = client(); local DB = on(sender, nil)
+  DB:Profile().ready.enabled = true
+  local text = DB:Export(); assert(text:find("ready=(enabled=t)", 1, true), text)
+  DB:Profile().ready.minutes, DB:Profile().ready.elixirs = 8, 3; text = DB:Export()
+  assert(text:find("ready=(elixirs=3,enabled=t,minutes=8)", 1, true), text)
+  local got = read(client(), text).ready
+  assert(got.enabled == true and got.minutes == 8 and got.elixirs == 3 and got.flask == true and got.y == DB:Profile().ready.y) end},
 {"what this version has no use for is not written: an alert or setting from another version", function()
   local ns = client(); local DB = on(ns, nil); local p = DB:Profile()
   p.alerts.future = { a = { b = { c = { d = { e = { f = { g = 1 } } } } } } }      -- nested deeper than a text may be
   p.alerts.execute.later, p.someday, p.alerts.execute.size = { deep = { er = 1 } }, "x", 1.4
-  p.alerts.execute.color.a = 0.5
+  p.alerts.execute.colors.game.a = 0.5
   local text = DB:Export(); assert(not text:find("future") and not text:find("later") and not text:find("someday") and not text:find("a=0.5"), text)
   assert(text:find("execute=(enabled=f,size=1.4)", 1, true) and DB:Import("In", text) == true)
   assert(p.alerts.future.a.b ~= nil and p.someday == "x") end},        -- the saved profile keeps them
