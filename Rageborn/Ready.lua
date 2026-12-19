@@ -228,7 +228,8 @@ function Ready.Suggest(row, facts, opt)
         return not fresh or fresh > warn
     end
     local best, weight, carried, called
-    for _, section in ipairs(ns.Consumables.List(role, ns.DB:Profile().consPatch, true)) do
+    -- what the game has now: the later raids the Consumables page can show are a look ahead
+    for _, section in ipairs(ns.Consumables.List(role, "now", true)) do
         for _, entry in ipairs(section[1] == row.kind and section[2] or {}) do
             local item = entry[1]
             local ok, fewer = false, false

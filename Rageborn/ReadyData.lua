@@ -15,14 +15,14 @@ ReadyData.BUFF = {
     [274276] = 1293743,       -- Flask of Natural Swiftness: Flask of Natural Accuracy, 120 min
     [13510] = 17626,          -- Flask of the Titans: Flask of the Titans, 120 min
     [250351] = 1250986,       -- Elixir of the Grizzly: Elixir of the Grizzly, 60 min
+    [9187] = 11334,           -- Elixir of Greater Agility: Greater Agility, 60 min
     [13452] = 17538,          -- Elixir of the Mongoose: Elixir of the Mongoose, 60 min
+    [12820] = 17038,          -- Winterfall Firewater: Winterfall Firewater, 30 min
+    [246948] = 17038,         -- Distilled Firewater: Winterfall Firewater, 30 min
     [250350] = 1250985,       -- Elixir of Ferocity: Elixir of Ferocity, 60 min
     [9206] = 11405,           -- Elixir of Greater Strength: Greater Strength, 60 min
     [8410] = 10667,           -- R.O.I.D.S.: Rage of Ages, 60 min
     [13453] = 17537,          -- Elixir of Brute Force: Elixir of Brute Force, 60 min
-    [12820] = 17038,          -- Winterfall Firewater: Winterfall Firewater, 30 min
-    [246948] = 17038,         -- Distilled Firewater: Winterfall Firewater, 30 min
-    [9187] = 11334,           -- Elixir of Greater Agility: Greater Agility, 60 min
     [8412] = 10669,           -- Ground Scorpok Assay: Strike of the Scorpok, 60 min
     [20079] = 24382,          -- Spirit of Zanza: Spirit of Zanza, 120 min
     [250329] = 1250920,       -- Elixir of the Phalanx: Elixir of the Phalanx, 60 min
@@ -50,13 +50,13 @@ ReadyData.BUFF = {
 -- don't add up on Forever, so the check counts an elixir only for a stat it is the best at.
 ReadyData.STATS = {
     [1250986] = { str = 25, crit = 2 },         -- Elixir of the Grizzly
+    [11334] = { agi = 25 },                     -- Elixir of Greater Agility
     [17538] = { agi = 25, crit = 2 },           -- Elixir of the Mongoose
+    [17038] = { ap = 35 },                      -- Winterfall Firewater
     [1250985] = { str = 18, agi = 18 },         -- Elixir of Ferocity
     [11405] = { str = 25 },                     -- Elixir of Greater Strength
     [10667] = { str = 25 },                     -- R.O.I.D.S.
     [17537] = { str = 18, sta = 18 },           -- Elixir of Brute Force
-    [17038] = { ap = 35 },                      -- Winterfall Firewater
-    [11334] = { agi = 25 },                     -- Elixir of Greater Agility
     [10669] = { agi = 25 },                     -- Ground Scorpok Assay
     [24382] = { spi = 50, sta = 50 },           -- Spirit of Zanza
     [1250920] = { health = 400, armor = 500 },  -- Elixir of the Phalanx

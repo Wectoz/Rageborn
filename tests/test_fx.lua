@@ -118,7 +118,7 @@ return {
     execute = { glowStyle = "procLoop" }, overpower = { glowStyle = "ants" }, shieldWall = { glowStyle = "procLoop" } } } } }
   DB:Init("Bob-Realm")
   assert(DB:Alert("execute").glowStyle == "flames" and DB:Alert("overpower").glowStyle == "ants" and DB:Alert("shieldWall").glowStyle == "procLoop")
-  assert(DB:Profile().defaultsV == 16 and DB:Profile().glowFx == 1)
+  assert(DB:Profile().defaultsV == DB.Defaults().defaultsV and DB:Profile().glowFx == 1)
   -- a glow colour the player chose still shows on the effect (Tint); the spell's own colour leaves the effect in its colours
   local own = DB:Alert("revenge").glowColor
   RagebornDB = { profiles = { ["Bob-Realm"] = { defaultsV = 16, alerts = {

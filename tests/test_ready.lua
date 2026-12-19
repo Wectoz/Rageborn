@@ -225,13 +225,16 @@ return {
   local opt = fresh()
   local f = facts()
   local item, count = R.Suggest({ kind = "flask" }, f, opt)
-  assert(item == 13510 and count == 0)              -- the Natural flasks wait for Hyjal on this list; Titans is the first out
-  assert(select(3, R.Suggest({ kind = "flask" }, f, opt)) == "Flask of the Titans")      -- the list's own name comes with it
-  DB:Profile().consPatch = "hyjal"; item = R.Suggest({ kind = "flask" }, f, opt); assert(item == 274274)
+  assert(item == 274274 and count == 0)             -- none carried: the list's first
+  assert(select(3, R.Suggest({ kind = "flask" }, f, opt)) == "Flask of Natural Aggression")      -- the list's own name comes with it
   me.bags[13510] = 3; item, count = R.Suggest({ kind = "flask" }, f, opt); assert(item == 13510 and count == 3)
   item = R.Suggest({ kind = "food" }, f, opt); assert(item == 20452)
   me.spec = "prot"; item = R.Suggest({ kind = "food" }, f, opt); assert(item == 21023)        -- the tank's list
   assert(R.Suggest({ kind = "combat" }, f, opt) ~= nil and R.Suggest({ kind = "nonsense" }, f, opt) == nil)
+  -- later raids picked on the Consumables page are a look ahead: what they bring is not in the game, and is not named
+  assert(R.Suggest({ kind = "elixir", state = "missing" }, f, opt) == 250329)        -- Elixir of the Phalanx
+  DB:Profile().consPatch = "naxx"; assert(R.Suggest({ kind = "elixir", state = "missing" }, f, opt) == 250329)     -- not Spirit of Zanza
+  DB:Profile().consPatch = "now"
   -- bags that can't be counted: an item is still named, without "none in your bags"
   me.uncounted = true; item, count = R.Suggest({ kind = "food" }, f, opt); assert(item == 21023 and count == nil) end},
 {"what to use: an elixir that makes one more count, beside all that are up or beside the ones that stay", function()
@@ -265,14 +268,16 @@ return {
   local opt = fresh(); DB:Profile().consPatch = "now"
   local SWORD, MACE, STAFF, DAGGER = 7, 4, 10, 15
   local function stone(sub) return R.Suggest({ kind = "weapon", sub = sub, state = "missing" }, facts(), opt) end
-  assert(stone(SWORD) == 12404 and stone(DAGGER) == 12404 and stone(MACE) == 12643 and stone(STAFF) == 12643)
-  assert(stone(nil) == 23122)                                               -- the kind of weapon unknown: one that goes on any
-  me.bags[12643] = 2; assert(stone(nil) == 23122); me.bags[12643] = nil     -- not the weightstone because it is carried
-  me.bags[12643] = 4; assert(stone(SWORD) == 12404)                         -- a weightstone in the bags is no use on a sword
+  assert(stone(SWORD) == 18262 and stone(MACE) == 18262)                    -- none carried: Elemental, the list's first, goes on both
+  assert(stone(nil) == 18262)                                               -- the kind of weapon unknown: one that goes on any
+  me.bags[12643] = 2; assert(stone(nil) == 18262); me.bags[12643] = nil     -- not the weightstone because it is carried
+  me.bags[12643] = 4; assert(stone(SWORD) == 18262)                         -- a weightstone in the bags is no use on a sword
   local item, count = stone(MACE); assert(item == 12643 and count == 4)
+  me.bags[12404] = 3; item, count = stone(SWORD); assert(item == 12404 and count == 3)        -- the sharpening stone is
+  assert(stone(DAGGER) == 12404 and stone(STAFF) == 12643 and stone(MACE) == 12643); me.bags[12404] = nil
   me.bags[23122] = 1; item, count = stone(SWORD); assert(item == 23122 and count == 1)
   me.bags[12643] = nil; item, count = stone(MACE); assert(item == 23122 and count == 1)       -- Consecrated goes on a mace too
-  me.bags = { [18262] = 2 }; DB:Profile().consPatch = ns.Consumables.PATCHES[#ns.Consumables.PATCHES]    -- everything
+  me.bags = { [18262] = 2 }
   item, count = stone(MACE); assert(item == 18262 and count == 2)           -- and so does Elemental
   item, count = stone(SWORD); assert(item == 18262 and count == 2)
   -- the masks are the game's: sharpening stones on edges, weightstones on blunt, these two on both
@@ -413,7 +418,7 @@ return {
   fire("READY_CHECK")
   local use
   local function useText() for _, w in ipairs(made) do if rawget(w, "use") and w.shown then return w.use.calls.SetText[1] end end end
-  use = useText(); assert(use == ns.L.READY_UNCOUNTED:format("Flask of the Titans"), use)
+  use = useText(); assert(use == ns.L.READY_UNCOUNTED:format("Flask of Natural Aggression"), use)
   me.uncounted = false; me.bags[13510] = 2
   fire("BAG_UPDATE_DELAYED"); Stub.now = Stub.now + 0.5; panel().scripts.OnUpdate(panel())
   assert(useText() == "Flask of the Titans, 2 in your bags")

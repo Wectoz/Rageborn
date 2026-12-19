@@ -689,10 +689,6 @@ local function BuildAlert()
     local function percent(name)
         return function() return (opt()[name] or 1) * 100 end, function(v) opt()[name] = v / 100; changed() end
     end
-    local function colour(name)
-        return function() return opt()[name] end,
-               function(r, g, b, _, c) c = c or opt()[name]; c.r, c.g, c.b = r, g, b; changed() end
-    end
     -- controls shown only when they apply: name -> test
     local only = {}
     local function when(control, test) only[control] = test; return p.Add(control) end
