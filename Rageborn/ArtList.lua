@@ -3,13 +3,22 @@ local ADDON, ns = ...
 -- Rageborn: the game's own proc overlay art, by file ID (facts about the client's files;
 -- the list of IDs and names comes from SpellActivationOverlay's texname.lua). The third
 -- value is the class whose proc the piece was drawn for, the gallery's heading for it. A file the
--- client lacks is simply not offered (Styles.FileExists).
+-- client lacks is not offered (Styles.FileExists).
 --
 -- Six pieces are newer than that list and have no file name: they come from retail's own
 -- SpellActivationOverlay table (build 12.1.7.71535), named after the spell that shows them.
 -- Essence Burst, Lifespark, Hyperthermia and Overpowered Missiles are in the Forever client's
--- files (build 1.60.1.71542); Voidfall and Moment of Craving are not yet, so they stay hidden
--- there until a build brings them.
+-- files (build 1.60.1.71542); Voidfall and Moment of Craving are not.
+--
+-- ART_ABSENT: the pieces Forever's files lack. The client cannot be asked: it says yes to a
+-- file ID it does not have and then draws a plain block of colour (0.5.0 offered these two,
+-- and blocks of colour is what the owner saw), so the answer comes from the build's file list.
+-- `python3 -I tools/check_art.py` compares both tables with the newest Forever build; run it
+-- after a patch, and take a piece out of ART_ABSENT once its file is there.
+ns.ART_ABSENT = {
+    [7549744] = true,     -- Voidfall
+    [7549806] = true,     -- Moment of Craving
+}
 ns.ART = {
     { 449486, "Arcane Missiles", "MAGE" },
     { 1027131, "Arcane Missiles 1", "MAGE" },

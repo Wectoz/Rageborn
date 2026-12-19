@@ -59,7 +59,15 @@ two Revenge casts, two kills). "plain" = readable, "secret" = hidden, "nil" = no
 - **Retail's six newer overlay pieces** (added to the art list and to the probe after the run
   above). Forever's files (build 1.60.1.71542) hold Essence Burst 4699056, Lifespark 4699057,
   Overpowered Missiles 6160020 and Hyperthermia 6160021, but not Voidfall 7549744 or Moment of
-  Craving 7549806: expect "86 of 88 load" with those two missing.
+  Craving 7549806. The probe's "load" count cannot tell: in 0.5.0 the owner saw some Game art
+  drawn as plain blocks of colour ("like a yellow square"), and these two are the only listed
+  files the build lacks (the other 86 were downloaded from it and are real art), so `SetTexture`
+  must answer yes to a file ID the client lacks. Not yet confirmed in game that the blocks
+  were these two. The addon now takes the answer from the build's file list (`ART_ABSENT` in
+  ArtList.lua, kept true by `tools/check_art.py`). The probe logs what `SetTexture`,
+  `GetTexture`, `GetTextureFileID` and `GetSize` say for a file the client has, one it lacks
+  and one no game has ("art file ..." lines): if one of them differs, the addon can ask the
+  client again.
 
 ## Spell ID and duration corrections
 

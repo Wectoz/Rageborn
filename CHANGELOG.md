@@ -18,6 +18,7 @@ The release workflow takes the section for the version it builds as the release 
 
 - **Playing with a controller** (the game's controller interface, also with Controller Forever): the game no longer says "Rageborn has been blocked from an action only available to the Blizzard UI". It came after one of Rageborn's yes/no questions, such as Reset or Delete profile, or after picking a colour, and then kept coming back, also after the game's own popups, until a reload. Rageborn opened the game's own yes/no box and colour wheel for those, and with a controller the game ties both to the pad. It now asks in a box of its own and has its own colour wheel, so it opens none of the game's windows any more. Escape closes the question or the wheel first and leaves the window open.
 - **Dummy run:** the caption box could stay on screen, empty, with a Stop button that did nothing. It happened when a run couldn't start, for example with every alert off or for an alert that is switched off. Stop, Next and `/rb dummy stop` now always close it.
+- **Game art that was only a block of colour.** The Gallery offered two pieces under Demon Hunter, Voidfall and Moment of Craving, that Forever's game files do not have, and the game drew them as a plain block of colour. They are no longer offered. An alert that was set to one of them is drawn as a ring until you pick another design.
 
 ## 0.5.0
 
