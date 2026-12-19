@@ -170,11 +170,26 @@ def claw(part, mirrored):
     return alpha
 
 
+# The settings window's own marks, 32 x 32, drawn small (10 to 12 units): thick strokes.
+def tick(x, y):
+    return cover(min(capsule(x, y, -9, 1, -3, 7, 2.4), capsule(x, y, -3, 7, 9, -7, 2.4)))
+
+
+def chevron(x, y):
+    # points down; turned over with texture coordinates for an open list
+    return cover(min(capsule(x, y, -8, -4, 0, 4, 2.2), capsule(x, y, 0, 4, 8, -4, 2.2)))
+
+
+def cross(x, y):
+    return cover(min(capsule(x, y, -8, -8, 8, 8, 2.0), capsule(x, y, -8, 8, 8, -8, 2.0)))
+
+
 SHAPES = [("claw%d%s" % (n, "r" if m else ""), 64, 128, claw(n, m)) for m in (False, True) for n in (1, 2, 3)] + [("ring", 256, 256, ring), ("arc", 128, 256, arc), ("glow", 128, 128, glow),
           ("frame", 128, 128, frame), ("bar", 256, 32, bar), ("spark", 128, 128, spark),
           ("edge", 64, 256, edge), ("mask", 128, 128, mask), ("corner", 64, 64, corner),
           ("blades", 128, 128, blades), ("shield", 128, 128, shield), ("drop", 128, 128, drop),
-          ("socket", 64, 64, socket), ("gem", 64, 64, gem), ("gemshine", 64, 64, gemshine)]
+          ("socket", 64, 64, socket), ("gem", 64, 64, gem), ("gemshine", 64, 64, gemshine),
+          ("tick", 32, 32, tick), ("chevron", 32, 32, chevron), ("cross", 32, 32, cross)]
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)

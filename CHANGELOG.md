@@ -48,6 +48,16 @@ The release workflow takes the section for the version it builds as the release 
 - New: the dummy run. Type `/rb dummy`, or click Dummy run on the General page, and Rageborn plays a staged fight: your target "dodges", "casts" and "drops under 20%", Sunder Armor "stacks up", Gore Drinker "spends its charges", your health "drops". Every alert you have switched on comes up one at a time, the way a real fight shows it, with its pop, sound, button glow, stacks and timer, and a caption says what is being staged. It works in a fight too, so you can stand at a training dummy.
 - `/rb dummy execute` (or the Dummy run button on an alert's page) plays one alert over and over while you change its settings. `/rb dummy next` skips ahead, `/rb dummy` again stops.
 - Your real alerts are paused while a run plays and come back the moment it ends. The run stops by itself if something attacks you, and it won't start inside a dungeon or raid.
+- The settings window has been tidied up, page by page. Buttons, tabs and the title bar now show their real colours: a drawing mistake had turned them almost black.
+- Tick boxes are boxes with a tick. Sliders are filled up to the thumb, dropdowns have an arrow and mark the choice in use, and a greyed-out control can still be read.
+- General is set in two columns. "Reset everything" is now called "Reset current profile", which is what it always did.
+- An alert's page is in a calmer order: its design, how it looks, how it behaves, and Button glow in a block of its own under the preview.
+- The design picker shows all six shapes at once, and the design in use has a red frame and a tick.
+- On Consumables, Enchanting and Trinkets an effect too long for its line continues on a second line instead of being cut off.
+- Profiles shows more of its page at once, and says what happened ("Created the profile Raid.") instead of "Done".
+- Messages have a box of their own beside the buttons at the bottom, so they no longer lie on top of the page.
+- Fixes: applying a preset can no longer land on another profile when your talents switch profiles while the question is open, and the side list of a painted design follows where Position puts the art.
+- On a small screen the window shrinks to fit, so the title bar and the bottom buttons can always be reached.
 
 ## 0.4.2
 

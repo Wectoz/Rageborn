@@ -126,6 +126,25 @@ Written and tested outside the game only. Check these first; `/rb status` in a f
 - [ ] Crit sound: silent with the addon switched off, and when your target is a friend.
 - [ ] On a German, French or Russian client: a macro written with the client's own word for /cast glows; on Russian, Korean or Chinese the settings window shows spell names, not boxes.
 
+## The settings window's new look (unseen in the client)
+
+Drawn outside the game with `tools/ui_mock.py`; the pictures are `docs/ui/mock_*.png`. A drawing can't show the client's fonts, so look for cut-off words first.
+
+- [ ] Buttons are dark red-brown with a lighter top edge and a clear outline, not black. The title bar is one deep red. Hover lightens a button, pressing darkens it and moves its word down a little.
+- [ ] Tick boxes: an empty box when off, red with a dark tick when on. Dropdowns have a small arrow that turns over while the list is open; the list has a tick on the row in use and opens with that row in view.
+- [ ] Sliders are filled from the left up to the thumb. A greyed slider, tick box or colour can still be read.
+- [ ] A scrolled list (the alerts at the left, Macros, Profiles) has a thin rail for its bar and fades out at the top and foot where it goes on; no solid strip hides a row.
+- [ ] The close button is a cross that turns red under the mouse. No word in the window ends in "..." at the default fonts; try Friz Quadrata and Skurri for the text too.
+- [ ] **General**: two columns line up (Enable / Minimap button, Icon / Timer on every alert); the size slider sits beside Move and Test all. "Reset current profile" asks before it resets.
+- [ ] **An alert's page** on Overpower, Battle Shout, Low health and Sunder Armor: no control lies on another, Button glow is under the preview, and a message (press Move in a fight) appears at the bottom right without covering a button.
+- [ ] Button glow on an effect (Execute on fire): Colour, Tint and Opacity share the second row, the two "to all" buttons are under it, and the lit sample at the right touches nothing. The bottom row reads Move, Reset position, Test all, Dummy run, with a message to their right.
+- [ ] **Browse designs → Shapes**: six tiles, no scrolling; the design in use has a red frame and a tick. The other tabs still scroll.
+- [ ] **Consumables / Enchanting / Trinkets**: the tabs are flat with a red line under the one in use; a thin rule separates the list from the hint under it. With Skurri as the text font, an effect too long for its line is on two lines and its row is taller, not cut off with "...".
+- [ ] **Profiles**: all three Switch by talents rows are in view as the page opens; New, Copy from, Rename, Delete and Apply each say what they did, by name, in a box beside Reset.
+- [ ] A painted design with **Position** set to Above: the side list (Both sides / Left only) goes away and Spread stays; set to At the sides: the side list is there and works.
+- [ ] Change the game's resolution or UI scale with the window open: it is fitted again at once and stays where it was. Drag it, close and open: it comes back where it was dropped.
+- [ ] `/console uiScale 1` on a 1280 x 720 window with Window size at 130%: the whole window is on screen and can be closed.
+
 ## Before you start
 
 - [ ] Run `./deploy.sh --probe`, log in on the warrior, enable **Rageborn** and **Rageborn Probe (throwaway)**.
