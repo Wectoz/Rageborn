@@ -764,8 +764,10 @@ local function BuildAlert()
     -- asked first: it overwrites what every other alert had
     local function toAll(ask, copy)
         return function()
-            local mine = opt()
+            local mine, profile = opt(), ns.DB:Profile()
             Confirm(ask, L.OPT_GLOW_ALL_YES, function()
+                -- asked about the profile that was open: answered after a switch, nothing is written
+                if ns.DB:Profile() ~= profile then return end
                 for _, d in ipairs(Data.ALERTS) do copy(ns.DB:Alert(d.key), mine) end
                 ns.Engine:Refresh(); p.Refresh(); p.Say(L.OPT_GLOW_ALL_DONE)
             end)
@@ -799,14 +801,17 @@ local function BuildAlert()
     -- turns Tint on, cancelling the wheel puts Tint back as it was. A plain glow always takes
     -- the colour and has no Tint box.
     local isEffect = function() return hasButton() and ns.Glow ~= nil and ns.Glow.IsEffect(opt().glowStyle) end
-    local getGlowColour, setGlowColour = colour("glowColor")
-    local glowTintBefore
-    local glowColour = when(Swatch(p, 748, 416, L.OPT_COLOUR, getGlowColour, function(r, g, b, cancelled)
-        if cancelled then opt().glowTint = glowTintBefore
-        elseif isEffect() then opt().glowTint = true end
-        setGlowColour(r, g, b)
+    -- The wheel stays open while another alert or profile is chosen: what it picks goes to
+    -- the alert it was opened for.
+    local glowOf, glowTintBefore
+    local glowColour = when(Swatch(p, 748, 416, L.OPT_COLOUR, function() return opt().glowColor end, function(r, g, b, cancelled)
+        local o = glowOf or opt()
+        if cancelled then o.glowTint = glowTintBefore
+        elseif ns.Glow and ns.Glow.IsEffect(o.glowStyle) then o.glowTint = true end
+        o.glowColor.r, o.glowColor.g, o.glowColor.b = r, g, b
+        changed()
     end), hasButton)
-    function glowColour.onOpen() glowTintBefore = opt().glowTint end
+    function glowColour.onOpen() glowOf, glowTintBefore = opt(), opt().glowTint end
     local glowOpacity = when(Slider(p, 530, 444, 236, L.OPT_OPACITY, 10, 100, 5, "%d%%", percent("glowOpacity")), hasButton)
     local glowTint = when(Check(p, 776, 446, 64, L.OPT_TINT, field("glowTint")), isEffect)
     p:SetScript("OnHide", function() if ns.Glow then ns.Glow:Hide(sample) end end)     -- nothing animates unseen
