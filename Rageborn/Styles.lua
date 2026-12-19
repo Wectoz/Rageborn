@@ -30,7 +30,7 @@ local ADDON, ns = ...
 --   SetPlace(place)               painted art: "auto" (as designed) | "sides" | "top"
 --   SetHint(texture | nil)        a small icon of the stance to switch to
 --   SetPart(part, shown)          part = "icon" | "timer" | "name"
---   SetDetails(dx, dy)            icon, time and name as one block, moved from where the design
+--   SetDetails(dx, dy)            icon, time, name and stance hint as one block, moved from where the design
 --                                 puts them (alerts up together make room for each other). Used
 --                                 only where style.freeDetails says they stand free of the art;
 --                                 in a ring, a frame or a bar the icon is the design
@@ -377,7 +377,9 @@ local function Base(f, ctx, o)
     end
     -- Icon, time and name as one block. iconTop: the block's top edge as built, for a design
     -- that draws it under the stack gems (underGems).
-    local home = { icon = { o.iconX or 0, o.iconY or 0 }, timer = { o.timerX or 0, o.timerY or -52 }, name = { 0, o.nameY or -72 } }
+    -- (the stance hint goes with them: two alerts asking for two stances show both)
+    local home = { icon = { o.iconX or 0, o.iconY or 0 }, timer = { o.timerX or 0, o.timerY or -52 }, name = { 0, o.nameY or -72 },
+                   hint = { o.hintX or 40, o.hintY or 40 } }
     s.iconTop = (o.iconY or 0) + (o.icon or 0) / 2
     s.dx, s.dy = 0, 0
     function s.SetDetails(dx, dy)

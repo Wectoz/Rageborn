@@ -252,10 +252,12 @@ local function centred(a)
     local opt = ns.DB:Alert(a.key)
     return a.style.fullScreen or (opt.x == 0 and opt.y == 0 and (a.lift or 0) == 0)
 end
--- Whether the alert draws anything but its art: an icon, a name, or a time it has to count.
-local function detailed(def)
+-- Whether the alert draws anything but its art: an icon, a name, a time it has to count, or
+-- right now the stance to switch to.
+local function detailed(def, a)
     local opt, all = ns.DB:Alert(def.key), ns.DB:Profile()
-    return opt.showIcon or all.iconAll or opt.showName or ((opt.showTimer or all.timerAll) and Data.Timed(def)) or false
+    return opt.showIcon or all.iconAll or opt.showName or ((opt.showTimer or all.timerAll) and Data.Timed(def))
+        or a.info.hintStance ~= nil
 end
 local function arrange()
     local n = 0
@@ -283,7 +285,7 @@ local function arrange()
     for pass = 1, 2 do
         for _, def in ipairs(Data.ALERTS) do
             local a = alerts[def.key]
-            if up(a) and (a.info.veiled ~= nil) == (pass == 2) and a.style and a.style.freeDetails and centred(a) and detailed(def) then
+            if up(a) and (a.info.veiled ~= nil) == (pass == 2) and a.style and a.style.freeDetails and centred(a) and detailed(def, a) then
                 local row = rows[a.style.underGems and "under" or "centre"]
                 row[#row + 1] = a
                 if pass == 1 then row.n = #row end
@@ -335,8 +337,10 @@ function Alerts:OnAlert(key, shown, info)
         a.sounded = true
         ns.Sounds.Play(ns.DB:Alert(key).sound)
     end
-    -- it came, or the game now shows what it hid (or hides it again): the row is counted anew
+    -- it came, the game now shows what it hid (or hides it again), or its stance hint comes or
+    -- goes: the row is counted anew
     local came = a.info == nil or a.appeared or a.info.veiled ~= info.veiled
+        or (a.info.hintStance ~= nil) ~= (info.hintStance ~= nil)
     a.info, a.appeared = info, nil
     if came then arrange() end
 end

@@ -376,4 +376,14 @@ return {
   A:OnAlert("lowHealth", true, { threshold = 35 })                    -- the fight is over, health still low: seen for sure, so in the row
   assert(near(iconAt("execute"), -55) and near(iconAt("lowHealth"), 55))
   A:OnAlert("execute", false); A:OnAlert("lowHealth", false) end},
+{"two stance hints up together stand side by side as the icons do", function()
+  reset(); DB:Alert("revenge").enabled = true
+  for _, k in ipairs({"overpower", "revenge"}) do A:Frame(k); A:Apply(k) end
+  local function hintAt(key) return A:Style(key).hint.calls.SetPoint[4] * DB:Alert(key).size end      -- on screen
+  A:OnAlert("overpower", true, { spellID = 7384, hintStance = 1 }); local alone = hintAt("overpower")
+  A:OnAlert("revenge", true, { spellID = 6572 }); assert(hintAt("overpower") == alone)                 -- no hint, no icon: no place taken
+  A:OnAlert("revenge", true, { spellID = 6572, hintStance = 2 })                                       -- berserker stance: both ask for another
+  assert(math.abs(hintAt("revenge") - hintAt("overpower") - 110) < 1e-6, hintAt("revenge") - hintAt("overpower"))
+  A:OnAlert("revenge", true, { spellID = 6572 }); assert(math.abs(hintAt("overpower") - alone) < 1e-6)  -- into defensive stance: Revenge's hint goes
+  A:OnAlert("overpower", false); A:OnAlert("revenge", false) end},
 }
