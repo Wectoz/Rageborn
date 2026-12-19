@@ -36,6 +36,10 @@ The release workflow takes the section for the version it builds as the release 
 - New Trinkets page under Library, with a tab for Arms, Fury and Protection. It lists the trinkets the top 100 warriors on Warcraft Logs wear on the bosses of Hyjal Summit, the Barrow Deeps and Onyxia, most worn first, and shows how many of them wear each one. Counted on 18 December 2026.
 - Each trinket shows what it gives, and a click shows where it comes from. Trinkets you already own are bright.
 - Seal of the Dawn has its own list for the two undead bosses of Hyjal Summit. Protection has a second list for staying alive, taken from guides, because Warcraft Logs ranks tanks by damage.
+- A profile you export under Profiles is now a short text: a few hundred characters for most setups instead of more than eleven thousand, so most fit in one Discord message. It holds only what you changed from the defaults. Export tells you how long it is, and warns when it is too long for one message.
+- Whatever you left at its default looks, for the friend who imports it, the way their own Rageborn draws it. Everything you set arrives as you set it.
+- Texts exported by older versions still import, and the new short ones import in 0.4.0 and later. Anyone on a version before 0.4.0 should update first.
+- Import no longer needs a name first: without one the new profile is called "Imported", and a name that is already used gets a number. Rageborn then asks whether to use the profile right away.
 
 ## 0.4.2
 
