@@ -9,6 +9,11 @@ local ADDON, ns = ...
 -- and comes back when it ends. In its place is a small bar: the picked alert and where it
 -- is, Reset, Reset all, Undo and Done. A click picks a handle; the arrow keys then nudge it
 -- a step at a time. A drag lands on the screen's centre lines when it comes near them.
+--
+-- The picked alert's look is changed here too, on the alert itself as it stands on the screen:
+-- a panel beside the bar holds its size, opacity, spread, colour, icon, name and timer, and
+-- every change shows at once. The mouse wheel over the picked label sizes its alert. A right
+-- click on a label, or the panel's button, ends move mode on that alert's page of the settings.
 local L = ns.L
 
 local Mover = {}
@@ -21,11 +26,18 @@ local SNAP = 6              -- a drag this near a line lands on it (Shift: where
 local DIM = 0.3             -- the other labels while one is dragged: the alerts behind them show
 local BIG_STEP = 10         -- an arrow key with Shift
 local BAR_W, BAR_H = 470, 100         -- BAR_H: where the client can't measure the help text
+local PANEL_W, PANEL_H = 236, 250
+local SIZE_STEP, SIZE_MIN, SIZE_MAX = 5, 50, 200        -- per cent: a notch of the wheel; the size slider's own ends
+-- What Undo puts back: where an alert and its gems are, and the look the panel changes.
+local KEPT = { "x", "y", "gemX", "gemY", "size", "opacity", "spread", "showIcon", "showName", "showTimer",
+               "tintSigil", "tintPainted", "recolor" }
+-- The tick box beside the colour, by the kind of design: Tint, or Grey for a game piece.
+local TINT = { sigil = "tintSigil", painted = "tintPainted", game = "recolor" }
 local ARROWS = { LEFT = { -1, 0 }, RIGHT = { 1, 0 }, UP = { 0, 1 }, DOWN = { 0, -1 } }
 
 local on, startedTest, reopen = false, false, false
 local handles, gemHandles, watcher = {}, {}, nil
-local bar, guides, picked, before
+local bar, panel, guides, picked, before
 local drag                  -- the drag under way: its handle, where both began, the lines it lands on
 
 local function round(v) return math.floor(v + 0.5) end
@@ -69,14 +81,16 @@ end
 
 -- Puts every handle on its alert: on the piece itself where the design stands beside or above
 -- the character (h.ax, h.ay: how far that is from the alert's own place). No handle may lie on
--- another or under the bar, where it couldn't be grabbed: a handle that would is put under
--- what is in its way, h.dy lower. The handle being dragged is left to the mouse.
+-- another or under the bar or the panel, where it couldn't be grabbed: a handle that would
+-- is put under what is in its way, h.dy lower. The handle being dragged is left to the mouse.
 local function place()
     local spots = {}            -- what is taken: middle x, y from the screen centre, width, height
-    if bar then
-        local x, y = bar:GetCenter()
-        if x then spots[1] = { x - UIParent:GetWidth() / 2, y - UIParent:GetHeight() / 2, BAR_W, bar.h } end
+    local function taken(f, w, h)
+        local x, y = f:GetCenter()
+        if x then spots[#spots + 1] = { x - UIParent:GetWidth() / 2, y - UIParent:GetHeight() / 2, w, h } end
     end
+    if bar then taken(bar, BAR_W, bar.h) end
+    if panel and panel:IsShown() then taken(panel, PANEL_W, PANEL_H) end
     -- y moved past whatever is in the way at x: downwards (dir -1) or upwards (1).
     local function clear(w, x, y, dir)
         local again = true
@@ -130,6 +144,15 @@ local function place()
     end
     if picked and not picked:IsShown() then Mover:Pick(nil) end      -- its alert was switched off meanwhile
     if bar then bar.Refresh() end
+    if panel then panel.Refresh() end
+end
+
+-- A change to an alert's look, shown at once: the alert is drawn again, and its label follows
+-- the piece (a bigger or wider alert stands further out).
+local function look(key)
+    ns.Alerts:Apply(key)
+    ns.Engine:Refresh()
+    place()
 end
 
 -- The line nearest to v among these, if one is within reach.
@@ -255,11 +278,15 @@ local function handle(key, gems)
     function h.Paint(hot)
         h.edge(picked == h and UI.C.ember or hot and UI.C.ink or UI.C.rule)
         h:SetFrameLevel(picked == h and 30 or 20)       -- the picked one is drawn over its neighbours
+        -- the wheel sizes the picked alert only: over any other label it still zooms the camera
+        h:EnableMouseWheel(picked == h and not h.gems)
     end
     h.Paint(false)
     h:SetScript("OnEnter", function(self) self.Paint(true) end)
     h:SetScript("OnLeave", function(self) self.Paint(false) end)
     h:SetScript("OnMouseDown", function(self) Mover:Pick(self) end)
+    h:SetScript("OnMouseUp", function(self, button) if button == "RightButton" then Mover:Settings(self.key) end end)
+    h:SetScript("OnMouseWheel", function(self, notches) if picked == self then Mover:Resize(notches) end end)
     h:SetScript("OnDragStart", function(self)
         Mover:Pick(self)
         grab(self)
@@ -270,21 +297,33 @@ local function handle(key, gems)
     return h
 end
 
--- The positions as they are now, for Undo. Kept with the profile they are of: another
--- profile (or the same one reset) starts its own.
+-- Every alert's place and look as they are now, for Undo. Kept with the profile they are of:
+-- another profile (or the same one reset) starts its own.
 local function remember()
     before = { profile = ns.DB:Profile(), at = {} }
     for _, def in ipairs(ns.Data.ALERTS) do
         local opt = ns.DB:Alert(def.key)
-        before.at[def.key] = { opt.x, opt.y, opt.gemX, opt.gemY }
+        local was = { colors = {} }
+        for _, name in ipairs(KEPT) do was[name] = opt[name] end
+        for family, c in pairs(type(opt.colors) == "table" and opt.colors or {}) do
+            if type(c) == "table" then was.colors[family] = { c.r, c.g, c.b } end
+        end
+        before.at[def.key] = was
     end
 end
 
+-- Whether anything Undo would put back has changed since move mode began.
 local function moved()
     if not before then return false end
     for key, was in pairs(before.at) do
         local opt = ns.DB:Alert(key)
-        if opt.x ~= was[1] or opt.y ~= was[2] or opt.gemX ~= was[3] or opt.gemY ~= was[4] then return true end
+        for _, name in ipairs(KEPT) do
+            if opt[name] ~= was[name] then return true end
+        end
+        for family, c in pairs(was.colors) do
+            local now = type(opt.colors) == "table" and opt.colors[family]
+            if type(now) ~= "table" or now.r ~= c[1] or now.g ~= c[2] or now.b ~= c[3] then return true end
+        end
     end
     return false
 end
@@ -411,6 +450,112 @@ local function buildBar()
     end
 end
 
+-- The picked alert's look, beside the bar: what the settings window's page for the alert has
+-- under Appearance, with the alert itself in view. It is up while an alert is picked.
+local function buildPanel()
+    local UI = ns.Options.UI
+    local C = UI.C
+    panel = CreateFrame("Frame", "RagebornMovePanel", UIParent)
+    panel:SetSize(PANEL_W, PANEL_H)
+    panel:SetPoint("TOPLEFT", UIParent, "TOP", BAR_W / 2 + 8, -12)
+    panel:SetFrameStrata("DIALOG")
+    panel:SetClampedToScreen(true)
+    panel:SetMovable(true)
+    panel:EnableMouse(true)     -- a click between its controls is not a click on the world behind it
+    panel:Hide()
+    UI.Fill(panel, C.body)
+    UI.Border(panel, C.rule)
+
+    local strip = CreateFrame("Frame", nil, panel)
+    UI.At(strip, panel, 1, 1, PANEL_W - 2, 25)
+    UI.Fill(strip, C.bar)
+    strip:EnableMouse(true)
+    strip:RegisterForDrag("LeftButton")
+    strip:SetScript("OnDragStart", function() panel:StartMoving() end)
+    strip:SetScript("OnDragStop", function() panel:StopMovingOrSizing(); place() end)   -- a handle it now covers steps out
+    local title = UI.Text(strip, 14, C.ink, true)
+    title:SetPoint("LEFT", strip, "LEFT", 10, 0)
+    title:SetPoint("RIGHT", strip, "RIGHT", -30, 0)
+    title:SetWordWrap(false)
+    -- the cross puts the panel away: no alert is picked then
+    local close = CreateFrame("Button", nil, strip)
+    close:SetSize(25, 25)
+    close:SetPoint("RIGHT", strip, "RIGHT", 0, 0)
+    local cross = UI.Mark(close, "cross", 12, C.ink)
+    cross:SetPoint("CENTER", close, "CENTER", 0, 0)
+    close:SetScript("OnEnter", function() cross:SetVertexColor(C.ember[1], C.ember[2], C.ember[3], 1) end)
+    close:SetScript("OnLeave", function() cross:SetVertexColor(C.ink[1], C.ink[2], C.ink[3], 1) end)
+    close:SetScript("OnClick", function() Mover:Pick(nil) end)
+
+    -- (asked only while an alert is picked: the panel is away otherwise)
+    local function opt() return ns.DB:Alert(picked.key) end
+    local function style() return ns.Styles.Get(ns.Styles.Resolve(opt().style)) end
+    local function everywhere(name) return ns.DB:Profile()[name] == true end      -- "on every alert", from General
+    local function percent(name)
+        return function() return picked and (opt()[name] or 1) * 100 or 100 end,
+               function(v) if picked then opt()[name] = v / 100; look(picked.key) end end
+    end
+    local function flag(name, get)
+        return get or function() return picked ~= nil and opt()[name] == true end,
+               function(v) if picked then opt()[name] = v; look(picked.key) end end
+    end
+    local controls = {}
+    local function add(control) controls[#controls + 1] = control; return control end
+
+    add(UI.Slider(panel, 12, 36, PANEL_W - 24, L.OPT_SIZE, 50, 200, 5, "%d%%", percent("size")))
+    add(UI.Slider(panel, 12, 74, PANEL_W - 24, L.OPT_OPACITY, 0, 100, 5, "%d%%", percent("opacity")))
+    local spread = add(UI.Slider(panel, 12, 112, PANEL_W - 24, L.OPT_SPREAD, 50, 200, 5, "%d%%", percent("spread")))
+
+    -- The colour of the kind of design the alert is drawn in, as on its page. A painted piece
+    -- or a sigil keeps its own colours until one is picked on the wheel: picking ticks Tint,
+    -- cancelling the wheel puts Tint back as it was. The wheel stays open while another alert
+    -- is picked, or move mode ends: it goes on changing the alert it was opened on.
+    local function colour() return opt().colors[style().family] or opt().colors.shape end
+    local open
+    local swatch = add(UI.Swatch(panel, 12, 152, L.OPT_COLOUR,
+        function() return picked and colour() or { r = 1, g = 1, b = 1 } end,
+        function(r, g, b, cancelled)
+            if not open then return end
+            local c = open.colour
+            if open.tints then open.opt[open.field] = not cancelled or open.tint end
+            c.r, c.g, c.b = r, g, b
+            look(open.key)
+            if not on and ns.Options:IsOpen() then ns.Options:Refresh() end      -- the window is back: its page shows the colour too
+        end))
+    function swatch.onOpen()
+        local family = style().family
+        open = { key = picked.key, opt = opt(), colour = colour(), field = TINT[family], tint = opt()[TINT[family]],
+                 tints = family == "painted" or family == "sigil" }
+    end
+    local tint = add(UI.Check(panel, 108, 152, PANEL_W - 120, L.OPT_TINT,
+        function() local name = picked and TINT[style().family]; return name ~= nil and opt()[name] == true end,
+        function(v) local name = picked and TINT[style().family]; if name then opt()[name] = v; look(picked.key) end end))
+
+    -- icon and timer: the alert's own choice, unless General shows them on every alert; no
+    -- timer where there is no time to count (Execute, low health)
+    local function timed() return ns.Data.Timed(ns.Data.BY_KEY[picked.key]) end
+    local icon = add(UI.Check(panel, 12, 182, 70, L.OPT_ICON,
+        flag("showIcon", function() return picked ~= nil and (everywhere("iconAll") or opt().showIcon == true) end)))
+    add(UI.Check(panel, 86, 182, 70, L.OPT_NAME, flag("showName")))
+    local timer = add(UI.Check(panel, 160, 182, 64, L.OPT_TIMER,
+        flag("showTimer", function() return picked ~= nil and timed() and (everywhere("timerAll") or opt().showTimer == true) end)))
+
+    -- everything else about the alert is on its page of the settings window
+    UI.Button(panel, 12, 214, PANEL_W - 24, L.MOVE_ALL_SETTINGS, function() Mover:Settings() end)
+
+    function panel.Refresh()
+        if not picked then return end
+        local st = style()
+        title:SetText(ns.Alerts:Name(picked.key))
+        tint.text:SetText(st.family == "game" and L.OPT_GREY or L.OPT_TINT)
+        for _, control in ipairs(controls) do control.Refresh() end
+        spread.Able(ns.Styles.Sided(st, picked.key) or st.canPlace == true)     -- a design with sides, or one that can be placed
+        tint.Able(TINT[st.family] ~= nil)       -- a plain shape always takes the colour
+        icon.Able(not everywhere("iconAll"))
+        timer.Able(not everywhere("timerAll") and timed())
+    end
+end
+
 local function build()
     if not watcher then
         watcher = CreateFrame("Frame")
@@ -425,6 +570,7 @@ local function build()
         end)
         buildGuides()
         buildBar()
+        buildPanel()
     end
     for _, def in ipairs(ns.Data.ALERTS) do
         handles[def.key] = handles[def.key] or handle(def.key)
@@ -439,14 +585,16 @@ function Mover:IsOn() return on end
 -- Which alerts can be moved changed (the settings' "Only spells I know"): the handles follow.
 function Mover:Refresh() if on then place() end end
 
--- Picks the handle the bar and the arrow keys are about; nil picks none.
+-- Picks the handle the bar, the panel and the arrow keys are about; nil picks none. The
+-- panel comes with the pick and goes with it: a handle where it now stands steps out.
 function Mover:Pick(h)
     if drag or h == picked then return end      -- the one in the hand stays the picked one
     local was = picked
     picked = h
     if was then was.Paint(false) end
     if h then h.Paint(false) end
-    if bar then bar.Refresh() end
+    if panel then panel:SetShown(on and h ~= nil) end
+    if bar then place() end
 end
 
 -- The picked handle's alert key and whether it is the gems' handle, or nil.
@@ -481,6 +629,28 @@ function Mover:Nudge(dx, dy)
     end
     ns.Alerts:Apply(picked.key)
     place()
+end
+
+-- The mouse wheel over the picked label: its alert a step bigger or smaller for every notch,
+-- within what the size slider allows.
+function Mover:Resize(notches)
+    if drag or not (on and picked) or picked.gems or type(notches) ~= "number" then return end
+    local opt = ns.DB:Alert(picked.key)
+    -- in whole per cent on the slider's steps, so the wheel and the slider save the same numbers
+    local size = (round((opt.size or 1) * 100 / SIZE_STEP) + notches) * SIZE_STEP
+    size = math.max(SIZE_MIN, math.min(SIZE_MAX, size)) / 100
+    if size == opt.size then return end
+    opt.size = size
+    look(picked.key)
+end
+
+-- Ends move mode on the alert's page of the settings window: the picked alert's, or key's
+-- (a right click on its label). What was moved or changed stays.
+function Mover:Settings(key)
+    key = key or (picked and picked.key)
+    if drag or not (on and key) then return end
+    ns.Options:Open()           -- ends move mode first: the two are never up together
+    ns.Options:Select("alert", key)
 end
 
 -- key: the alert whose handle starts out picked (the alert page's Move button).
@@ -537,13 +707,20 @@ function Mover:Finish(why)
     if why == "escape" and C_Timer and C_Timer.After then C_Timer.After(0, open) else open() end
 end
 
--- Puts back where everything was when move mode began.
+-- Puts back where everything was, and how it looked, when move mode began.
 function Mover:Undo()
     if drag or not (on and before and before.profile == ns.DB:Profile()) then return end
     for key, was in pairs(before.at) do
         local opt = ns.DB:Alert(key)
-        opt.x, opt.y, opt.gemX, opt.gemY = was[1], was[2], was[3], was[4]
+        for _, name in ipairs(KEPT) do opt[name] = was[name] end
+        if type(opt.colors) ~= "table" then opt.colors = {} end
+        for family, c in pairs(was.colors) do
+            local now = opt.colors[family]      -- the table itself stays: an open colour wheel holds it
+            if type(now) ~= "table" then now = {}; opt.colors[family] = now end
+            now.r, now.g, now.b = c[1], c[2], c[3]
+        end
     end
+    ns.Engine:Refresh()
     applyAll()
 end
 

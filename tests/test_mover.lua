@@ -18,7 +18,8 @@ IsMouseButtonDown = function() return false end
 StaticPopupDialogs = {}
 StaticPopup_Show = function() end
 ACCEPT, CANCEL = "Accept", "Cancel"
-ColorPickerFrame = { SetupColorPickerAndShow = function() end, GetColorRGB = function() return 1, 1, 1 end }
+local wheel                     -- what the colour wheel was last opened with
+ColorPickerFrame = { SetupColorPickerAndShow = function(_, info) wheel = info end, GetColorRGB = function() return 0.2, 0.4, 0.6 end }
 UISpecialFrames = {}
 local shiftDown, typingIn = false, nil
 IsShiftKeyDown = function() return shiftDown end
@@ -95,8 +96,43 @@ local function ears(of)
 end
 -- a key goes down: true when it went on to the game
 local function key(k) local e = ears(); e.scripts.OnKeyDown(e, k); return e.passes end
+-- the panel with the picked alert's look, and what is on it
+local function panel()
+  for _, w in ipairs(made) do if w.name == "RagebornMovePanel" then return w end end
+end
+local function slider(caption)
+  for _, w in ipairs(made) do
+    if w.parent == panel() and rawget(w, "slider") and w.texts[1].calls.SetText[1] == caption then return w end
+  end
+end
+local function slide(caption, v) local f = assert(slider(caption), caption); f.slider.scripts.OnValueChanged(f.slider, v) end
+local function able(caption) return slider(caption).slider.calls.SetEnabled[1] end
+local function tick(label)
+  for _, w in ipairs(made) do
+    if w.parent == panel() and rawget(w, "tick") and w.text.calls.SetText[1] == label then return w end
+  end
+end
+local function ticked(label) return assert(tick(label), label).tick.shown == true end
+local function swatch()
+  for _, w in ipairs(made) do
+    if w.parent == panel() and w.kind == "Button" and not rawget(w, "tick") and not rawget(w, "text") then return w end
+  end
+end
+local function title()
+  for _, w in ipairs(made) do
+    if w.parent == panel() and w.scripts.OnDragStop then return w.texts[1].calls.SetText[1], w end
+  end
+end
+local function cross() local _, strip = title(); for _, w in ipairs(made) do if w.parent == strip and w.kind == "Button" then return w end end end
+-- the alert whose page the settings window is on
+local function page()
+  for _, w in ipairs(made) do
+    local t = rawget(w, "title")
+    if type(t) == "table" and Layout.shown(w) and t.calls.SetText then return t.calls.SetText[1] end
+  end
+end
 local function reset()
-  M:Finish(); O:Close(); combat, shiftDown, typingIn, knows, said = false, false, nil, {}, nil
+  M:Finish(); O:Close(); combat, shiftDown, typingIn, knows, said, wheel = false, false, nil, {}, nil, nil
   RagebornDB = nil; DB:Init("Bob-Realm"); DB:ApplyPreset("standard"); E:Reset(); E:Refresh()
 end
 
@@ -489,6 +525,142 @@ return {
   assert(button(L.MOVE_UNDO, bar()).on == false)
   M:Undo(); assert(DB:Alert("execute").x == 0)
   drag(h.execute, 100, 100); M:Undo(); assert(DB:Alert("execute").x == 0 and DB:Alert("execute").y == 0) end},
+{"a click on a label brings its alert's look up beside the bar; the cross puts it away; nothing covers anything", function()
+  reset(); M:Toggle(true); local h, p = handles(), panel()
+  assert(p and p.shown == false and M:Picked() == nil)                 -- nothing picked: no panel
+  h.execute.scripts.OnMouseDown(h.execute)
+  assert(p.shown == true and title() == ns.Alerts:Name("execute"))
+  local lines, looked = Layout.blocked(made); assert(#lines == 0 and looked > 15, table.concat(lines, "\n"))
+  local pl, _, pr = Layout.rect(p); local _, _, br = Layout.rect(bar()); assert(pl >= br and pr <= SW)      -- beside the bar, on the screen
+  h.revenge.scripts.OnMouseDown(h.revenge); assert(p.shown == true and title() == ns.Alerts:Name("revenge"))
+  local x = cross(); x.scripts.OnClick(x); assert(p.shown == false and M:Picked() == nil and M:IsOn())
+  h.execute.scripts.OnMouseDown(h.execute); M:Finish(); assert(p.shown == false) end},
+{"Move on an alert's page begins with that alert's look up", function()
+  reset(); O:Open(); O:Select("alert", "overpower")
+  local move = assert(button(L.OPT_MOVE)); move.scripts.OnClick(move)
+  assert(M:IsOn() and panel().shown == true and title() == ns.Alerts:Name("overpower")) end},
+{"the panel's sliders change the alert at once, and its label follows the piece", function()
+  reset(); local o = DB:Alert("execute"); o.style, o.side, o.spread, o.size = "arcs", "left", 1, 1
+  ns.Alerts:Apply("execute"); M:Toggle(true); local h = handles().execute
+  h.scripts.OnMouseDown(h); assert(h.ax == -70)
+  slide(L.OPT_SIZE, 150); assert(o.size == 1.5 and h.ax == -105, h.ax)
+  slide(L.OPT_SPREAD, 200); assert(o.spread == 2 and h.ax == -210, h.ax)
+  local x = centre(h); assert(x == o.x - 210)
+  slide(L.OPT_OPACITY, 40); assert(o.opacity == 0.4)
+  assert(o.x == 0 and o.y == 0)                                          -- the alert's own place is as it was
+  local f = slider(L.OPT_SIZE); assert(f.texts[2].calls.SetText[1] == "150%") end},
+{"what does not apply to the picked alert's design is greyed: Spread, Tint, Timer, and Icon when General shows it everywhere", function()
+  reset(); local e, r = DB:Alert("execute"), DB:Alert("revenge")
+  e.style, r.style = "square", "arcs"; ns.Alerts:Apply("execute"); ns.Alerts:Apply("revenge")
+  M:Toggle(true); local h = handles()
+  h.execute.scripts.OnMouseDown(h.execute)
+  assert(able(L.OPT_SPREAD) == false and tick(L.OPT_TINT).on == false and tick(L.OPT_TIMER).on == false)       -- Execute: no time to count
+  assert(tick(L.OPT_ICON).on == true and ticked(L.OPT_ICON) == (e.showIcon == true))
+  h.revenge.scripts.OnMouseDown(h.revenge)
+  assert(able(L.OPT_SPREAD) == true and tick(L.OPT_TIMER).on == true)
+  DB:Profile().iconAll = true; M:Refresh()
+  assert(tick(L.OPT_ICON).on == false and ticked(L.OPT_ICON)) end},
+{"a game piece has Grey where the others have Tint, and both are the alert's own setting", function()
+  reset(); local o = DB:Alert("overpower"); assert(o.style == "gameArt")
+  M:Toggle(true, "overpower")
+  local grey = assert(tick(L.OPT_GREY)); assert(tick(L.OPT_TINT) == nil and grey.on == true and ticked(L.OPT_GREY) == (o.recolor == true))
+  local was = o.recolor; grey.scripts.OnClick(grey); assert(o.recolor == not was and ticked(L.OPT_GREY) == o.recolor)
+  o.style = "sigil:overpower"; ns.Alerts:Apply("overpower"); M:Refresh()
+  local tint = assert(tick(L.OPT_TINT)); assert(tint == grey and not ticked(L.OPT_TINT))
+  tint.scripts.OnClick(tint); assert(o.tintSigil == true and o.recolor == not was) end},
+{"icon, name and timer are ticked on the alert itself", function()
+  reset(); M:Toggle(true, "revenge"); local o = DB:Alert("revenge")
+  local icon, name, timer = o.showIcon, o.showName, o.showTimer
+  for _, label in ipairs({ L.OPT_ICON, L.OPT_NAME, L.OPT_TIMER }) do local t = tick(label); t.scripts.OnClick(t) end
+  assert(o.showIcon == not icon and o.showName == not name and o.showTimer == not timer)
+  assert(ticked(L.OPT_NAME) == o.showName and ticked(L.OPT_TIMER) == o.showTimer) end},
+{"the colour wheel colours the kind of design the alert wears; a sigil is tinted by the pick, and Cancel puts both back", function()
+  reset(); local o = DB:Alert("execute"); o.style = "sigil:execute"; ns.Alerts:Apply("execute")
+  local g, shape = o.colors.sigil.g, o.colors.shape.r
+  M:Toggle(true, "execute"); local s = swatch(); s.scripts.OnClick(s)
+  assert(wheel and wheel.r == o.colors.sigil.r)
+  wheel.swatchFunc(); assert(o.colors.sigil.r == 0.2 and o.colors.sigil.b == 0.6 and o.tintSigil == true and ticked(L.OPT_TINT))
+  assert(o.colors.shape.r == shape)                                      -- the other kinds keep theirs
+  wheel.cancelFunc(); assert(o.colors.sigil.g == g and o.tintSigil == false and not ticked(L.OPT_TINT)) end},
+{"the wheel goes on colouring the alert it was opened on: another alert picked, and move mode over", function()
+  reset(); local e, r = DB:Alert("execute"), DB:Alert("revenge")
+  e.style, r.style = "square", "square"; ns.Alerts:Apply("execute"); ns.Alerts:Apply("revenge")
+  local rr, grey = r.colors.shape.r, e.recolor
+  M:Toggle(true, "execute"); local s, h = swatch(), handles(); s.scripts.OnClick(s)
+  h.revenge.scripts.OnMouseDown(h.revenge)
+  wheel.swatchFunc(); assert(e.colors.shape.r == 0.2 and r.colors.shape.r == rr and e.recolor == grey)        -- a shape has no Tint to tick
+  M:Finish(); O:Open(); O:Select("alert", "execute")
+  local was = e.colors.shape.g; wheel.cancelFunc(); assert(e.colors.shape.g ~= was and r.colors.shape.r == rr and O:IsOpen() and not M:IsOn()) end},
+{"the mouse wheel over the picked label sizes its alert, a step a notch, within the slider's ends; no other label takes the wheel", function()
+  reset(); M:Toggle(true); local h = handles(); local o = DB:Alert("execute"); o.size = 1
+  assert(not h.execute.wheel and not h.revenge.wheel)
+  h.execute.scripts.OnMouseDown(h.execute); assert(h.execute.wheel == true and not h.revenge.wheel)
+  h.execute.scripts.OnMouseWheel(h.execute, 1); assert(math.abs(o.size - 1.05) < 1e-9, o.size)
+  h.execute.scripts.OnMouseWheel(h.execute, -3); assert(math.abs(o.size - 0.9) < 1e-9, o.size)
+  assert(slider(L.OPT_SIZE).texts[2].calls.SetText[1] == "90%")
+  for _ = 1, 40 do h.execute.scripts.OnMouseWheel(h.execute, 1) end; assert(o.size == 2)
+  for _ = 1, 40 do h.execute.scripts.OnMouseWheel(h.execute, -1) end; assert(o.size == 0.5)
+  local r = DB:Alert("revenge").size; h.revenge.scripts.OnMouseWheel(h.revenge, 1); assert(DB:Alert("revenge").size == r)     -- not the picked one
+  h.revenge.scripts.OnMouseDown(h.revenge); assert(h.revenge.wheel == true and h.execute.wheel == false)
+  local g = h["goreDrinker#gems"]; g.scripts.OnMouseDown(g); local gs = DB:Alert("goreDrinker").size
+  assert(not g.wheel); M:Resize(1); assert(DB:Alert("goreDrinker").size == gs)                 -- the gems' label sizes nothing
+  M:Finish(); M:Resize(1); assert(o.size == 0.5) end},
+{"Undo puts back the look as well as the place: size, opacity, colour, Tint, icon", function()
+  reset(); local o = DB:Alert("execute"); o.style = "sigil:execute"; ns.Alerts:Apply("execute")
+  local size, opacity, r, icon = o.size, o.opacity, o.colors.sigil.r, o.showIcon
+  local colour = o.colors.sigil
+  M:Toggle(true, "execute"); local undo = button(L.MOVE_UNDO, bar()); assert(undo.on == false)
+  slide(L.OPT_SIZE, 180); assert(undo.on == true)
+  slide(L.OPT_OPACITY, 30); local s = swatch(); s.scripts.OnClick(s); wheel.swatchFunc()
+  local t = tick(L.OPT_ICON); t.scripts.OnClick(t)
+  drag(handles().execute, 120, 80)
+  assert(o.size == 1.8 and o.opacity == 0.3 and o.colors.sigil.r == 0.2 and o.tintSigil == true and o.showIcon == not icon and o.x == 120)
+  click(L.MOVE_UNDO)
+  assert(o.size == size and o.opacity == opacity and o.colors.sigil.r == r and o.tintSigil == false and o.showIcon == icon and o.x == 0 and o.y == 0)
+  assert(o.colors.sigil == colour and undo.on == false)                    -- the same table: an open wheel still holds it
+  assert(slider(L.OPT_SIZE).texts[2].calls.SetText[1] == ("%d%%"):format(size * 100)) end},
+{"a right click on a label, or the panel's button, ends move mode on that alert's page of the settings", function()
+  reset(); M:Toggle(true); local h = handles()
+  h.revenge.scripts.OnMouseDown(h.revenge, "RightButton"); h.revenge.scripts.OnMouseUp(h.revenge, "RightButton")
+  assert(not M:IsOn() and O:IsOpen() and page() == ns.Alerts:Name("revenge"), tostring(page()))
+  M:Toggle(true); h.execute.scripts.OnMouseDown(h.execute, "LeftButton"); h.execute.scripts.OnMouseUp(h.execute, "LeftButton")
+  assert(M:IsOn() and not O:IsOpen())                                    -- a plain click only picks
+  slide(L.OPT_SIZE, 150)
+  local all = assert(button(L.MOVE_ALL_SETTINGS, panel())); all.scripts.OnClick(all)
+  assert(not M:IsOn() and O:IsOpen() and page() == ns.Alerts:Name("execute") and DB:Alert("execute").size == 1.5)
+  O:Close(); M:Settings("execute"); assert(not O:IsOpen())               -- move mode is over: nothing to end
+  M:Toggle(true); hold(h.execute, 50, 50); M:Settings("execute"); assert(M:IsOn() and not O:IsOpen())      -- not with a label in the hand
+  h.execute.scripts.OnDragStop(h.execute) end},
+{"on a small screen the panel stays on it, and a label where the panel stands steps out", function()
+  reset(); SW, SH = 1366, 768; Layout.screen(SW, SH)
+  local ok, err = pcall(function()
+    local o = DB:Alert("execute"); o.style, o.x, o.y = "square", 380, 250; ns.Alerts:Apply("execute")
+    M:Toggle(true); local h, p = handles(), panel()
+    local x0, y0 = centre(h.execute); assert(x0 == 380 and y0 == 250 - h.execute.dy)
+    h.execute.scripts.OnMouseDown(h.execute)                              -- the panel comes up over where the label was
+    local l, b, r, t = Layout.rect(p); assert(l >= 0 and r <= SW and t <= SH and b >= 0)
+    local x, y = centre(h.execute); local hl, hb, hr, ht = Layout.rect(h.execute)
+    assert(hr <= l or hl >= r or ht <= b or hb >= t, "the label is under the panel")
+    assert(x == 380 and y < y0 and DB:Alert("execute").y == 250)          -- under the panel; the alert has not moved
+    local lines, looked = Layout.blocked(made); assert(#lines == 0 and looked > 15, table.concat(lines, "\n"))
+    local _, strip = title()
+    strip.scripts.OnDragStart(strip); p:ClearAllPoints(); p:SetPoint("CENTER", UIParent, "CENTER", -300, 0); strip.scripts.OnDragStop(strip)
+    lines = Layout.blocked(made); assert(#lines == 0, table.concat(lines, "\n"))       -- dragged onto other labels: they step out
+    local x1, y1 = centre(h.execute); assert(x1 == 380 and y1 == y0)      -- and this one is back on its alert
+    p:ClearAllPoints(); p:SetPoint("TOPLEFT", UIParent, "TOP", 243, -12)
+  end)
+  M:Finish(); SW, SH = 1920, 1080; Layout.screen(SW, SH); assert(ok, err) end},
+{"the picked alert switched off, or another profile: the panel goes, or shows the new profile's look", function()
+  reset(); assert(DB:Create("Other", nil, "standard")); M:Toggle(true, "execute")
+  slide(L.OPT_SIZE, 150); assert(DB:Use("Other"))
+  assert(panel().shown == true and slider(L.OPT_SIZE).texts[2].calls.SetText[1] == ("%d%%"):format(DB:Alert("execute").size * 100))
+  assert(DB:Alert("execute").size ~= 1.5 and button(L.MOVE_UNDO, bar()).on == false)
+  DB:Alert("execute").enabled = false; M:Refresh(); assert(panel().shown == false and M:Picked() == nil)
+  M:Finish(); assert(DB:Use("Bob-Realm")); assert(DB:Alert("execute").size == 1.5); DB:Delete("Other") end},
+{"a fight ends move mode with the panel; what was changed stays", function()
+  reset(); M:Toggle(true, "execute"); slide(L.OPT_SIZE, 150)
+  combat = true; M:Finish("combat"); combat = false
+  assert(panel().shown == false and DB:Alert("execute").size == 1.5) end},
 {"a client that can't pass keys on to the game gets none taken from it", function()
   reset()
   CreateFrame = function(kind, name, parent)

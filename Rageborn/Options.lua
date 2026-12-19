@@ -505,6 +505,9 @@ local function Swatch(parent, x, y, label, get, set)
     return b
 end
 
+-- (move mode's panel changes an alert's look with the same controls as the alert's page)
+Options.UI.Mark, Options.UI.Check, Options.UI.Slider, Options.UI.Swatch = Mark, Check, Slider, Swatch
+
 local function Input(parent, x, y, w)
     local e = wheel(CreateFrame("EditBox", nil, parent), parent)
     At(e, parent, x, y, w, 26)
