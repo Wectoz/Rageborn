@@ -467,7 +467,7 @@ local function Dropdown(parent, x, y, w, items, get, set)
 end
 
 -- get() -> {r, g, b}; set(r, g, b, cancelled). Opens the game's colour wheel; cancel restores.
--- b.onOpen, when set, runs as the wheel opens.
+-- b.onOpen may return a token for this opening alone.
 local function Swatch(parent, x, y, label, get, set)
     local b = wheel(CreateFrame("Button", nil, parent), parent)
     At(b, parent, x, y, 80, 26)
@@ -483,15 +483,15 @@ local function Swatch(parent, x, y, label, get, set)
     b:SetScript("OnLeave", function() edge(b.on and C.secondary or C.rule) end)
     b:SetScript("OnClick", function()
         if not (b.on and ColorPickerFrame and ColorPickerFrame.SetupColorPickerAndShow) then return end
-        if b.onOpen then b.onOpen() end
+        local token = rawget(b, "onOpen") and b.onOpen()
         local c = get()
         local r0, g0, b0 = c.r, c.g, c.b
         ColorPickerFrame:SetupColorPickerAndShow({
-            r = r0, g = g0, b = b0, hasOpacity = false,
+            r = r0, g = g0, b = b0, hasOpacity = false, extraInfo = token,
             -- c: the colour the wheel was opened on, for a setter that would otherwise look it up
             -- afresh (another alert's page may be open by then)
-            swatchFunc = function() local r, g, bl = ColorPickerFrame:GetColorRGB(); set(r, g, bl, false, c) end,
-            cancelFunc = function() set(r0, g0, b0, true, c) end,
+            swatchFunc = function() local r, g, bl = ColorPickerFrame:GetColorRGB(); set(r, g, bl, false, c, token) end,
+            cancelFunc = function() set(r0, g0, b0, true, c, token) end,
         })
     end)
     function b.Refresh() local c = get(); colour:SetColorTexture(c.r, c.g, c.b, 1) end
@@ -967,7 +967,7 @@ local function BuildAlert()
         end, field("side")), sided)
     when(Slider(p, 200, 280, 150, L.OPT_SIZE, 50, 200, 5, "%d%%", percent("size")),
         function() return style().key ~= "vignette" end)
-    p.Add(Slider(p, 370, 280, 150, L.OPT_OPACITY, 0, 100, 5, "%d%%", percent("opacity")))
+    p.Add(Slider(p, 370, 280, 150, L.OPT_OPACITY, 0, 100, 1, "%d%%", percent("opacity")))
     -- (a design that can be placed spreads above the character as well)
     when(Slider(p, 200, 316, 150, L.OPT_SPREAD, 50, 200, 5, "%d%%", percent("spread")),
         function() return sided() or style().canPlace == true end)

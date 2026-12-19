@@ -69,6 +69,7 @@ L.MOVE_RESET = "Reset"
 L.MOVE_RESET_ALL = "Reset all"
 L.MOVE_UNDO = "Undo"
 L.MOVE_DONE = "Done"
+L.MOVE_REVERT_LOOK = "Revert look"
 L.MOVE_ALL_SETTINGS = "All settings"
 L.MOVE_STACKS = "%s: charges"
 
