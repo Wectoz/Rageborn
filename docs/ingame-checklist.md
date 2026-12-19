@@ -38,6 +38,30 @@ Drawn outside the game in `docs/ui/mock_move_mode.png` (`tools/move_mock.py`). T
 - [ ] Drag a label to the very bottom of the screen and the bar over it: the label steps above the bar and can still be grabbed.
 - [ ] The bar itself can be dragged by its red strip; labels it lands on step out from under it.
 
+### Changing an alert's look while moving (unseen in the client)
+
+Drawn outside the game in `docs/ui/mock_move_edit.png` (`python3 tools/move_mock.py OUT.png edit`).
+
+- [ ] Click a label: a panel with the alert's name comes up beside the bar, with Size, Opacity, Spread, Colour, Tint (Grey on a game piece), Icon, Name and Timer. Nothing of it lies on the bar or on a label.
+- [ ] On a narrow screen, move the bar before picking a label. The panel opens to its right if it fits, then to its left, otherwise below it. A panel you drag stays put until move mode ends.
+- [ ] Drag Size, Opacity and Spread: the alert on the screen changes while the slider moves, and its label stays on the piece.
+- [ ] Opacity changes by 1% both here and on the alert's settings page. Size and Spread still change by 5%.
+- [ ] Tick Icon, Name and Timer on Revenge. Each appears on the alert straight away.
+- [ ] Switch profiles while holding a slider. Moving it again before letting go leaves the new profile alone.
+- [ ] What does not apply is greyed: Spread on a design without sides, Tint on a plain shape, Timer on Execute.
+- [ ] Colour opens the colour wheel over the panel; the alert takes the colour as you pick. Cancel puts it back. **Escape with the wheel open closes the wheel only**, and move mode goes on (if it ends move mode too, write it here).
+- [ ] Pick a colour on painted art, then click another label. The wheel closes and the previous colour and Tint return.
+- [ ] End move mode with the colour wheel open, then try again by entering combat. The wheel closes and the latest colour stays.
+- [ ] Switch profiles with the colour wheel open. The wheel closes and cannot change either profile afterwards.
+- [ ] The mouse wheel over the picked label makes its alert bigger and smaller; over any other label, and anywhere else, it still zooms the camera.
+- [ ] Scroll several notches over Overpower. The art resizes at once and the label stays under the mouse until about a quarter of a second after you stop.
+- [ ] The cross on the panel puts it away and no label is picked. The panel can be dragged by its red strip; labels it lands on step out.
+- [ ] **Undo** on the bar puts back size, opacity, colour and the tick boxes as well as the places.
+- [ ] **Revert look** stays grey until you change the picked alert's look. It restores just that look and leaves every position and the other alerts alone.
+- [ ] A right click on a label, and **All settings** on the panel, end move mode and open the settings window on that alert's page.
+- [ ] Press the right mouse button on another label and release it off the label. The pick stays the same and settings stay closed.
+- [ ] Get attacked with the panel up, also with a slider in the hand: move mode ends, the panel goes, nothing in the taint log.
+
 ## Animated button effects (unseen in the client)
 
 Drawn and checked outside the game only (`tools/fx_sheet.py`). The first thing to find out is whether the client plays a flipbook from an addon's own file at all.

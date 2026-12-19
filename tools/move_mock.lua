@@ -1,9 +1,11 @@
--- lua5.1 tools/move_mock.lua : where move mode puts its labels for the standard preset, one
--- line per label, for tools/move_mock.py. Runs the addon's own code on the tests' fake client.
+-- lua5.1 tools/move_mock.lua [ALERT] : where move mode puts its labels for the standard preset,
+-- one line per label, for tools/move_mock.py. Runs the addon's own code on the tests' fake client.
+-- With an alert's key, that alert is picked: a "panel" line says where the panel with its look
+-- stands and what it shows, and a "help" line holds the bar's text.
 dofile("tests/stub.lua")
 local Layout = dofile("tests/layout.lua")
 local made = {}
-CreateFrame = function(kind, name, parent) local w = Layout.widget(kind, parent); made[#made + 1] = w; return w end
+CreateFrame = function(kind, name, parent) local w = Layout.widget(kind, parent); w.name = name; made[#made + 1] = w; return w end
 InCombatLockdown = function() return false end
 UIParent, GameFontNormal, ChatFontNormal = Stub.widget(), Stub.widget(), Stub.widget()
 local SW, SH = 1371, 771        -- a 1080p screen in the game's units: 1.4 pixels each
@@ -38,7 +40,23 @@ CreateFrame = function(kind, n, parent)
     end
     return w
 end
-ns.Mover:Toggle(true)
+local pick = arg and arg[1]
+ns.Mover:Toggle(true, pick)
+if pick then
+    local o, st = ns.DB:Alert(pick), ns.Styles.Get(ns.Styles.Resolve(ns.DB:Alert(pick).style))
+    local c = o.colors[st.family] or o.colors.shape
+    for _, w in ipairs(made) do
+        if w.name == "RagebornMovePanel" and w.shown then
+            local l, _, _, t = Layout.rect(w)
+            print(table.concat({ "panel", l, SH - t, NAMES[pick] or pick, o.size, o.opacity, o.spread or 1, c.r, c.g, c.b,
+                                 st.family, tostring(o[({ sigil = "tintSigil", painted = "tintPainted", game = "recolor" })[st.family] or ""] == true),
+                                 tostring(o.showIcon == true), tostring(o.showName == true), tostring(o.showTimer == true),
+                                 tostring(ns.Styles.Sided(st, pick) or st.canPlace == true), tostring(ns.Data.Timed(ns.Data.BY_KEY[pick])),
+                                 o.x, o.y }, "\t"))
+        end
+    end
+    print("help\t" .. ns.L.MOVE_HELP)
+end
 for _, w in ipairs(made) do
     if type(rawget(w, "key")) == "string" and type(rawget(w, "dy")) == "number" and w.shown then
         local x, y = w:GetCenter()

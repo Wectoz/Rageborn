@@ -66,7 +66,7 @@ You only see alerts for abilities your character actually has.
 |---|---|
 | `/rb` | Open or close the settings |
 | `/rb test` | Show all your alerts so you can see how they look |
-| `/rb move` | Drag alerts where you want them. The settings window steps aside; click Done or press Escape to lock them |
+| `/rb move` | Drag alerts where you want them, and click one to change its size, colour and more on the spot. The settings window steps aside; click Done or press Escape to lock them |
 | `/rb reset` | Put the current profile back to its defaults |
 | `/rb ready` | Check your flask, elixirs, food and weapon stones now |
 | `/rb sounds` | Turn all sounds on or off |

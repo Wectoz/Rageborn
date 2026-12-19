@@ -10,6 +10,7 @@ The release workflow takes the section for the version it builds as the release 
 
 **Better**
 
+- **Change an alert where it stands.** While you move alerts, click a label and a small panel beside the bar holds that alert's size, opacity, spread, colour, icon, name and timer. Every change shows at once on the alert itself, so you can size and colour it against your own screen instead of going back and forth to the settings window. The mouse wheel over the picked label sizes it too. A right click on a label, or All settings on the panel, opens that alert's page for everything else. Undo now puts back the look as well as the places. Revert look restores just the picked alert's appearance and leaves everything where you moved it.
 - A profile shared as text now names the design of every alert that is on, so someone still on 0.5.0 sees what you see. The text is a few hundred characters longer for it. A text made by 0.5.0 or older is read with the game art it was made with.
 
 **Fixes**
