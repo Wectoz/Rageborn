@@ -187,6 +187,10 @@ local function reset()
   wheel:Hide(); wheel.info = nil
   RagebornDB = nil; DB:Init("Bob-Realm"); DB:ApplyPreset("standard"); E:Reset(); E:Refresh()
 end
+-- a new profile starts each alert on its sigil: put these on their game piece, for what only it has (Grey, its colour)
+local function onGameArt(...)
+  for _, k in ipairs({...}) do DB:Alert(k).style = "gameArt"; ns.Alerts:Apply(k) end
+end
 
 -- font strings a frame made, so a test can read what the bar says
 do
@@ -648,13 +652,21 @@ return {
   toggle(L.OPT_TIMER); assert(not DB:Alert("revenge").showTimer)
   press(handles().execute); assert(not tick(L.OPT_TIMER).on and not ticked(L.OPT_TIMER)) end},
 {"a game piece has Grey where the others have Tint, and both are the alert's own setting", function()
-  reset(); local o = DB:Alert("overpower"); assert(o.style == "gameArt")
+  reset(); local o = DB:Alert("overpower"); assert(o.style == "sigil:overpower"); onGameArt("overpower")
   M:Toggle(true, "overpower")
   local grey = assert(tick(L.OPT_GREY)); assert(tick(L.OPT_TINT) == nil and grey.on == true and ticked(L.OPT_GREY) == (o.recolor == true))
   local was = o.recolor; grey.scripts.OnClick(grey); assert(o.recolor == not was and ticked(L.OPT_GREY) == o.recolor)
   o.style = "sigil:overpower"; ns.Alerts:Apply("overpower"); M:Refresh()
   local tint = assert(tick(L.OPT_TINT)); assert(tint == grey and not ticked(L.OPT_TINT))
   tint.scripts.OnClick(tint); assert(o.tintSigil == true and o.recolor == not was) end},
+{"an alert on its sigil, as a new profile has it, has Tint and the wheel colours the sigil, not the game piece", function()
+  reset(); local o = DB:Alert("overpower"); assert(o.style == "sigil:overpower")
+  local game = o.colors.game.r
+  M:Toggle(true, "overpower"); assert(tick(L.OPT_GREY) == nil and not ticked(L.OPT_TINT))
+  local old = openWheel(); wheel:Pick(0.2, 0.4, 0.6)
+  assert(o.colors.sigil.r == 0.2 and o.tintSigil == true and ticked(L.OPT_TINT) and o.colors.game.r == game)
+  wheel:Hide(); click(L.MOVE_UNDO); old.cancelFunc()
+  assert(o.colors.sigil.r ~= 0.2 and not o.tintSigil and not ticked(L.OPT_TINT) and o.colors.game.r == game) end},
 {"icon, name and timer are ticked on the alert itself", function()
   reset(); M:Toggle(true, "revenge"); local o = DB:Alert("revenge")
   local icon, name, timer = o.showIcon, o.showName, o.showTimer
@@ -703,7 +715,7 @@ return {
   press(handles().revenge); assert(not wheel:IsShown() and M:Picked() == "revenge")
   old.swatchFunc(); assert(e.colors.shape.r == er and r.colors.shape.r == rr) end},
 {"each opening owns its callbacks, and Done keeps the last colour", function()
-  reset(); M:Toggle(true, "overpower"); local c = DB:Alert("overpower").colors.game
+  reset(); onGameArt("overpower"); M:Toggle(true, "overpower"); local c = DB:Alert("overpower").colors.game
   local first = openWheel(); wheel:Pick(0.2, 0.4, 0.6); wheel:Hide()
   first.cancelFunc(); assert(c.r == 0.2)
   local second = openWheel(); assert(second.extraInfo ~= first.extraInfo)
@@ -713,15 +725,16 @@ return {
   O:Open(); O:Select("alert", "overpower")
   second.cancelFunc(); second.swatchFunc(); assert(c.r == 0.3 and O:IsOpen()) end},
 {"ending move mode directly closes the wheel and keeps the last colour", function()
-  reset(); M:Toggle(true, "overpower")
+  reset(); onGameArt("overpower"); M:Toggle(true, "overpower")
   local c, old = DB:Alert("overpower").colors.game, openWheel()
   wheel:Pick(0.2, 0.4, 0.6); M:Finish()
   assert(not wheel:IsShown() and c.r == 0.2)
   old.cancelFunc(); assert(c.r == 0.2) end},
 {"changing profiles or disabling the alert retires the wheel and both callbacks", function()
-  reset(); assert(DB:Create("Other", nil, "standard")); M:Toggle(true, "overpower")
+  reset(); onGameArt("overpower"); assert(DB:Create("Other", nil, "standard")); M:Toggle(true, "overpower")
   local a, first = DB:Alert("overpower").colors.game, openWheel()
   wheel:Pick(0.2, 0.4, 0.6); assert(DB:Use("Other") and not wheel:IsShown())
+  onGameArt("overpower"); M:Refresh()
   local b = DB:Alert("overpower").colors.game
   wheel.r = 0.8; first.cancelFunc(); first.swatchFunc()
   assert(a.r == 0.2 and b.r == 1 and not button(L.MOVE_UNDO, bar()).on)
@@ -732,14 +745,14 @@ return {
   wheel.r = 0.8; second.cancelFunc(); second.swatchFunc(); assert(b.r == 0.3)
   M:Finish(); assert(DB:Use("Bob-Realm") and DB:Alert("overpower").colors.game.r == 0.2); DB:Delete("Other") end},
 {"Undo closes the wheel and a late Cancel cannot restore an intermediate colour", function()
-  reset(); M:Toggle(true, "overpower"); local c = DB:Alert("overpower").colors.game
+  reset(); onGameArt("overpower"); M:Toggle(true, "overpower"); local c = DB:Alert("overpower").colors.game
   local r = c.r; openWheel(); wheel:Pick(0.2, 0.4, 0.6); wheel:Hide()
   local old = openWheel(); wheel:Pick(0.3, 0.5, 0.7)
   M:Undo(); assert(not wheel:IsShown() and c.r == r)
   old.cancelFunc(); assert(c.r == r)
   old.swatchFunc(); assert(c.r == r and not button(L.MOVE_UNDO, bar()).on) end},
 {"another addon's wheel survives Undo and the end of move mode", function()
-  reset(); M:Toggle(true, "overpower"); local old, theirs = openWheel(), {}
+  reset(); onGameArt("overpower"); M:Toggle(true, "overpower"); local old, theirs = openWheel(), {}
   wheel:SetupColorPickerAndShow({ r = 0.2, g = 0.4, b = 0.6, extraInfo = theirs })
   old.swatchFunc(); assert(DB:Alert("overpower").colors.game.r == 1)
   M:Undo(); assert(wheel:IsShown() and wheel:GetExtraInfo() == theirs)
@@ -791,7 +804,7 @@ return {
   assert(o.colors.sigil == colour and undo.on == false)                    -- Undo keeps the same colour table
   assert(slider(L.OPT_SIZE).texts[2].calls.SetText[1] == ("%d%%"):format(size * 100)) end},
 {"Undo restores Spread, Name, Timer and Grey on the panel and alert", function()
-  reset(); M:Toggle(true, "revenge"); local o = DB:Alert("revenge")
+  reset(); onGameArt("revenge"); M:Toggle(true, "revenge"); local o = DB:Alert("revenge")
   local spread, name, timer, grey = o.spread, o.showName, o.showTimer, o.recolor
   slide(L.OPT_SPREAD, 175); toggle(L.OPT_NAME); toggle(L.OPT_TIMER); toggle(L.OPT_GREY)
   assert(o.spread == 1.75 and o.showName ~= name and o.showTimer ~= timer and o.recolor ~= grey)
@@ -800,7 +813,7 @@ return {
   assert(ticked(L.OPT_NAME) == name and ticked(L.OPT_TIMER) == timer and ticked(L.OPT_GREY) == grey)
   assert(not button(L.MOVE_UNDO, bar()).on) end},
 {"Revert look restores just the picked look, keeping alert and gem places and the rest of Undo", function()
-  reset(); local o, other = DB:Alert("goreDrinker"), DB:Alert("revenge")
+  reset(); onGameArt("goreDrinker"); local o, other = DB:Alert("goreDrinker"), DB:Alert("revenge")
   o.size, o.opacity, o.spread = 0.8, 0.67, 1.2
   local grey, name, r, otherSize = o.recolor, o.showName, o.colors.game.r, other.size
   M:Toggle(true, "revenge"); local revert = assert(button(L.MOVE_REVERT_LOOK, panel()))
@@ -891,7 +904,7 @@ return {
   fight(); slide(L.OPT_SIZE, 175); s.scripts.OnMouseUp(s, "LeftButton", false); combat = false
   assert(panel().shown == false and DB:Alert("execute").size == 1.5) end},
 {"combat closes our wheel, keeps the pick and leaves no handles or keyboard listener up", function()
-  reset(); M:Toggle(true, "overpower")
+  reset(); onGameArt("overpower"); M:Toggle(true, "overpower")
   local c, old = DB:Alert("overpower").colors.game, openWheel()
   wheel:Pick(0.2, 0.4, 0.6); assert(Layout.shown(ears()))
   fight()
