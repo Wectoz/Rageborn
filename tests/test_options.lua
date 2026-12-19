@@ -462,7 +462,7 @@ return {
   for _, c in ipairs(ns.Styles.CATEGORIES) do assert(press(ns.L["OPT_CAT_" .. c]) == 1, c) end
   RagebornDB = nil; DB:Init("Bob-Realm") end},
 {"the gallery has a menu per category; Sigilism lists the alert's own piece first and picking it shows on the alert's page", function()
-  RagebornDB = nil; DB:Init("Bob-Realm"); O:Open(); O:Select("gallery", "execute", true)
+  RagebornDB = nil; DB:Init("Bob-Realm"); O:Open(); DB:Alert("execute").style = "gameArt"; O:Select("gallery", "execute", true)
   for _, p in ipairs(ns.SIGIL) do assert(ns.Data.BY_KEY[p.alert], p.alert) end          -- each made for an alert there is
   local function shownTiles()
     local list = {}

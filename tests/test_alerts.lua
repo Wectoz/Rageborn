@@ -236,7 +236,8 @@ return {
   local all = tonumber(text:match('"opacity":%s*([%d%.]+)')); local n = 0
   for key, art, r, g, b, grey, size, side, op, boost in text:gmatch('"(%w+)":%s*{ "art": "([^"]+)",%s*"tint": %[([%d%.]+), ([%d%.]+), ([%d%.]+)%],%s*"grey": (%a+),%s*"size": ([%d%.]+), "side": "(%a+)",%s*"opacity": ([%d%.]+), "boost": ([%d%.]+)') do
     local o = DB:Alert(key); n = n + 1
-    assert(o.style == "gameArt" and ns.Styles.OWN_ART[key] == id[art], key .. " art")
+    -- (the alert starts on its sigil; this is the game piece it has when that is picked)
+    assert(o.style == "sigil:" .. key and ns.Styles.GameDefault(ns.Data.BY_KEY[key]) == "gameArt" and ns.Styles.OWN_ART[key] == id[art], key .. " art")
     assert(o.colors.game.r == tonumber(r) and o.colors.game.g == tonumber(g) and o.colors.game.b == tonumber(b), key .. " tint")
     assert(o.recolor == (grey == "true") and o.size == tonumber(size) and o.boost == tonumber(boost), key)
     assert(math.abs(o.opacity - all * tonumber(op)) < 0.006, key .. " opacity " .. o.opacity)
@@ -263,37 +264,48 @@ return {
   assert(o.colors.game.g == 0.9 and o.size == 1.6 and o.opacity == 1)                    -- chosen: stays, strength and all
   assert(n.colors.game.g == 0.76 and n.size == 0.65 and n.opacity == 0.5 and n.showTimer == false and n.fadeOut == false)   -- the chosen opacity stays
   assert(DB:Alert("lastStand").colors.shape.g == 0.84 and DB:Alert("lastStand").showTimer == true and DB:Alert("recklessness").colors.shape.b == 1)
-  e.size = 2; DB:Init("Bob-Realm"); assert(DB:Alert("execute").size == 2 and DB:Profile().defaultsV == 17)       -- once only
+  e.size = 2; DB:Init("Bob-Realm"); assert(DB:Alert("execute").size == 2 and DB:Profile().defaultsV == 18)       -- once only
   reset() end},
 {"cues above the head stack upwards while up together, Low health steps outside Execute; one the player moved is left alone", function()
-  reset(); local function y(key) return A:Frame(key).calls.SetPoint[5] * DB:Alert(key).size end
-  for _, d in ipairs(ns.Data.ALERTS) do A:OnAlert(d.key, false) end; A:Update(101, 0.5)      -- whatever earlier tests left up
-  A:OnAlert("battleShout", true, { spellID = 6673 }); assert(math.abs(y("battleShout")) < 0.001)
-  A:OnAlert("victoryRush", true, { spellID = 402927 }); assert(math.abs(y("victoryRush")) < 0.001 and math.abs(y("battleShout") - 96) < 0.001, y("victoryRush") .. " " .. y("battleShout"))
-  A:OnAlert("interrupt", true, { spellID = 6552 })
-  assert(math.abs(y("interrupt")) < 0.001 and math.abs(y("victoryRush") - 96) < 0.001 and math.abs(y("battleShout") - 192) < 0.001)
-  A:OnAlert("victoryRush", false); assert(math.abs(y("battleShout") - 96) < 0.001)
-  DB:Alert("battleShout").y = 40; A:Apply("battleShout"); A:OnAlert("interrupt", false); A:OnAlert("interrupt", true, { spellID = 6552 })
-  assert(math.abs(y("battleShout") - 40) < 0.001)                                   -- moved by hand: where it was put
-  for _, key in ipairs({"battleShout", "interrupt"}) do A:OnAlert(key, false) end
-  reset(); DB:Alert("battleShout").style, DB:Alert("interrupt").style = "sigil:battleShout", "sigil:interrupt"   -- the sigil set's top pieces too
-  A:Apply("battleShout"); A:Apply("interrupt")
-  A:OnAlert("interrupt", true, { spellID = 6552 }); A:OnAlert("battleShout", true, { spellID = 6673 })
-  assert(math.abs(y("interrupt")) < 0.001 and math.abs(y("battleShout") - 96) < 0.001)
-  DB:Alert("interrupt").style = "ring"; A:Apply("interrupt"); A:OnAlert("battleShout", false); A:OnAlert("battleShout", true, { spellID = 6673 })
-  assert(math.abs(y("battleShout")) < 0.001)                                        -- a plain shape is not in the way
-  for _, key in ipairs({"battleShout", "interrupt"}) do A:OnAlert(key, false) end
-  reset(); A:Apply("lowHealth"); A:Apply("execute")
-  local seen, call = {}, ns.Styles.Call
-  ns.Styles.Call = function(st, m, v, ...) if m == "SetSpread" then seen[#seen + 1] = v end return call(st, m, v, ...) end
-  A:OnAlert("lowHealth", true, {}); assert(seen[#seen] == nil or seen[#seen] == 1)
-  A:OnAlert("execute", true, { spellID = 5308 }); assert(math.abs(seen[#seen] - 1.4) < 0.001)      -- Low health's arcs outside Execute's
-  A:OnAlert("execute", false); assert(seen[#seen] == 1)
-  A:OnAlert("lowHealth", false)
-  ns.Styles.Call = call end},
+  local function y(key) return A:Frame(key).calls.SetPoint[5] * DB:Alert(key).size end
+  -- the design named, not left to the default: the game's pieces and the sigil set's each get their turn
+  local function wear(family, ...)
+    for _, key in ipairs({ ... }) do DB:Alert(key).style = family == "game" and "gameArt" or "sigil:" .. key; A:Apply(key) end
+  end
+  for _, family in ipairs({ "game", "sigil" }) do
+    reset(); wear(family, "battleShout", "victoryRush", "interrupt")
+    for _, key in ipairs({"battleShout", "victoryRush", "interrupt"}) do assert(ns.Styles.Get(ns.Styles.Resolve(DB:Alert(key).style)).family == family) end
+    for _, d in ipairs(ns.Data.ALERTS) do A:OnAlert(d.key, false) end; A:Update(101, 0.5)      -- whatever earlier tests left up
+    A:OnAlert("battleShout", true, { spellID = 6673 }); assert(math.abs(y("battleShout")) < 0.001)
+    A:OnAlert("victoryRush", true, { spellID = 402927 }); assert(math.abs(y("victoryRush")) < 0.001 and math.abs(y("battleShout") - 96) < 0.001, y("victoryRush") .. " " .. y("battleShout"))
+    A:OnAlert("interrupt", true, { spellID = 6552 })
+    assert(math.abs(y("interrupt")) < 0.001 and math.abs(y("victoryRush") - 96) < 0.001 and math.abs(y("battleShout") - 192) < 0.001)
+    A:OnAlert("victoryRush", false); assert(math.abs(y("battleShout") - 96) < 0.001)
+    DB:Alert("battleShout").y = 40; A:Apply("battleShout"); A:OnAlert("interrupt", false); A:OnAlert("interrupt", true, { spellID = 6552 })
+    assert(math.abs(y("battleShout") - 40) < 0.001)                                   -- moved by hand: where it was put
+    for _, key in ipairs({"battleShout", "interrupt"}) do A:OnAlert(key, false) end
+  end
+  for _, family in ipairs({ "game", "sigil" }) do
+    reset(); wear(family, "battleShout", "interrupt")
+    A:OnAlert("interrupt", true, { spellID = 6552 }); A:OnAlert("battleShout", true, { spellID = 6673 })
+    assert(math.abs(y("interrupt")) < 0.001 and math.abs(y("battleShout") - 96) < 0.001)
+    DB:Alert("interrupt").style = "ring"; A:Apply("interrupt"); A:OnAlert("battleShout", false); A:OnAlert("battleShout", true, { spellID = 6673 })
+    assert(math.abs(y("battleShout")) < 0.001)                                        -- a plain shape is not in the way
+    for _, key in ipairs({"battleShout", "interrupt"}) do A:OnAlert(key, false) end
+  end
+  for _, family in ipairs({ "game", "sigil" }) do
+    reset(); wear(family, "lowHealth", "execute")
+    local seen, call = {}, ns.Styles.Call
+    ns.Styles.Call = function(st, m, v, ...) if m == "SetSpread" then seen[#seen + 1] = v end return call(st, m, v, ...) end
+    A:OnAlert("lowHealth", true, {}); assert(seen[#seen] == nil or seen[#seen] == 1)
+    A:OnAlert("execute", true, { spellID = 5308 }); assert(math.abs(seen[#seen] - 1.4) < 0.001, family)      -- Low health's arcs outside Execute's
+    A:OnAlert("execute", false); assert(seen[#seen] == 1)
+    A:OnAlert("lowHealth", false)
+    ns.Styles.Call = call
+  end end},
 
 {"a sigil piece wears its own colour, whatever the game piece's grey-and-tint says, until its own Tint is on", function()
-  reset(); local o = DB:Alert("execute"); A:Frame("execute")
+  reset(); local o = DB:Alert("execute"); o.style = "gameArt"; A:Frame("execute")
   assert(o.recolor == true and o.tintSigil == false)        -- Execute's game piece is greyed and tinted by default
   local tint, call = {}, ns.Styles.Call
   ns.Styles.Call = function(st, m, ...) if m == "SetColor" then tint[#tint + 1] = select(4, ...) end return call(st, m, ...) end
@@ -384,21 +396,28 @@ return {
   A:OnAlert("lowHealth", true, { threshold = 35, spellID = 871 }); assert(#played == 1)        -- still the same warning
   A:OnAlert("lowHealth", false); ns.Detect = nil end},
 {"icons, times and names of alerts that are up together at the screen's centre stand side by side, and under Gore Drinker's gems", function()
-  reset()
   local function iconAt(key) local p = A:Style(key).icon.calls.SetPoint; return p[4], p[5] end
-  for _, k in ipairs({"overpower", "execute", "enrage", "revenge", "goreDrinker"}) do A:Frame(k) end
-  for _, k in ipairs({"overpower", "execute", "enrage"}) do DB:Alert(k).showIcon = true; A:Apply(k) end
-  A:OnAlert("overpower", true, { spellID = 7384 }); assert(iconAt("overpower") == 0)             -- alone: where the design puts it
-  A:OnAlert("execute", true, { spellID = 5308 }); A:OnAlert("enrage", true, { spellID = 12317 })
-  -- in the list's order, 110 px apart on screen whatever each alert's size
-  local so, se, sn = DB:Alert("overpower").size, DB:Alert("execute").size, DB:Alert("enrage").size
-  assert(math.abs(iconAt("overpower") * so + 110) < 1e-6 and math.abs(iconAt("execute") * se) < 1e-6 and math.abs(iconAt("enrage") * sn - 110) < 1e-6)
-  DB:Alert("revenge").enabled = true; A:OnAlert("revenge", true, { spellID = 6572 })              -- art only: it takes no place in the row
-  assert(math.abs(iconAt("execute") * se) < 1e-6)
-  DB:Alert("execute").x = 200; A:Apply("execute")                                                -- moved by the player: left alone, the others close up
-  assert(iconAt("execute") == 0 and math.abs(iconAt("overpower") * so + 55) < 1e-6 and math.abs(iconAt("enrage") * sn - 55) < 1e-6)
-  A:OnAlert("enrage", false); Stub.now = 101; A:Update(101, 0.02); A:OnAlert("execute", false); A:OnAlert("revenge", false)
-  assert(iconAt("overpower") == 0)
+  -- the design named, not left to the default: first the sigils, then the game's pieces, which the rest goes on with
+  for _, family in ipairs({ "sigil", "game" }) do
+    reset()
+    for _, k in ipairs({"overpower", "execute", "enrage", "revenge", "goreDrinker"}) do
+      DB:Alert(k).style = family == "game" and "gameArt" or "sigil:" .. k; A:Apply(k)
+      assert(ns.Styles.Get(ns.Styles.Resolve(DB:Alert(k).style)).family == family)
+    end
+    for _, k in ipairs({"overpower", "execute", "enrage"}) do DB:Alert(k).showIcon = true; A:Apply(k) end
+    A:OnAlert("overpower", true, { spellID = 7384 }); assert(iconAt("overpower") == 0)             -- alone: where the design puts it
+    A:OnAlert("execute", true, { spellID = 5308 }); A:OnAlert("enrage", true, { spellID = 12317 })
+    -- in the list's order, 110 px apart on screen whatever each alert's size
+    local so, se, sn = DB:Alert("overpower").size, DB:Alert("execute").size, DB:Alert("enrage").size
+    assert(math.abs(iconAt("overpower") * so + 110) < 1e-6 and math.abs(iconAt("execute") * se) < 1e-6 and math.abs(iconAt("enrage") * sn - 110) < 1e-6)
+    DB:Alert("revenge").enabled = true; A:OnAlert("revenge", true, { spellID = 6572 })              -- art only: it takes no place in the row
+    assert(math.abs(iconAt("execute") * se) < 1e-6)
+    DB:Alert("execute").x = 200; A:Apply("execute")                                                -- moved by the player: left alone, the others close up
+    assert(iconAt("execute") == 0 and math.abs(iconAt("overpower") * so + 55) < 1e-6 and math.abs(iconAt("enrage") * sn - 55) < 1e-6)
+    A:OnAlert("enrage", false); Stub.now = Stub.now + 1; A:Update(Stub.now, 0.02); A:OnAlert("execute", false); A:OnAlert("revenge", false)
+    assert(iconAt("overpower") == 0)
+    if family == "sigil" then A:OnAlert("overpower", false); Stub.now = Stub.now + 1; A:Update(Stub.now, 0.02) end
+  end
   -- a ring is its icon: it never leaves its ring, and takes no place in the row
   local r = DB:Alert("revenge"); r.style, r.showIcon = "ring", true; A:Apply("revenge"); Stub.now = 110; A:OnAlert("revenge", true, { spellID = 6572 })
   assert(iconAt("revenge") == 0 and iconAt("overpower") == 0); A:OnAlert("revenge", false); A:OnAlert("overpower", false)
@@ -412,7 +431,7 @@ return {
   -- Overpower has no gems: its sigil's details stay where the design puts them
   local o = DB:Alert("overpower"); o.style = "sigil:overpower"; A:Apply("overpower"); _, y = iconAt("overpower"); assert(y == -128) end},
 {"a design is drawn in the colour of its own kind: one picked for the sigil leaves the game piece as it was", function()
-  reset(); local o = DB:Alert("revenge"); A:Frame("revenge")
+  reset(); local o = DB:Alert("revenge"); o.style = "gameArt"; A:Frame("revenge")
   local seen, call = {}, ns.Styles.Call
   ns.Styles.Call = function(st, m, ...) if m == "SetColor" and st == A:Style("revenge") then seen = { ... } end return call(st, m, ...) end
   A:Apply("revenge"); assert(seen[2] == 0.66 and seen[4] == true)                               -- the game piece: amber, greyed first
@@ -457,7 +476,7 @@ return {
   end
   hide("overpower", "revenge", "goreDrinker") end},
 {"an alert lifted to make room above the head keeps its icon in the row with the others", function()
-  reset(); showIcons("interrupt", "victoryRush")
+  reset(); DB:Alert("interrupt").style = "gameArt"; showIcons("interrupt", "victoryRush")
   DB:Alert("victoryRush").style = "sigil:victoryRush"; A:Apply("victoryRush")
   A:OnAlert("interrupt", true, { spellID = 6552 }); A:OnAlert("victoryRush", true, { spellID = 34428 })
   local ix, iy = onScreen("interrupt", "icon"); local vx, vy = onScreen("victoryRush", "icon")
@@ -530,4 +549,79 @@ return {
   for _, k in ipairs({"overpower", "execute", "interrupt", "victoryRush", "lowHealth"}) do A:OnAlert(k, true, {}) end
   DB.Defaults = real; assert(n == 0, n)
   hide("overpower", "execute", "interrupt", "victoryRush", "lowHealth") end},
+{"an alert that has a piece of the sigil set starts on it: at its game piece's size and place, and off", function()
+  reset()
+  local was = { overpower = { 0.9, 0.68, "left", true }, revenge = { 0.9, 0.75, "right", true }, execute = { 1.25, 0.6, "both", true },
+                victoryRush = { 0.9, 0.75, "both", true }, interrupt = { 1.25, 0.75, "both", true }, goreDrinker = { 0.65, 0.75, "left", false },
+                enrage = { 0.65, 0.71, "right", false }, battleShout = { 0.9, 0.68, "both", true }, shieldWall = { 0.65, 0.75, "both", true },
+                lowHealth = { 1.25, 0.75, "both", false } }
+  local n = 0
+  for _, e in ipairs(ns.SIGIL) do
+    local a, w = DB:Alert(e.alert), was[e.alert]; n = n + 1
+    assert(a.style == "sigil:" .. e.alert, e.alert .. " starts on " .. tostring(a.style))
+    assert(ns.Styles.DefaultFor(ns.Data.BY_KEY[e.alert]) == a.style and ns.Styles.GameDefault(ns.Data.BY_KEY[e.alert]) == "gameArt")
+    -- everything else as its game piece had it: the sigils were drawn to those sizes
+    assert(a.x == 0 and a.y == 0 and a.size == w[1] and a.opacity == w[2] and a.side == w[3] and a.recolor == w[4], e.alert)
+    assert(a.showIcon == false and a.showTimer == false and a.fadeOut == false and a.tintSigil == false, e.alert)
+  end
+  assert(n == 10 and DB:Alert("goreDrinker").gemY == -37)
+  -- an alert without one keeps its design and its place in its row
+  local l, t, q = DB:Alert("lastStand"), DB:Alert("thunderClap"), DB:Alert("queued")
+  assert(l.style == "square" and l.x == -35 and l.y == -240 and t.style == "bar" and t.x == 300 and q.x == 105 and q.y == -150)
+  -- still nothing on screen after an install; a preset switches its alerts on in the new look
+  for _, def in ipairs(ns.Data.ALERTS) do assert(DB:Alert(def.key).enabled == false, def.key) end
+  assert(DB:Create("Arms", nil, "arms") == true)
+  local o = RagebornDB.profiles.Arms.alerts.overpower; assert(o.enabled == true and o.style == "sigil:overpower")
+  -- a client that lacks a sigil's file falls back to the game piece
+  local real = ns.Styles.Get
+  ns.Styles.Get = function(key) if key == "sigil:execute" then return nil end return real(key) end
+  local d = DB.Defaults().alerts; ns.Styles.Get = real
+  assert(d.execute.style == "gameArt" and d.execute.size == 1.25 and d.overpower.style == "sigil:overpower") end},
+{"the new default changes nothing on screen: an alert that is on keeps its design, one that is off and untouched takes its sigil", function()
+  RagebornDB = { profiles = { P = { preset = "standard", defaultsV = 17, alerts = {
+    overpower = { enabled = true, style = "gameArt" },                          -- on: stays as it is drawn
+    execute = { enabled = true },                                               -- on, in a text that names no design: the default it had
+    revenge = { enabled = false, style = "gameArt" },                           -- off and as the defaults made it
+    enrage = { enabled = false },
+    victoryRush = { enabled = false, style = "gameArt", size = 1.5 },           -- off, but the player set its game piece up
+    interrupt = { enabled = false, style = "gameArt", colors = { game = { r = 0, g = 1, b = 0 } } },
+    lowHealth = { enabled = false, style = "gameArt", x = 40 },
+    battleShout = { enabled = false, style = "ring" },                          -- a design the player chose
+    shieldWall = { enabled = true, style = "sigil:shieldWall" },
+    lastStand = { enabled = false } } } }, chars = { ["Bob-Realm"] = "P" } }
+  DB:Init("Bob-Realm")
+  local function style(key) return DB:Alert(key).style end
+  assert(style("overpower") == "gameArt" and style("execute") == "gameArt", style("execute"))
+  assert(style("revenge") == "sigil:revenge" and style("enrage") == "sigil:enrage", style("revenge"))
+  assert(style("victoryRush") == "gameArt" and style("interrupt") == "gameArt" and style("lowHealth") == "gameArt")
+  assert(style("battleShout") == "ring" and style("shieldWall") == "sigil:shieldWall" and style("lastStand") == "square")
+  -- not named at all: at its defaults, so on if the standard set has it on, and then on its game piece
+  local on = ns.Data.BY_KEY.goreDrinker.defaultOn == true
+  assert(DB:Alert("goreDrinker").enabled == on and DB:Alert("goreDrinker").style == (on and "gameArt" or "sigil:goreDrinker"))
+  assert(DB:Profile().defaultsV == 18)
+  -- once only: a game piece picked afterwards stays, on or off
+  DB:Alert("revenge").style = "gameArt"; DB:Init("Bob-Realm"); assert(style("revenge") == "gameArt")
+  reset() end},
+{"a damaged profile from before the sigils is still that older profile: what comes back on is on its game piece", function()
+  -- the alerts are gone: the preset's set comes back, as the version that saved it drew it
+  RagebornDB = { profiles = { P = { preset = "fury", defaultsV = 17 } }, chars = { ["Bob-Realm"] = "P" } }
+  DB:Init("Bob-Realm")
+  local function style(key) return DB:Alert(key).style end
+  assert(DB:Alert("execute").enabled == true and style("execute") == "gameArt" and style("enrage") == "gameArt", style("execute"))
+  assert(DB:Alert("overpower").enabled == false and style("overpower") == "sigil:overpower" and DB:Profile().defaultsV == 18)
+  -- one alert is no table any more: it comes back at its defaults, on its game piece if those have it on
+  RagebornDB = { profiles = { P = { preset = "fury", defaultsV = 17, alerts = { execute = false, revenge = "x", enrage = { enabled = true } } } }, chars = { ["Bob-Realm"] = "P" } }
+  DB:Init("Bob-Realm")
+  for _, key in ipairs({ "execute", "revenge" }) do
+    local on = ns.Data.BY_KEY[key].defaultOn == true
+    assert(DB:Alert(key).enabled == on and style(key) == (on and "gameArt" or "sigil:" .. key), key .. " " .. style(key))
+  end
+  assert(style("enrage") == "gameArt")
+  -- a profile that was never saved (no marker, no alerts) is new: the sigils
+  RagebornDB = { profiles = { P = { preset = "fury" } }, chars = { ["Bob-Realm"] = "P" } }
+  DB:Init("Bob-Realm"); assert(DB:Alert("execute").enabled == true and style("execute") == "sigil:execute")
+  -- alerts without a marker: saved by the first betas, an older profile like any other
+  RagebornDB = { profiles = { P = { alerts = { execute = { enabled = true }, overpower = { enabled = false } } } }, chars = { ["Bob-Realm"] = "P" } }
+  DB:Init("Bob-Realm"); assert(style("execute") == "gameArt" and style("overpower") == "sigil:overpower")
+  reset() end},
 }

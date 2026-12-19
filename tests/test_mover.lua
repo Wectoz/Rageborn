@@ -219,8 +219,9 @@ return {
   local x2, y2 = centre(h.execute); assert(x2 == 200 and y2 == -100)
   M:ResetPosition("execute"); assert(o.x == 0 and o.y == 0) end},
 {"a handle sits where its alert is drawn: the alerts above the head make room, and close up when one is dragged away", function()
-  reset(); M:Toggle(true); local h = handles()
-  -- these three are drawn above the head, 110 over the alert's own place at the alert's size
+  reset(); for _, k in ipairs({"interrupt", "victoryRush", "battleShout"}) do DB:Alert(k).style = "gameArt"; ns.Alerts:Apply(k) end
+  M:Toggle(true); local h = handles()
+  -- these three, on their game pieces, are drawn above the head, 110 over the alert's own place at the alert's size
   local function lift(k) local _, y = centre(h[k]); return y + h[k].dy - h[k].ay - DB:Alert(k).y end
   assert(h.interrupt.ay == math.floor(110 * DB:Alert("interrupt").size + 0.5) and h.interrupt.ax == 0)
   assert(lift("interrupt") == 0 and lift("victoryRush") == 96 and lift("battleShout") == 192)
@@ -294,7 +295,8 @@ return {
   drag(h.execute, 60, 10); drag(h.overpower, -70, -15); drag(h["goreDrinker#gems"], 20, 30); apart()
   M:ResetAll(); apart() end},
 {"Gore Drinker's gems have a handle of their own: dropping it saves their offset, the alert stays; reset puts both back", function()
-  reset(); M:Toggle(true); local h = handles()["goreDrinker#gems"]; assert(h and h.shown == true and handles()["overpower#gems"] == nil)
+  reset(); DB:Alert("goreDrinker").style = "gameArt"; ns.Alerts:Apply("goreDrinker")
+  M:Toggle(true); local h = handles()["goreDrinker#gems"]; assert(h and h.shown == true and handles()["overpower#gems"] == nil)
   local o = DB:Alert("goreDrinker"); local gx, gy = ns.Alerts:GemsAt("goreDrinker")
   assert(o.gemY == -37 and gx == o.x and math.abs(gy - (o.y - 88 * o.size - 37)) < 0.001, gy)    -- under the feet at its small size
   local x, y = o.x, o.y
