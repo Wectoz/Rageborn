@@ -45,6 +45,9 @@ The release workflow takes the section for the version it builds as the release 
 - An effect comes in its own colours. Tick Tint next to the glow colour, or pick a colour, to have it in yours.
 - If the game can't play an effect, the button pulses instead.
 - New: a raid-ready check. On a ready check or a pull countdown it warns you when your flask, elixirs, food or weapon stone is missing or about to run out, with the item to use and how many you carry. Lines go away as you put them right. It is off until you switch it on under Raid ready in `/rb`; `/rb ready` checks at any time.
+- New: the dummy run. Type `/rb dummy`, or click Dummy run on the General page, and Rageborn plays a staged fight: your target "dodges", "casts" and "drops under 20%", Sunder Armor "stacks up", Gore Drinker "spends its charges", your health "drops". Every alert you have switched on comes up one at a time, the way a real fight shows it, with its pop, sound, button glow, stacks and timer, and a caption says what is being staged. It works in a fight too, so you can stand at a training dummy.
+- `/rb dummy execute` (or the Dummy run button on an alert's page) plays one alert over and over while you change its settings. `/rb dummy next` skips ahead, `/rb dummy` again stops.
+- Your real alerts are paused while a run plays and come back the moment it ends. The run stops by itself if something attacks you, and it won't start inside a dungeon or raid.
 
 ## 0.4.2
 

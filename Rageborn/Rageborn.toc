@@ -24,6 +24,7 @@ Styles.lua
 Sounds.lua
 Alerts.lua
 Mover.lua
+Dummy.lua
 Macros.lua
 Consumables.lua
 Trinkets.lua
