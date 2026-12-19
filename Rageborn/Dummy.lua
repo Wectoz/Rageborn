@@ -92,17 +92,20 @@ end
 -- name), each with that name. An alert for two abilities (Pummel and Shield Bash, Heroic Strike
 -- and Cleave) gets a beat for each, so each one's button is seen to light.
 local function abilities(spells, isKnown)
-    local lists, by = {}, {}
+    local lists, by, all = {}, {}, { name = "" }
     for _, id in ipairs(spells) do
         if isKnown(id) == true then
-            local title = U.SpellName(id) or ""
-            if not by[title] then
+            local title = U.SpellName(id)
+            all[#all + 1] = id
+            if not title then lists.unnamed = true      -- the client can't name it (yet): no telling the abilities apart
+            elseif not by[title] then
                 by[title] = { name = title }
                 lists[#lists + 1] = by[title]
             end
-            table.insert(by[title], id)
+            if title then table.insert(by[title], id) end
         end
     end
+    if lists.unnamed then return { all } end
     return lists
 end
 
@@ -183,8 +186,8 @@ local function script(def, opt, isKnown)
         beat(lead, L.DUMMY_BUFF_GONE, function(w) set(spells, nil, w.buffs) end)
         len = lead + 3
     elseif def.kind == "lowHealth" then
-        local hp = math.max(1, thr - 10)
-        beat(0, L.DUMMY_HEALTH:format(hp), function(w) w.hp = hp end)
+        local hp = math.max(thr - 10, thr / 2)     -- under the threshold, however low that is set
+        beat(0, L.DUMMY_HEALTH:format(math.floor(hp)), function(w) w.hp = hp end)
     elseif def.kind == "debuff" and def.missing then
         beat(0, L.DUMMY_NOT_ON_TARGET, function() end)
         beat(2.5, L.DUMMY_ON_TARGET, function(w, now) set(spells, { stacks = 1, expires = now + 30 }, w.debuffs) end)
@@ -216,6 +219,8 @@ local function script(def, opt, isKnown)
         len = n * CHARGE + 0.7
     elseif def.kind == "buff" then
         beat(0, L.DUMMY_TRIGGERED:format(SHOWN), function(w, now) set(def.buffs, { expires = now + SHOWN, duration = SHOWN }, w.buffs) end)
+        -- the game takes an effect away when its time is up; left on, it would show on without a timer
+        beat(SHOWN, L.DUMMY_OVER, function(w) set(def.buffs, nil, w.buffs) end)
         len = SHOWN + 0.5
     end
     return beats, len
@@ -284,8 +289,10 @@ end
 ----------------------------------------------------------------------
 -- The run
 ----------------------------------------------------------------------
-local run       -- { scenes, skipped, i, at, beat, gap, only, profile }
+local run       -- { scenes, skipped, i, at, beat, gap, only, profile, stop }
 local panel     -- the caption: what is being staged, Next and Stop
+local driver    -- the run's clock: a frame of its own, so the run goes on (and ends) with the interface hidden
+local watching  -- whether the game tells us when something hits you
 
 function Dummy:IsOn() return run ~= nil end
 
@@ -309,6 +316,7 @@ local HIT = { WOUND = true, DODGE = true, PARRY = true, BLOCK = true, MISS = tru
 local function onEvent(_, event, unit, kind)
     if not run then return end
     if event == "PLAYER_DEAD" then Dummy:Stop("dead")
+    elseif event == "PLAYER_REGEN_DISABLED" then Dummy:Stop("fight")
     elseif event == "PLAYER_ENTERING_WORLD" then Dummy:Stop("zone")
     elseif event == "UNIT_COMBAT" and U.Clean(unit) == "player" and HIT[U.Clean(kind) or ""] then Dummy:Stop("attacked") end
 end
@@ -326,6 +334,7 @@ local function build()
     f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", f.StartMoving)
     f:SetScript("OnDragStop", f.StopMovingOrSizing)
+    f:SetScript("OnHide", f.StopMovingOrSizing)
     local bg = f:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints(f)
     bg:SetColorTexture(0, 0, 0, 0.75)
@@ -344,7 +353,9 @@ local function build()
     f.next = button(f, L.DUMMY_NEXT, function() Dummy:Next() end)
     f.next:SetPoint("RIGHT", f.stop, "LEFT", -6, 0)
     -- a scene that fails ends the run (and is reported once) instead of failing every frame
-    f:SetScript("OnUpdate", function()
+    driver = CreateFrame("Frame")
+    driver:Hide()
+    driver:SetScript("OnUpdate", function()
         local ok, err = pcall(Dummy.Update, Dummy, GetTime())
         if ok then return end
         Dummy:Stop()
@@ -354,7 +365,11 @@ local function build()
     f:SetScript("OnEvent", onEvent)
     pcall(f.RegisterEvent, f, "PLAYER_DEAD")
     pcall(f.RegisterEvent, f, "PLAYER_ENTERING_WORLD")
-    pcall(f.RegisterUnitEvent, f, "UNIT_COMBAT", "player")
+    -- A client that won't say when you are hit: there a run is for out of a fight only, and a
+    -- fight that starts ends it, as it ends /rb test.
+    local ok, registered = pcall(f.RegisterUnitEvent, f, "UNIT_COMBAT", "player")
+    watching = ok and registered ~= false
+    if not watching then pcall(f.RegisterEvent, f, "PLAYER_REGEN_DISABLED") end
     return f
 end
 
@@ -393,6 +408,7 @@ end
 
 function Dummy:Update(now)
     if not run then return end
+    if run.stop then return self:Stop(run.stop ~= "stopped" and run.stop or nil) end     -- asked while the engine was inside a scene
     if ns.Engine:IsTesting() or (ns.Mover and ns.Mover:IsOn()) then return self:Stop("test") end
     if ns.DB:Current() ~= run.profile or not ns.DB:Profile().enabled or not ns.Engine:IsStaged() then return self:Stop("profile") end
     if run.gap then
@@ -424,12 +440,16 @@ local function find(word)
 end
 
 -- Starts a run: every alert that can show, or only one. Returns why not when it can't.
+-- A run that is on goes on when the new one can't start; when it can, the new one takes over
+-- without the real alerts coming up (and sounding) in between.
 function Dummy:Start(only)
-    if run then self:Stop("again") end
+    if ns.Engine:IsInside() then return L.DUMMY_BUSY end
     if not ns.DB:Profile().enabled then return L.DUMMY_ADDON_OFF end
     if ns.Mover and ns.Mover:IsOn() then return L.DUMMY_MOVING end
     if U.Call(IsInInstance) == true then return L.DUMMY_NOT_HERE end
     if U.Call(UnitIsDeadOrGhost, "player") == true then return L.DUMMY_NOT_DEAD end
+    panel = panel or build()
+    if not watching and ns.Detect.InCombat() == true then return L.ERR_IN_COMBAT end
     real = ns.Detect
     local scenes, skipped = self:Scenes(only)
     if #scenes == 0 then
@@ -438,10 +458,10 @@ function Dummy:Start(only)
         return L["DUMMY_SKIP_" .. why]:format(name(only))
     end
     local now = GetTime()
-    panel = panel or build()
     ns.Engine:Test(false)       -- the show of everything at once and the staged fight don't mix
     run = { scenes = scenes, skipped = skipped, i = 0, only = only, profile = ns.DB:Current() }
     panel:Show()
+    driver:Show()
     panel.title:SetText("")
     panel.text:SetText("")
     clear(now)
@@ -456,16 +476,17 @@ function Dummy:Next()
     end
 end
 
--- why: nil (you stopped it) | "done" | "attacked" | "dead" | "zone" | "test" | "profile" | "again" (silent)
+-- why: nil (you stopped it) | "done" | "attacked" | "fight" | "dead" | "zone" | "test" | "profile"
 function Dummy:Stop(why)
     if not run then return end
+    -- asked by a subscriber while the engine is inside the scene: the scene is played out first
+    if ns.Engine:IsInside() then run.stop = why or "stopped" return end
     local was = run
     run, world = nil, nil
-    if panel then panel:Hide() end
+    if panel then panel:Hide(); driver:Hide() end
     ns.Engine:Stage(nil)
     if ns.Alerts and ns.Alerts.OnTarget then ns.Alerts:OnTarget() end
     ns.Engine:Refresh()         -- the fight as it is, told again at once
-    if why == "again" then return end
     ns.Say(L["DUMMY_OFF_" .. (why or "stopped")])
     if why ~= "done" or was.only then return end
     for _, reason in ipairs({ "off", "unknown", "defensive" }) do

@@ -2,7 +2,8 @@
 local made = {}
 CreateFrame = function(kind) local w = Stub.widget(); w.kind = kind; made[#made + 1] = w; return w end
 UIParent, GameFontNormal, ChatFontNormal = Stub.widget(), Stub.widget(), Stub.widget()
-PlaySound = function() end
+local sounds = 0
+PlaySound = function() sounds = sounds + 1 end
 InCombatLockdown = function() return false end
 StaticPopupDialogs = {}
 
@@ -14,17 +15,19 @@ local E, DB, A, D, Data, L, O = ns.Engine, ns.DB, ns.Alerts, ns.Dummy, ns.Data, 
 
 local said, told, log = {}, {}, {}
 local refreshInside = false     -- a subscriber that asks the engine for a refresh while it is being told
+local stopInside = false        -- or stops the run
 ns.Say = function(text) said[#said + 1] = text end
 E:Subscribe(function(key, shown, info)
   told[key] = shown and info or nil; log[#log + 1] = { key = key, shown = shown, info = info, at = Stub.now }
   if refreshInside and shown then refreshInside = false; E:Refresh() end
+  if stopInside and shown then stopInside = false; ns.Dummy:Stop() end
 end)
 E:Subscribe(function(key, shown, info) A:OnAlert(key, shown, info) end)
 
 -- The game as it is while the run plays: nothing usable, nothing on anyone, unless a test says so.
 local fake, noted
 local function reset()
-  if D:IsOn() then D:Stop("again") end
+  if D:IsOn() then D:Stop() end
   ns.Mover:Toggle(false)
   RagebornDB = nil; DB:Init("Bob-Realm")
   for _, d in ipairs(Data.ALERTS) do DB:Alert(d.key).enabled = true; DB:Alert(d.key).combatOnly = false end
@@ -50,7 +53,7 @@ local function reset()
   Stub.now = 1000
   said, told, log = {}, {}, {}
 end
-local function T(name, fn) return { name, function() reset(); fn(); if D:IsOn() then D:Stop("again") end end } end
+local function T(name, fn) return { name, function() reset(); fn(); if D:IsOn() then D:Stop() end end } end
 
 -- Lets the game run: the dummy run, the engine's own look and the alert frames, ten times a second.
 -- each(now) is called after every step.
@@ -215,6 +218,48 @@ T("an alert for two abilities plays each in turn, so each one's button lights: P
   C_Spell = nil
   assert(ok, err) end),
 
+T("spells the client can't name are not told apart: one beat for all of them, never a blank name", function()
+  C_Spell = { GetSpellName = function(id) return id == 6554 and "Pummel" or nil end }
+  local ok, err = pcall(function()
+    local beats = D:Scenes("interrupt")[1].beats
+    assert(#beats == 2 and beats[1].text == L.DUMMY_CASTING, #beats)
+    D:Start("interrupt"); play(1.2); assert(told.interrupt)
+  end)
+  C_Spell = nil
+  assert(ok, err) end),
+
+T("an effect is gone when its time is up, alone and beside another; low health plays under any threshold", function()
+  D:Start("enrage"); play(1.2); assert(told.enrage and told.enrage.remaining)
+  play(3.9); assert(told.enrage == nil)                               -- 0.8 s of nothing, 4 s of Enrage: gone at 4.9, not shown on without a timer
+  D:Stop(); DB:Alert("lowHealth").threshold = 1
+  D:Start("lowHealth"); play(1.2); assert(told.lowHealth and told.lowHealth.health == 0.5) end),
+
+T("each time an alert comes round it pops and sounds as new; going from one run to another sounds no real alert in between", function()
+  DB:Profile().sounds = true; DB:Alert("execute").sound = "raidWarning"
+  sounds = 0; D:Start("execute"); play(11); assert(sounds >= 2, sounds)       -- 4.8 s a round
+  D:Stop(); fake.usable = true; E:Tick(Stub.now); assert(told.execute)        -- a real Execute, up and sounded
+  DB:Alert("execute").sound = "bell"; DB:Alert("sunder").sound = "none"; DB:Alert("enrage").sound = "none"
+  D:Start("sunder"); play(3); sounds = 0
+  D:Start("enrage"); play(2); assert(sounds == 0 and told.enrage and told.execute == nil, sounds)
+  D:Stop(); assert(sounds == 1 and told.execute) end),                  -- the run over: the real one is back, as new
+
+T("a subscriber that stops the run while it is being told: the scene is played out, then the run ends cleanly", function()
+  fake.usable = true; E:Tick(Stub.now); assert(told.execute and not told.execute.test)
+  fake.usable = false; E:Tick(Stub.now)
+  stopInside = true; D:Start("execute"); play(1.2)
+  assert(not stopInside and not D:IsOn() and not E:IsStaged() and not E:IsInside())
+  assert(next(E.errors) == nil, next(E.errors))
+  assert(told.execute == nil and ns.Detect.IsKnown ~= D.STAND_IN.IsKnown)
+  -- the engine itself puts off a stage change or a reset asked from inside a scene
+  E:OnCast(11597, Stub.now)
+  local asked = false
+  E:Stage({ keys = { execute = true }, detect = setmetatable({ Usable = function()
+    if not asked then asked = true; E:Stage(nil) end
+    return true, false
+  end }, { __index = D.STAND_IN }) })
+  E:Tick(Stub.now); assert(asked and not E:IsStaged())
+  E:Tick(Stub.now); assert(told.sunder and told.sunder.stacks == 1) end),   -- the real count survived
+
 T("Battle Shout runs out with its seconds, then is missing; a missing debuff goes once it is on the target", function()
   D:Start("battleShout")
   local timed, bare = false, false
@@ -340,7 +385,7 @@ T("/rb dummy starts and stops; a word picks one alert, which repeats; next skips
   D:Command("low health"); play(1.2); assert(told.lowHealth and told.execute == nil)
   DB:Alert("lowHealth").threshold = 80; play(5.2)                     -- its settings as they are now, each time round
   assert(told.lowHealth and told.lowHealth.health == 70, told.lowHealth and told.lowHealth.health)
-  D:Command("exec"); assert(not D:IsOn() and saidLike("switched off"))   -- another alert takes over, or says why it can't
+  D:Command("exec"); assert(D:IsOn() and saidLike("switched off"))    -- one that can't play says why, and the run goes on
   D:Command("sunder"); D:Command("nonsense"); assert(saidLike("No alert called 'nonsense'") and D:IsOn())    -- a typo leaves the run alone
   D:Command("stop"); D:Command(""); play(1.2)
   local first = panel().title.calls.SetText[1]; assert(first:find("1 of"))
@@ -376,6 +421,21 @@ T("the settings window: Dummy run on General starts the run and closes the windo
   one.scripts.OnClick(one); assert(not D:IsOn())
   DB:Alert("execute").enabled = false
   one.scripts.OnClick(one); assert(not D:IsOn()); O:Toggle() end),    -- off: it says why on the page instead
+
+T("a client that won't say when you are hit: no run in a fight there, and a fight that starts ends the run", function()
+  local make, first = CreateFrame, #made
+  CreateFrame = function(kind) local w = make(kind); w.RegisterUnitEvent = function() return false end; return w end
+  local ok, err = pcall(function()
+    local D2 = Stub.load("Dummy.lua", ns).Dummy                        -- loaded afresh: its panel is built on this client
+    fake.combat = true; assert(D2:Start() == L.ERR_IN_COMBAT and not D2:IsOn())
+    fake.combat = false; assert(D2:Start() == nil and D2:IsOn())
+    local p
+    for i = first + 1, #made do if rawget(made[i], "head") then p = made[i] end end
+    assert(p.calls.RegisterEvent[1] == "PLAYER_REGEN_DISABLED")
+    p.scripts.OnEvent(p, "PLAYER_REGEN_DISABLED"); assert(not D2:IsOn() and saidLike("a fight started"))
+  end)
+  CreateFrame, ns.Dummy = make, D
+  assert(ok, err) end),
 
 T("an alert that plays again in another scene pops as new, and an evaluator that fails leaves the engine's memory its own", function()
   D:Start("execute"); play(1.2)

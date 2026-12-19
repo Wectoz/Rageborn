@@ -27,7 +27,9 @@ local FAILED = { DODGE = true, PARRY = true, MISS = true }
 local SAME_MOMENT = 0.15
 local landed, failedAt      -- the last single-target debuff counted { list, key, was, at }; the last avoid
 
+local inside, later = false, {}     -- inside a staged scene; what was asked of the engine there, for when it is out
 function Engine:Reset()
+    if inside then later[#later + 1] = function() Engine:Reset() end return end
     windows, actives, last, told, recast, held, counted, known = {}, {}, {}, {}, {}, {}, {}, {}
     shoutExpiry, target, landed, failedAt = nil, nil, nil, nil
     testing = false
@@ -447,16 +449,19 @@ end
 
 -- scene: { keys = { [alert key] = true }, detect = a stand-in for ns.Detect }; nil ends it.
 function Engine:Stage(scene)
+    -- asked from inside a scene (by a subscriber): once the engine is out of it, or the memory
+    -- that is put back would be the wrong one
+    if inside then later[#later + 1] = function() Engine:Stage(scene) end return end
     stage = scene and { keys = scene.keys, detect = scene.detect,
                         windows = {}, actives = {}, last = {}, recast = {}, held = {}, counted = {} } or nil
 end
 function Engine:IsStaged() return stage ~= nil end
+function Engine:IsInside() return inside end
 
 -- Runs fn inside the scene and always comes back out of it, whatever fn does.
 -- Already inside (a subscriber that asks for a refresh while it is told): fn simply runs there;
 -- swapping twice would put the scene's answers into the engine's own memory.
 local report
-local inside = false
 local function inScene(scene, fn, ...)
     if inside then return fn(...) end
     local real = ns.Detect
@@ -466,6 +471,7 @@ local function inScene(scene, fn, ...)
     ns.Detect = real; swap(scene)
     inside = false
     if not ok then report(err) end
+    while later[1] do table.remove(later, 1)() end
 end
 
 -- Opens an alert's proc window in the staged scene, as a dodge, a block or a kill would. Not by

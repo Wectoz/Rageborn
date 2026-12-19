@@ -60,15 +60,23 @@ T("the TOC loads the dummy run before the files that use it, and /rb dummy with 
   lines = {}; rb("dummy"); assert(not ns.Dummy:IsOn() and heard("No alert to play")) end),
 T("/rb dummy plays a whole run in the loaded addon: every alert's frame comes up, nothing errors, real alerts return", function()
   for _, d in ipairs(ns.Data.ALERTS) do ns.DB:Alert(d.key).enabled = true end
+  -- the game says Execute can be pressed: a real alert, up before the run
+  local EXECUTE = { [5308] = true, [20658] = true, [20660] = true, [20661] = true, [20662] = true }
+  C_Spell = { IsSpellUsable = function(id) return EXECUTE[id] == true, false end }
   ns.Engine:Refresh()
   Stub.now = 500; lines, errors = {}, {}
+  frame(); assert(ns.Alerts:Frame("execute").shown == true)
   rb("dummy"); assert(ns.Dummy:IsOn() and heard("Dummy run started"))
-  local drawn, n = {}, 0
+  local drawn, n, away = {}, 0, false
   while ns.Dummy:IsOn() do
     n = n + 1; assert(n < 5000, "the run never ends")
     frame()
     for _, d in ipairs(ns.Data.ALERTS) do if ns.Alerts:Frame(d.key).shown then drawn[d.key] = true end end
+    away = away or not ns.Alerts:Frame("execute").shown
   end
+  frame()
+  assert(away and ns.Alerts:Frame("execute").shown == true)           -- paused during the run, back after it
+  C_Spell = nil; ns.Engine:Refresh()
   for _, d in ipairs(ns.Data.ALERTS) do
     assert(drawn[d.key] or ns.DB:Alert(d.key).onScreen == false, d.key .. " was never drawn")
   end
