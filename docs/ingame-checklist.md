@@ -131,6 +131,14 @@ Colour no longer opens the game's wheel but a box of Rageborn's, built on the sa
 - [ ] With ConsolePort and its action bar: an alert lights the button on the controller bar that casts the spell, and only that one.
 - [ ] Bartender4 or ElvUI still glow once per button, not twice.
 
+## Overpower in every stance (unseen in the client)
+
+- [ ] Solo, in Berserker Stance: the target dodges you, and Overpower shows with the Battle Stance icon beside it. Its button glows. Gone after 5 s, when used, or on another target.
+- [ ] Untick **Show the required stance** on Overpower: the same, without the small stance icon.
+- [ ] With Overpower only on the Battle Stance page of a bar: in Berserker Stance the Battle Stance button glows instead (stance bar, Bartender4 or ElvUI stance bar, or a Battle Stance button on a bar). With EllesmereUI's stance bar: say whether it glows.
+- [ ] In a 5-man, Berserker Stance: a dodged Mortal Strike, Bloodthirst, Whirlwind or Heroic Strike shows Overpower. The tank's dodges don't (stand behind the mob; watch when the tank's swing is dodged).
+- [ ] In a group, Battle Stance: Overpower shows on every dodge of yours (auto-attacks too), as the game lights it.
+
 ## Icon, name, timer, sound and tint on every alert (unseen in the client)
 
 Checked outside the game on 2026-12-18: every spell, buff and sound the alerts use is in the client's tables (build 1.60.1.71542).

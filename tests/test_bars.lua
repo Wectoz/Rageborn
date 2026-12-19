@@ -180,4 +180,11 @@ return {
   tick(events, 0.2); assert(scans == 1); same(Bars:ButtonsFor(772), n1); same(Bars:ButtonsFor(6572))
   tick(events, 0.2); assert(scans == 1)
   n1.action = nil; fresh({}) end},
+{"the stance bar's buttons are found by the stance each holds, the game's and the bar addons'", function()
+  StanceButton1, BT4StanceButton3 = Stub.widget(), Stub.widget()
+  NAMES[2457], NAMES[2458] = "Battle Stance", "Berserker Stance"
+  GetShapeshiftFormInfo = function(i) return "icon", false, true, ({ 2457, 71, 2458 })[i] end
+  fresh({})
+  same(Bars:ButtonsFor(2457), StanceButton1); same(Bars:ButtonsFor(2458), BT4StanceButton3)
+  StanceButton1, BT4StanceButton3, GetShapeshiftFormInfo = nil, nil, nil; fresh({}) end},
 }

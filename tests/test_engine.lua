@@ -188,9 +188,46 @@ T("overpower: target dodge in the wrong stance shows a hint for 5 s", function()
   assert(E:Evaluate("overpower", 15.1) == false) end),
 T("overpower: no hint in the right stance (the game's answer rules)", function()
   fake.stance = 1; E:OnMiss("target", "DODGE", 10); assert(E:Evaluate("overpower", 11) == false) end),
-T("overpower hint is off when stanceHint is off", function()
-  fake.stance = 2; DB:Alert("overpower").stanceHint = false; E:OnMiss("target", "DODGE", 10)
-  assert(E:Evaluate("overpower", 11) == false) end),
+T("overpower shows in every stance: stanceHint off takes away only the stance icon", function()
+  fake.stance = 3; DB:Alert("overpower").stanceHint = false; E:OnMiss("target", "DODGE", 10)
+  local s, i = E:Evaluate("overpower", 11); assert(s == true and i.hintStance == nil and i.switchTo == 1)
+  DB:Alert("overpower").stanceHint = true; s, i = E:Evaluate("overpower", 11); assert(i.hintStance == 1 and i.switchTo == 1)
+  assert(E:Evaluate("overpower", 15.1) == false) end),
+T("revenge in the wrong stance still needs its stance hint", function()
+  fake.stance = 3; DB:Alert("revenge").stanceHint = false; E:OnMiss("player", "PARRY", 10)
+  assert(E:Evaluate("revenge", 11) == false)
+  DB:Alert("revenge").stanceHint = true; local s, i = E:Evaluate("revenge", 11); assert(s == true and i.switchTo == 2) end),
+T("overpower in a group: a dodge counts in the same moment as your attack, in either order; a plain dodge doesn't", function()
+  IsInGroup = function() return true end; fake.usable = false; fake.stance = 3
+  C_Spell = { GetSpellName = function(id) return ({ [78] = "Heroic Strike", [11567] = "Heroic Strike", [2457] = "Battle Stance" })[id] end }
+  local ok, err = pcall(function()
+    E:OnMiss("target", "DODGE", 10); assert(E:Evaluate("overpower", 10.5) == false)        -- an auto-attack's, or the tank's
+    E:OnCast(1680, 12); E:OnMiss("target", "DODGE", 12.05)                                   -- your Whirlwind, then the dodge
+    local s, i = E:Evaluate("overpower", 12.5); assert(s == true and i.switchTo == 1 and i.expires == 17.05)
+    E:Reset(); E:OnMiss("target", "DODGE", 20); E:OnCast(11567, 20.1)                         -- the dodge, then Heroic Strike's cast
+    s, i = E:Evaluate("overpower", 20.5); assert(s == true and i.expires == 25)
+    E:Reset(); E:OnCast(1680, 30); E:OnMiss("target", "DODGE", 30.5)                         -- too late: someone else's
+    assert(E:Evaluate("overpower", 31) == false)
+    E:Reset(); E:OnMiss("target", "DODGE", 40); E:OnCast(2457, 40.05)                        -- a stance isn't an attack
+    assert(E:Evaluate("overpower", 41) == false)
+    E:Reset(); E:OnMiss("target", "DODGE", 50); E:OnTarget("other", 50.05); E:OnCast(1680, 50.1)   -- another target's dodge
+    assert(E:Evaluate("overpower", 51) == false)
+    IsInRaid = function() return true end
+    E:Reset(); E:OnCast(12294, 60); E:OnMiss("target", "DODGE", 60); assert(E:Evaluate("overpower", 61) == true)   -- raids too
+    E:Reset(); fake.stance, fake.lacksRage = 1, true; E:OnCast(12294, 70); E:OnMiss("target", "DODGE", 70)
+    assert(E:Evaluate("overpower", 70.5) == false)             -- in Battle Stance the game says whether it was yours
+    fake.lacksRage, fake.usable = false, true; assert(E:Evaluate("overpower", 70.6) == true)
+  end)
+  IsInGroup, IsInRaid, C_Spell = nil, nil, nil
+  assert(ok, err)
+  E:Reset(); fake.usable, fake.lacksRage, fake.stance = false, true, 1; E:OnMiss("target", "DODGE", 80)
+  assert(E:Evaluate("overpower", 81) == true) end),                       -- alone the dodge is yours: lacking rage shows it
+T("the engine is told when the stance to switch to comes or goes, stance icon or not", function()
+  DB:Alert("overpower").stanceHint = false; fake.stance = 3; fake.usable = false
+  local seen = {}; E:Subscribe(function(key, shown, info) if key == "overpower" then seen[#seen + 1] = shown and (info.switchTo or 0) or false end end)
+  E:OnMiss("target", "DODGE", 10); E:Tick(10.1)
+  fake.stance, fake.usable = 1, true; E:Tick(10.2)
+  assert(seen[#seen - 1] == 1 and seen[#seen] == 0, table.concat(seen, ",")) end),
 T("the window gives the alert a timer", function()
   fake.usable = true; E:OnMiss("target", "DODGE", 10)
   local _, i = E:Evaluate("overpower", 12); assert(i.remaining == 3 and i.duration == 5 and i.expires == 15) end),
@@ -350,9 +387,10 @@ T("a count read from the game is built on, and dropped with the target; in a rai
   IsInRaid = function() return true end
   E:OnCast(11597, 20); E:OnMiss("target", "DODGE", 20.05); s, i = E:Evaluate("sunder", 21); assert(s == true and i.stacks == 1)
   IsInRaid = nil
-  IsInGroup = function() return true end; E:OnMiss("target", "DODGE", 25); fake.usable = false; fake.stance = 2
-  assert(E:Evaluate("overpower", 26) == false)                                                   -- in a group: whose attack was dodged?
-  IsInGroup = nil; E:OnMiss("target", "DODGE", 25); assert(E:Evaluate("overpower", 26) == true)
+  IsInGroup = function() return true end; IsInRaid = function() return true end
+  E:OnMiss("target", "DODGE", 25); fake.usable = false; fake.stance = 2
+  assert(E:Evaluate("overpower", 26) == false)                                                   -- in a raid: whose attack was dodged?
+  IsInGroup, IsInRaid = nil, nil; E:OnMiss("target", "DODGE", 25); assert(E:Evaluate("overpower", 26) == true)
   fake.usable, fake.enemies, fake.cd = true, 3, 0
   E:OnCast(6343, 30); assert(E:Evaluate("clapPull", 39) == false); assert(E:Evaluate("clapPull", 41) == true) end),    -- rank 1: 10 s
 T("what one enemy avoided doesn't undo a cast on the next, and a buff seen out of a fight isn't believed gone inside one", function()
