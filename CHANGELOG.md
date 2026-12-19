@@ -11,6 +11,7 @@ The release workflow takes the section for the version it builds as the release 
 - The design picker shows all six shapes at once, and the design in use has a red frame and a tick.
 - Profiles shows more of its page at once, and says what happened ("Created the profile Raid.") instead of "Done".
 - Messages have a box of their own beside the buttons at the bottom, so they no longer lie on top of the page.
+- Fixes: applying a preset can no longer land on another profile when your talents switch profiles while the question is open, and the side list of a painted design follows where Position puts the art.
 - On a small screen the window shrinks to fit, so the title bar and the bottom buttons can always be reached.
 
 ## 0.4.2

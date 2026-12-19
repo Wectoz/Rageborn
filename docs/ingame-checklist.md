@@ -56,7 +56,9 @@ Drawn outside the game with `tools/ui_mock.py`; the pictures are `docs/ui/mock_*
 - [ ] **An alert's page** on Overpower, Battle Shout, Low health and Sunder Armor: no control lies on another, Button glow is under the preview, and a message (press Move in a fight) appears at the bottom right without covering a button.
 - [ ] **Browse designs → Shapes**: six tiles, no scrolling; the design in use has a red frame and a tick. The other tabs still scroll.
 - [ ] **Consumables / Enchanting**: the three tabs are flat with a red line under the one in use; a thin rule separates the list from the hint under it.
-- [ ] **Profiles**: the Switch by talents rows start in view as the page opens; New, Copy from, Rename, Delete and Apply each say what they did, by name, in a box beside Reset.
+- [ ] **Profiles**: all three Switch by talents rows are in view as the page opens; New, Copy from, Rename, Delete and Apply each say what they did, by name, in a box beside Reset.
+- [ ] A painted design with **Position** set to Above: the side list (Both sides / Left only) goes away and Spread stays; set to At the sides: the side list is there and works.
+- [ ] Change the game's resolution or UI scale with the window open: it is fitted again at once and stays where it was. Drag it, close and open: it comes back where it was dropped.
 - [ ] `/console uiScale 1` on a 1280 x 720 window with Window size at 130%: the whole window is on screen and can be closed.
 
 ## Before you start

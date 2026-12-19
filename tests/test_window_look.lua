@@ -78,6 +78,10 @@ return {
   -- the screen grows while the window is open and still small: a drag saves the place at the
   -- size the window has, not at the one it would get on its next opening
   UIParent.GetWidth, UIParent.GetHeight = function() return 1366 end, function() return 768 end
+  win.scripts.OnEvent(win, "DISPLAY_SIZE_CHANGED"); assert(win.scale == 1.3)      -- told of it: fitted again at once
+  UIParent.GetWidth, UIParent.GetHeight = function() return 800 end, function() return 500 end
+  win.scripts.OnEvent(win, "UI_SCALE_CHANGED"); assert(math.abs(win.scale - 500 / 560) < 1e-9)
+  UIParent.GetWidth, UIParent.GetHeight = function() return 1366 end, function() return 768 end      -- and not told
   local bar
   for _, w in ipairs(made) do if not bar and w.scripts.OnDragStop then bar = w end end
   local keep = win.GetCenter
@@ -128,22 +132,26 @@ return {
 
 {"a dropdown ticks the row in use, and a long list opens with that row in view", function()
   fresh(); O:Select("general")
-  local opened
+  local list = ns.Sounds.CritList(); assert(#list > 8, #list)
+  local late = list[#list]
+  DB:Profile().critSound = late.key; O:Refresh()
+  local drop
   for _, d in ipairs(made) do
-    if d.kind == "Button" and rawget(d, "w") and rawget(d, "Open") and d.shown and not opened then
+    if d.kind == "Button" and rawget(d, "w") and rawget(d, "Open") and Layout.shown(d) then
       d.scripts.OnClick(d)
-      local rows, ticked = 0, 0
+      local ticked, onLate = 0, false
       for _, r in ipairs(made) do
-        if rawget(r, "item") and r.shown then
-          rows = rows + 1
-          if rawget(r, "chosen") and r.chosen.shown then ticked = ticked + 1 end
+        if rawget(r, "item") and r.shown and rawget(r, "chosen") and r.chosen.shown then
+          ticked = ticked + 1
+          if r.item.key == late.key then onLate = true end
         end
       end
-      if rows > 0 then opened = true; assert(ticked <= 1, ticked) end
+      if onLate then drop = d; assert(ticked == 1, ticked) end     -- the last of a long list: in view, and the only tick
       d.scripts.OnClick(d)        -- closed again
     end
   end
-  assert(opened) end},
+  assert(drop, "the row in use was not in view in any list")
+  DB:Profile().critSound = "none"; O:Refresh() end},
 
 {"profiles: a change says what it did, not just 'Done'", function()
   fresh(); O:Select("profiles")
@@ -189,7 +197,14 @@ return {
     local hit, looked = covered()
     assert(looked > 10 and #hit == 0, (where[2] or where[1]) .. ": " .. tostring(hit[1]))
   end
-  O:Select("profiles"); button(L.OPT_PROFILE_NEW).scripts.OnClick()
+  -- General: the message stands where the line about moving is, which gives way to it
+  local help
+  for _, r in ipairs(Stub.regions) do if r.calls.SetText and r.calls.SetText[1] == L.OPT_MOVE_HELP then help = r end end
+  O:Select("general"); assert(help and help.shown)       -- back on the page: the old refusal is gone
+  for _, w in ipairs(made) do assert(not (rawget(w, "message") and Layout.shown(w)), "a message outlived its page") end
+  button(L.OPT_MOVE).scripts.OnClick(); assert(not help.shown)
+  O:Select("profiles"); assert(help.shown)
+  button(L.OPT_PROFILE_NEW).scripts.OnClick()
   local hit, looked = covered()
   assert(looked > 10 and #hit == 0, "profiles: " .. tostring(hit[1]))
   combat = false end},
@@ -201,11 +216,12 @@ return {
 {"the design picker: all six shapes fit the page without scrolling, and the design in use is marked", function()
   fresh(); O:Select("gallery", "racial", true)
   local tab = button(L.OPT_CAT_shape); assert(tab, "no Shapes tab"); tab.scripts.OnClick(tab)
-  local tiles, low, sf = 0, nil, nil
+  local tiles, low, sf, ticked = 0, nil, nil, {}
   for _, w in ipairs(made) do
     local st = rawget(w, "style")
     if st and w.shown and st.family == "shape" and rawget(w, "chosen") then
       tiles = tiles + 1
+      if w.chosen.shown then ticked[#ticked + 1] = st.key end
       assert(w.width == 190 and w.height == 192, w.height)
       local _, b = Layout.rect(w); low = math.min(low or b, b)
       local up = w.parent
@@ -214,6 +230,20 @@ return {
     end
   end
   assert(tiles >= 6 and sf, tiles)
+  local used = DB:Profile().alerts.racial.style
+  assert(#ticked == (ns.Styles.Get(used).family == "shape" and 1 or 0) and (ticked[1] or used) == used, #ticked)
+  for _, w in ipairs(made) do       -- pick another: the tick follows
+    local st = rawget(w, "style")
+    if st and Layout.shown(w) and st.family == "shape" and st.key ~= used and not ticked.moved then
+      w.scripts.OnClick(w); ticked.moved = st.key
+    end
+  end
+  local now = {}
+  for _, w in ipairs(made) do
+    local st = rawget(w, "style")
+    if st and rawget(w, "chosen") and w.chosen.shown then now[#now + 1] = st.key end     -- the page is the alert's again
+  end
+  assert(#now == 1 and now[1] == ticked.moved and DB:Profile().alerts.racial.style == ticked.moved, #now)
   local _, foot = Layout.rect(sf); assert(low >= foot - 0.01, ("%s under %s"):format(low, foot))
   CreateColor = nil end},
 }

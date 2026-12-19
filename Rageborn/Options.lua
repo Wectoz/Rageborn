@@ -21,7 +21,9 @@ local C = {
     ink = hex("EFE6D6"), ember = hex("D8372B"), emberGround = hex("3A1614"), bar = hex("5C1512"),
     -- rule divides; edge outlines what can be pressed or typed in, a step lighter so a control
     -- stands out from a dividing line. off: greyed text, still readable. head: section headings.
-    edge = hex("795C5B"), off = hex("9C8C87"), head = hex("D8C6B9"), track = hex("554042"),
+    edge = hex("795C5B"), off = hex("9C8C87"), head = hex("D8C6B9"),
+    -- a slider's empty track and a list's rail: three and two times the body's brightness
+    track = hex("7A6062"), rail = hex("5A4446"),
     selected = hex("7A1E18"), selectedHot = hex("8E261E"),
 }
 -- The game's own fonts; the player picks one for titles (the window's name, a page's title,
@@ -65,6 +67,7 @@ local function SetFont(obj, size, title)
     obj:SetFont(fontFile(title), size, "")
 end
 local selected = { page = "general" }
+local shownAt       -- the page and alert on show, to tell when another is chosen
 
 ----------------------------------------------------------------------
 -- Drawing
@@ -525,7 +528,7 @@ local function Scroller(parent, x, y, w, h)
     sf:SetScrollChild(child)
     -- the bar: 4 wide to the eye, 12 to the hand
     local rail = parent:CreateTexture(nil, "ARTWORK")      -- where the thumb runs, on show with it
-    rail:SetColorTexture(C.control[1], C.control[2], C.control[3], 1)
+    rail:SetColorTexture(C.rail[1], C.rail[2], C.rail[3], 1)
     At(rail, parent, x + w + 4, y, 4, h)
     local mark = CreateFrame("Button", nil, parent)
     local bar = mark:CreateTexture(nil, "OVERLAY")
@@ -548,7 +551,7 @@ local function Scroller(parent, x, y, w, h)
     local function fade(edge, from, to)
         local t = fades:CreateTexture(nil, "OVERLAY")
         t:SetPoint(edge .. "LEFT", fades, edge .. "LEFT", 0, 0); t:SetPoint(edge .. "RIGHT", fades, edge .. "RIGHT", 0, 0)
-        t:SetHeight(22)
+        t:SetHeight(12)      -- half a row: what is under it still reads as a row that can be pressed
         t:SetColorTexture(1, 1, 1, 1)
         t.ok = CreateColor and pcall(t.SetGradient, t, "VERTICAL",
             CreateColor(ground[1], ground[2], ground[3], from), CreateColor(ground[1], ground[2], ground[3], to))
@@ -712,7 +715,11 @@ local function Page(kicker, title)
         local h = status.GetStringHeight and status:GetStringHeight()
         ground:SetHeight(math.max(24, (type(h) == "number" and h or 14) + 10))
         ground:SetShown(text ~= nil)
+        local heard = rawget(p, "onSay")        -- a page whose message lies on a line of its own text
+        if heard then heard(text ~= nil) end
     end
+    -- the message goes when the page is left: an old refusal is no news on the way back
+    function p.Hush() if status then p.Say(nil) end end
     return p
 end
 
@@ -803,7 +810,9 @@ local function BuildGeneral()
     p.Add(Slider(p, 536, 430, 304, L.OPT_GLOBAL_SCALE, 50, 200, 5, "%d%%",
         function() return prof().scale * 100 end,
         function(v) prof().scale = v / 100; applyAll() end))
-    Label(p, 200, 468, 12, C.secondary, L.OPT_MOVE_HELP, 640)      -- under the buttons, where it has a line to itself
+    -- under the buttons, where it has a line to itself; a message takes its place while it shows
+    local moveHelp = Label(p, 200, 468, 12, C.secondary, L.OPT_MOVE_HELP, 640)
+    function p.onSay(on) moveHelp:SetShown(not on) end
 
     Rule(p, 200, 499, 640)
     -- named as on Profiles: it resets the profile in use, nothing else
@@ -905,7 +914,12 @@ local function BuildAlert()
     when(Check(p, 292, 218, 70, L.OPT_TINT, field("tintSigil")), function() return style().family == "sigil" end)
     -- game art always takes the colour; greying it first lets a strongly coloured piece take it
     when(Check(p, 292, 218, 70, L.OPT_GREY, field("recolor")), function() return style().family == "game" end)
-    local sided = function() return Styles.Sided(style(), key()) end
+    -- at the sides now: a design that can be placed is where Position puts it, whatever it was made as
+    local sided = function()
+        local st, place = style(), opt().place
+        if st.canPlace == true and (place == "sides" or place == "top") then return place == "sides" end
+        return Styles.Sided(st, key())
+    end
     when(Dropdown(p, 370, 218, 150, function()
             local items = {}
             for _, s in ipairs(SIDES) do items[#items + 1] = { key = s, label = L["OPT_SIDE_" .. s] } end
@@ -914,7 +928,9 @@ local function BuildAlert()
     when(Slider(p, 200, 280, 150, L.OPT_SIZE, 50, 200, 5, "%d%%", percent("size")),
         function() return style().key ~= "vignette" end)
     p.Add(Slider(p, 370, 280, 150, L.OPT_OPACITY, 0, 100, 5, "%d%%", percent("opacity")))
-    when(Slider(p, 200, 316, 150, L.OPT_SPREAD, 50, 200, 5, "%d%%", percent("spread")), sided)
+    -- (a design that can be placed spreads above the character as well)
+    when(Slider(p, 200, 316, 150, L.OPT_SPREAD, 50, 200, 5, "%d%%", percent("spread")),
+        function() return sided() or style().canPlace == true end)
     -- game art: a second copy drawn as light, to lift a dark piece
     -- (beside Spread when the piece has sides; alone, it starts the row)
     local boost = Slider(p, 370, 316, 150, L.OPT_BOOST, 0, 100, 5, "%d%%", percent("boost"))
@@ -925,8 +941,8 @@ local function BuildAlert()
     end)
     -- where the art goes, for a design that can be drawn at the sides or above
     local movable = function() return style().canPlace == true end
-    only[Label(p, 370, 308, 11, C.secondary, L.OPT_PLACE:upper())] = movable
-    when(Dropdown(p, 370, 322, 150, function()
+    only[Label(p, 370, 312, 11, C.secondary, L.OPT_PLACE:upper())] = movable       -- clear of the opacity thumb above
+    when(Dropdown(p, 370, 326, 150, function()
             local items = {}
             for _, k in ipairs(PLACES) do items[#items + 1] = { key = k, label = L["OPT_PLACE_" .. k] } end
             return items
@@ -1553,54 +1569,55 @@ local function BuildProfiles()
     Label(f, 0, 29, 13, C.ink, L.OPT_PROFILE_USE)
     p.Add(Dropdown(f, 144, 24, 336, names, function() return DB:Current() end,
         function(name) run(L.OPT_PROFILE_USING:format(name), DB.Use, name) end))
-    Label(f, 0, 56, 12, C.secondary, L.OPT_PROFILE_USE_HELP, 624)
+    Label(f, 0, 54, 12, C.secondary, L.OPT_PROFILE_USE_HELP, 624)
 
-    Heading(f, 0, 82, 624, L.OPT_PROFILE_MANAGE)
-    Label(f, 0, 111, 13, C.ink, L.OPT_PROFILE_TARGET)
-    p.Add(Dropdown(f, 144, 106, 336, names, function() return target end,
+    Heading(f, 0, 78, 624, L.OPT_PROFILE_MANAGE)
+    Label(f, 0, 105, 13, C.ink, L.OPT_PROFILE_TARGET)
+    p.Add(Dropdown(f, 144, 100, 336, names, function() return target end,
         function(name) target = name; p.Refresh() end))
-    Label(f, 0, 143, 13, C.ink, L.OPT_PROFILE_NAME)
-    local input = Input(f, 144, 138, 336)
+    Label(f, 0, 135, 13, C.ink, L.OPT_PROFILE_NAME)
+    local input = Input(f, 144, 130, 336)
     local function typed() return input:GetText() or "" end
-    Label(f, 0, 175, 13, C.ink, L.OPT_PROFILE_START)
-    p.Add(Dropdown(f, 144, 170, 224, presets, function() return preset end,
+    Label(f, 0, 165, 13, C.ink, L.OPT_PROFILE_START)
+    p.Add(Dropdown(f, 144, 160, 224, presets, function() return preset end,
         function(key) preset = key; p.Refresh() end))
-    p.Add(Button(f, 376, 170, 212, L.OPT_PROFILE_APPLY, function()
-        local key = preset
-        Confirm(L.OPT_PROFILE_APPLY_ASK:format(DB:Current(), L["PRESET_" .. key]), L.OPT_PROFILE_APPLY,
-            function() run(L.OPT_PROFILE_APPLIED:format(L["PRESET_" .. key], DB:Current()), DB.ApplyPreset, key) end)
+    p.Add(Button(f, 376, 160, 212, L.OPT_PROFILE_APPLY, function()
+        local key, name = preset, DB:Current()     -- the profile the question names; another in use by then: nothing
+        Confirm(L.OPT_PROFILE_APPLY_ASK:format(name, L["PRESET_" .. key]), L.OPT_PROFILE_APPLY, function()
+            if DB:Current() == name then run(L.OPT_PROFILE_APPLIED:format(L["PRESET_" .. key], name), DB.ApplyPreset, key) end
+        end)
     end))
 
-    p.Add(Button(f, 144, 204, 72, L.OPT_PROFILE_NEW, function()
+    p.Add(Button(f, 144, 192, 72, L.OPT_PROFILE_NEW, function()
         local name = trimmed(typed())
         if run(L.OPT_PROFILE_CREATED:format(name), DB.Create, typed(), nil, preset) then target = name; p.Refresh() end
     end))
-    p.Add(Button(f, 224, 204, 100, L.OPT_PROFILE_COPY, function()
+    p.Add(Button(f, 224, 192, 100, L.OPT_PROFILE_COPY, function()
         local name, from = trimmed(typed()), target
         if run(L.OPT_PROFILE_COPIED:format(from, name), DB.Create, typed(), from) then target = name; p.Refresh() end
     end))
-    p.Add(Button(f, 332, 204, 88, L.OPT_PROFILE_RENAME, function()
+    p.Add(Button(f, 332, 192, 88, L.OPT_PROFILE_RENAME, function()
         local name, old = trimmed(typed()), target
         if run(L.OPT_PROFILE_RENAMED:format(old, name), DB.Rename, old, typed()) then target = name; p.Refresh() end
     end))
-    p.Add(Button(f, 428, 204, 80, L.OPT_PROFILE_DELETE, function()
+    p.Add(Button(f, 428, 192, 80, L.OPT_PROFILE_DELETE, function()
         if target == DB:Current() then p.Say(L.ERR_PROFILE_IN_USE, true) return end
         local name = target
         Confirm(L.OPT_PROFILE_DELETE_ASK:format(name), L.OPT_PROFILE_DELETE, function()
             if run(L.OPT_PROFILE_DELETED:format(name), DB.Delete, name) then target = DB:Current(); p.Refresh() end
         end)
     end))
-    Label(f, 0, 238, 12, C.secondary, L.OPT_PROFILE_MANAGE_HELP, 624)
+    Label(f, 0, 224, 12, C.secondary, L.OPT_PROFILE_MANAGE_HELP, 624)
 
     -- a profile for each talent tree, for this character
-    Heading(f, 0, 276, 624, L.OPT_PROFILE_SPEC)
+    Heading(f, 0, 260, 624, L.OPT_PROFILE_SPEC)
     for i, spec in ipairs({ "arms", "fury", "prot" }) do
-        local y = 268 + i * 32
+        local y = 252 + i * 30        -- the third ends at 368, over the fade at the list's foot
         Label(f, 0, y + 5, 13, C.ink, L["PRESET_" .. spec])
         p.Add(Dropdown(f, 144, y, 336, orNone, function() return DB:SpecProfile(spec) or "" end,
             function(name) DB:SetSpecProfile(spec, name ~= "" and name or nil); p.Refresh() end))
     end
-    Label(f, 0, 398, 12, C.secondary, L.OPT_PROFILE_SPEC_HELP, 624)
+    Label(f, 0, 378, 12, C.secondary, L.OPT_PROFILE_SPEC_HELP, 624)
 
     -- as text: the upper box is read-only (select and copy), the lower one takes a paste
     Heading(f, 0, 472, 624, L.OPT_PROFILE_SHARE)
@@ -1834,6 +1851,9 @@ local function BuildWindow()
     RailRow(win, 8, 525, 159, L.OPT_PROFILES, 8, "profiles")
 
     ns.DB:OnChange(function() if win:IsShown() then applyWindow(); Options:Refresh() end end)
+    -- another resolution or UI scale while the window is open: fitted again, in its place
+    for _, event in ipairs({ "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }) do pcall(win.RegisterEvent, win, event) end
+    win:SetScript("OnEvent", function() if win:IsShown() then applyWindow() end end)
 end
 
 -- Shows a page; key is the alert it is about (alert page and gallery).
@@ -1855,6 +1875,9 @@ function Options:Refresh()
     layoutRail()
     local page = selected.page
     pages[page] = pages[page] or BUILD[page]()
+    local at = page .. ":" .. tostring(selected.key)
+    if shownAt and shownAt ~= at then for _, p in pairs(pages) do p.Hush() end end
+    shownAt = at
     for name, p in pairs(pages) do p:SetShown(name == page) end
     for _, row in ipairs(railRows) do row.Paint(false) end
     win.size.Refresh()

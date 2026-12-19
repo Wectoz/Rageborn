@@ -459,7 +459,7 @@ L.OPT_PLACE_sides = "At the sides"
 L.OPT_PLACE_top = "Above"
 L.OPT_ICON_ALL = "Show the icon on every alert"
 L.OPT_TIMER_ALL = "Show the timer on every alert"
-L.OPT_PARTS_HELP = "Off: each alert shows only its effect, and has its own Icon and Timer boxes on its page."
+L.OPT_PARTS_HELP = "When off, each alert uses its own Icon and Timer settings."
 
 -- /rb status
 L.STATUS_HEAD = "what the game lets me read right now (try it in a fight too):"
