@@ -15,6 +15,7 @@ The release workflow takes the section for the version it builds as the release 
 
 **Fixes**
 
+- **Playing with a controller** (the game's controller interface, also with Controller Forever): the game no longer says "Rageborn has been blocked from an action only available to the Blizzard UI". It came after one of Rageborn's yes/no questions, such as Reset or Delete profile, and from then on after the game's own popups too, until a reload. Rageborn now asks in a box of its own that matches its window. Escape closes the question first and leaves the window open.
 - **Dummy run:** the caption box could stay on screen, empty, with a Stop button that did nothing. It happened when a run couldn't start, for example with every alert off or for an alert that is switched off. Stop, Next and `/rb dummy stop` now always close it.
 
 ## 0.5.0
