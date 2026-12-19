@@ -71,6 +71,25 @@ def texture(name):
     if name in _files:
         return _files[name]
     im, low = None, name.replace('\\', '/').lower()
+    if low == 'mock:wheel':            # the colour wheel widget: hue around, colour fading to white at the middle
+        import colorsys, math
+        n = 256
+        im = Image.new('RGBA', (n, n), (0, 0, 0, 0))
+        for y in range(n):
+            for x in range(n):
+                dx, dy = (x + 0.5) / n * 2 - 1, 1 - (y + 0.5) / n * 2
+                d = math.hypot(dx, dy)
+                if d <= 1:
+                    r, g, b = colorsys.hsv_to_rgb((math.atan2(dy, dx) / (2 * math.pi)) % 1, d, 1)
+                    im.putpixel((x, y), (round(r * 255), round(g * 255), round(b * 255), 255))
+    elif low.startswith('mock:value:'):   # its brightness bar: the colour at full brightness down to black
+        import colorsys
+        h_, s_, _ = colorsys.rgb_to_hsv(*[float(v) for v in low.split(':')[2].split(',')])
+        im = Image.new('RGBA', (8, 128))
+        for y in range(128):
+            r, g, b = colorsys.hsv_to_rgb(h_, s_, 1 - y / 127)
+            for x in range(8):
+                im.putpixel((x, y), (round(r * 255), round(g * 255), round(b * 255), 255))
     if 'addons/rageborn/media/' in low:
         rel = low.split('addons/rageborn/media/')[1]
         for folder, _, files in os.walk(MEDIA):

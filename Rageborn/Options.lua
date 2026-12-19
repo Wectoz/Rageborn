@@ -466,8 +466,8 @@ local function Dropdown(parent, x, y, w, items, get, set)
     return b
 end
 
--- get() -> {r, g, b}; set(r, g, b, cancelled). Opens the game's colour wheel; cancel restores.
--- b.onOpen may return a token for this opening alone.
+-- get() -> {r, g, b}; set(r, g, b, cancelled). Opens the colour wheel (Options.UI.Wheel, below);
+-- cancel restores. b.onOpen may return a token for this opening alone.
 local function Swatch(parent, x, y, label, get, set)
     local b = wheel(CreateFrame("Button", nil, parent), parent)
     At(b, parent, x, y, 80, 26)
@@ -482,15 +482,16 @@ local function Swatch(parent, x, y, label, get, set)
     b:SetScript("OnEnter", function() if b.on then edge(C.ink) end end)
     b:SetScript("OnLeave", function() edge(b.on and C.secondary or C.rule) end)
     b:SetScript("OnClick", function()
-        if not (b.on and ColorPickerFrame and ColorPickerFrame.SetupColorPickerAndShow) then return end
+        if not b.on then return end
         local token = rawget(b, "onOpen") and b.onOpen()
         local c = get()
         local r0, g0, b0 = c.r, c.g, c.b
-        ColorPickerFrame:SetupColorPickerAndShow({
-            r = r0, g = g0, b = b0, hasOpacity = false, extraInfo = token,
+        local picker = Options.UI.Wheel
+        picker:SetupColorPickerAndShow({
+            r = r0, g = g0, b = b0, extraInfo = token, owner = b,
             -- c: the colour the wheel was opened on, for a setter that would otherwise look it up
             -- afresh (another alert's page may be open by then)
-            swatchFunc = function() local r, g, bl = ColorPickerFrame:GetColorRGB(); set(r, g, bl, false, c, token) end,
+            swatchFunc = function() local r, g, bl = picker:GetColorRGB(); set(r, g, bl, false, c, token) end,
             cancelFunc = function() set(r0, g0, b0, true, c, token) end,
         })
     end)
@@ -523,6 +524,173 @@ local function Input(parent, x, y, w)
     e:SetScript("OnEditFocusGained", function() edge(C.ink) end)
     e:SetScript("OnEditFocusLost", function() edge(C.edge) end)
     return e
+end
+
+----------------------------------------------------------------------
+-- The colour wheel: Rageborn's own box, never the game's (ColorPickerFrame). Under the
+-- controller interface the game ties its wheel to the pad: opened by an addon, the wheel's
+-- button prompts and pad keys are set up by code that runs as the addon, and the game's list
+-- of who holds the pad's keys keeps that mark. The next time the keys go back to the bars the
+-- game sets its interact target, which only the game itself may do, and says "Rageborn has
+-- been blocked from an action only available to the Blizzard UI", again and again until a
+-- reload (Blizzard_ColorPickerFrame and PromptedBindingFooter.lua, build 1.60.1.71542).
+-- It answers to the same calls as the game's wheel, and like it there is one for everything:
+-- a new opening takes it over, a click anywhere else cancels, Cancel puts the first colour back.
+-- It is not on the game's Escape list: what it stands over (the window, move mode's bar) hears
+-- the Escape and cancels it.
+----------------------------------------------------------------------
+local Wheel = {}
+Options.UI.Wheel = Wheel
+local WHEEL_W, WHEEL_H = 300, 200
+local THUMBS = "Interface\\Buttons\\UI-ColorPicker-Buttons"     -- the game's two grips
+local wheelBox              -- { box, ring (the wheel itself, nil where the client has none), hex, was, now }
+local wheelInfo             -- what it was opened with: r, g, b, swatchFunc, cancelFunc, extraInfo, owner
+local wheelNow = { 1, 1, 1 }
+-- The colour last handed to the wheel widget. The widget says it back, a little off where it
+-- rounds: that is no pick (a pick ticks Tint, and the colour would drift on every opening).
+local wheelEcho
+
+local function wheelPaint(typed)
+    local r, g, b = wheelNow[1], wheelNow[2], wheelNow[3]
+    wheelBox.now:SetColorTexture(r, g, b, 1)
+    if not typed then       -- what is being typed is left as typed
+        wheelBox.hex:SetText(("%02X%02X%02X"):format(math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5)))
+    end
+end
+
+local function wheelPick(r, g, b, typed)
+    wheelNow[1], wheelNow[2], wheelNow[3] = r, g, b
+    wheelPaint(typed)
+    local info = wheelInfo
+    if info and info.swatchFunc then info.swatchFunc() end
+end
+
+local function wheelClose()
+    wheelInfo = nil
+    if not wheelBox then return end
+    wheelBox.box:UnregisterEvent("GLOBAL_MOUSE_DOWN")
+    wheelBox.box:Hide()
+end
+
+local function BuildWheel()
+    local box = CreateFrame("Frame", "RagebornWheel", UIParent)
+    box:SetFrameStrata("FULLSCREEN_DIALOG")      -- over the window and over move mode's panel
+    box:SetSize(WHEEL_W, WHEEL_H)
+    box:SetClampedToScreen(true)
+    box:EnableMouse(true)
+    box:SetMovable(true)
+    box:RegisterForDrag("LeftButton")
+    box:SetScript("OnDragStart", function(self) self:StartMoving() end)
+    box:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+    box:Hide()
+    Fill(box, C.body); Border(box, C.edge)
+    local strip = box:CreateTexture(nil, "ARTWORK")      -- the window's red, as on its title bar
+    strip:SetPoint("TOPLEFT", box, "TOPLEFT", 1, -1); strip:SetPoint("TOPRIGHT", box, "TOPRIGHT", -1, -1)
+    strip:SetHeight(3)
+    strip:SetColorTexture(C.bar[1], C.bar[2], C.bar[3], 1)
+
+    -- The wheel and its brightness bar are one widget of the client's, which draws both and
+    -- moves the two grips; laid out as the game lays out its own. A client that has no such
+    -- widget, or lacks one of these calls, gets the box without it: the hex box still picks.
+    local ring
+    local made = pcall(function()
+        ring = CreateFrame("ColorSelect", nil, box)
+        At(ring, box, 14, 18, 172, 128)
+        local disc = ring:CreateTexture(nil, "ARTWORK")
+        disc:SetSize(128, 128); disc:SetPoint("TOPLEFT", ring, "TOPLEFT", 0, 0)
+        ring:SetColorWheelTexture(disc)
+        local dot = ring:CreateTexture(nil, "OVERLAY")
+        dot:SetTexture(THUMBS); dot:SetSize(10, 10); dot:SetTexCoord(0, 0.15625, 0, 0.625)
+        ring:SetColorWheelThumbTexture(dot)
+        local value = ring:CreateTexture(nil, "ARTWORK")
+        value:SetSize(32, 128); value:SetPoint("TOPLEFT", disc, "TOPRIGHT", 12, 0)
+        ring:SetColorValueTexture(value)
+        local grip = ring:CreateTexture(nil, "OVERLAY")
+        grip:SetTexture(THUMBS); grip:SetSize(48, 14); grip:SetTexCoord(0.25, 1, 0, 0.875)
+        ring:SetColorValueThumbTexture(grip)
+        ring:SetScript("OnColorSelect", function(_, r, g, b)
+            if not wheelInfo then return end
+            local e = wheelEcho
+            if e and math.abs(r - e[1]) < 0.006 and math.abs(g - e[2]) < 0.006 and math.abs(b - e[3]) < 0.006 then return end
+            wheelEcho = nil
+            wheelPick(r, g, b)
+        end)
+    end)
+    if not made then
+        if ring then ring:Hide() end
+        ring = nil
+    end
+
+    -- the colour it opened on beside the colour it is on now
+    local chips = CreateFrame("Frame", nil, box)
+    At(chips, box, 200, 18, 86, 40)
+    local was = chips:CreateTexture(nil, "ARTWORK")
+    was:SetPoint("TOPLEFT", chips, "TOPLEFT", 1, -1); was:SetPoint("BOTTOMRIGHT", chips, "BOTTOM", 0, 1)
+    local now = chips:CreateTexture(nil, "ARTWORK")
+    now:SetPoint("TOPLEFT", chips, "TOP", 0, -1); now:SetPoint("BOTTOMRIGHT", chips, "BOTTOMRIGHT", -1, 1)
+    Border(chips, C.secondary)
+
+    -- six hex digits (RRGGBB) pick that very colour
+    local digits = Input(box, 200, 68, 86)
+    digits:SetMaxLetters(6)
+    digits:SetJustifyH("CENTER")
+    digits:SetScript("OnTextChanged", function(self, typed)
+        if not (typed and wheelInfo) then return end
+        local r, g, b = (self:GetText() or ""):match("^(%x%x)(%x%x)(%x%x)$")
+        if not r then return end
+        r, g, b = tonumber(r, 16) / 255, tonumber(g, 16) / 255, tonumber(b, 16) / 255
+        wheelEcho = { r, g, b }
+        if ring then ring:SetColorRGB(r, g, b) end
+        wheelPick(r, g, b, true)
+    end)
+    digits:HookScript("OnEditFocusLost", function() wheelPaint() end)      -- half-typed digits give way to the colour
+
+    Button(box, 14, 160, 132, OKAY or "Okay", wheelClose)
+    Button(box, 154, 160, 132, CANCEL or "Cancel", function() Wheel:Cancel() end)
+
+    -- a click anywhere but on the box cancels, as it does on the game's wheel
+    box:SetScript("OnEvent", function(self, event)
+        if event == "GLOBAL_MOUSE_DOWN" and wheelInfo and not self:IsMouseOver() then Wheel:Cancel() end
+    end)
+    wheelBox = { box = box, ring = ring, hex = digits, was = was, now = now }
+end
+
+-- info: r, g, b; swatchFunc() on every pick (the colour: GetColorRGB); cancelFunc() when
+-- cancelled; extraInfo, anything the opener wants to know it by; owner, the frame it opens under.
+function Wheel:SetupColorPickerAndShow(info)
+    if not wheelBox then BuildWheel() end
+    local box = wheelBox.box
+    wheelInfo = info
+    wheelNow[1], wheelNow[2], wheelNow[3] = info.r, info.g, info.b
+    wheelEcho = { info.r, info.g, info.b }
+    if wheelBox.ring then wheelBox.ring:SetColorRGB(info.r, info.g, info.b) end
+    wheelBox.was:SetColorTexture(info.r, info.g, info.b, 1)
+    wheelPaint()
+    box:SetScale(windowScale())
+    box:ClearAllPoints()
+    if info.owner then
+        box:SetPoint("TOPLEFT", info.owner, "BOTTOMLEFT", 0, -6)
+    else
+        box:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    end
+    box:Show()
+    box:RegisterEvent("GLOBAL_MOUSE_DOWN")
+end
+
+function Wheel:GetColorRGB() return wheelNow[1], wheelNow[2], wheelNow[3] end
+function Wheel:GetExtraInfo() return wheelInfo and wheelInfo.extraInfo end
+function Wheel:IsShown() return wheelInfo ~= nil and wheelBox ~= nil and wheelBox.box:IsShown() == true end
+
+-- Closes it and keeps the colour: the opener hears nothing more.
+function Wheel:Hide() wheelClose() end
+
+-- Cancels: the opener puts its first colour back (with the wheel still up, as it may ask
+-- whether this opening is still the live one), then the wheel closes.
+function Wheel:Cancel()
+    local info = wheelInfo
+    if not info then return end
+    if info.cancelFunc then info.cancelFunc() end
+    if wheelInfo == info then wheelClose() end
 end
 
 -- A clipped area scrolled with the mouse wheel, with a thin position mark at its right.
@@ -2162,6 +2330,13 @@ local function BuildWindow()
             askBox.veil:Hide()
             win:Show()
         end
+        -- and with the colour wheel up: the wheel is cancelled, the window stays. (Only out
+        -- of sight with the whole interface, Alt-Z, the window is still shown: nothing then.)
+        local picker = Options.UI.Wheel
+        if not win:IsShown() and picker:IsShown() then
+            picker:Cancel()
+            win:Show()
+        end
     end)
 
     local bar = CreateFrame("Frame", nil, win)
@@ -2282,10 +2457,13 @@ end
 
 function Options:IsOpen() return win ~= nil and win:IsShown() end
 
--- Closes the window, and with it a question still up.
+-- Closes the window, and with it a question or the colour wheel still up.
 function Options:Close()
     if askBox then askBox.veil:Hide() end
-    if win then win:Hide() end
+    if win and win:IsShown() then
+        Options.UI.Wheel:Hide()     -- its swatch goes with the window; the colour stays as picked
+        win:Hide()
+    end
 end
 
 function Options:Toggle()

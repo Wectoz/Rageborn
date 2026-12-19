@@ -6,9 +6,7 @@ InCombatLockdown = function() return false end
 UIParent, GameFontNormal, ChatFontNormal = Stub.widget(), Stub.widget(), Stub.widget()
 ACCEPT, CANCEL = "Accept", "Cancel"
 C_Texture = { GetAtlasInfo = function() return {} end }
-local wheel
-ColorPickerFrame = { SetupColorPickerAndShow = function(_, info) wheel = info end,
-                     GetColorRGB = function() return 0.2, 0.4, 0.6 end }
+local wheel         -- what the colour wheel was last opened with
 
 local ns = Stub.load("Util.lua", {})
 for _, f in ipairs({"Locale.lua", "Data.lua", "Database.lua", "ArtList.lua", "PaintedList.lua", "SigilList.lua", "FxList.lua", "Styles.lua",
@@ -17,6 +15,10 @@ ns.Say = function() end
 ns.Detect = setmetatable({ IsKnown = function() return true end, InCombat = function() return false end },
   { __index = function() return function() end end })
 local O, DB = ns.Options, ns.DB
+-- a wheel that stands at one colour: wheel.swatchFunc() is a pick of it, wheel.cancelFunc() a cancel
+O.UI.Wheel = { SetupColorPickerAndShow = function(_, info) wheel = info end,
+               GetColorRGB = function() return 0.2, 0.4, 0.6 end,
+               IsShown = function() return false end, Hide = function() end, Cancel = function() end }
 RagebornDB = nil; DB:Init("Bob-Realm")
 
 -- the last tick box and the last colour chip made with these labels: the button glow's own

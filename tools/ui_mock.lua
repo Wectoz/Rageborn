@@ -4,7 +4,8 @@
 -- so the picture follows the code: every frame, texture and text where the code puts it.
 -- WIDTHS.lua: how wide each letter of the two stand-in fonts is (ui_mock.py writes it).
 -- PAGE: general, alert, gallery, picker, ready, macros, consumables, enchanting, trinkets, profiles.
--- STATE: "said" shows a status line, "open" opens the first dropdown, "scrolled" scrolls a list.
+-- STATE: "said" shows a status line, "open" opens the first dropdown, "scrolled" scrolls a list,
+-- "wheel" opens the colour wheel from the page's first swatch.
 dofile("tests/stub.lua")
 local Layout = dofile("tests/layout.lua")
 local WIDTHS = dofile(arg[1])
@@ -124,6 +125,14 @@ CreateFrame = function(kind, name, parent)
     function w.GetText(self) return rawget(self, "said") or "" end
     function w.SetFont(self, file, size) self.font, self.size = fontOf(file), size end
     function w.SetStatusBarTexture(self, t) self.barTexture = t end
+    -- the colour wheel widget: the client draws the wheel and the brightness bar into these two
+    function w.SetColorWheelTexture(self, t) t.paint = { "file", "mock:wheel" } end
+    function w.SetColorValueTexture(self, t) self.valueBar = t; t.paint = { "file", "mock:value:1,1,1" } end
+    function w.SetColorRGB(self, r, g, b)
+        self.calls.SetColorRGB = { r, g, b }
+        local bar = rawget(self, "valueBar")
+        if bar then bar.paint = { "file", ("mock:value:%g,%g,%g"):format(r, g, b) } end
+    end
     if name then _G[name] = w end
     return w
 end
@@ -220,6 +229,13 @@ for state in STATE:gmatch("[^,]+") do
         local want = state:sub(7)
         for _, w in ipairs(frames) do
             if shown(w) and w.kind == "Button" and labelOf(w) == want and w.scripts.OnClick then w.scripts.OnClick(w) break end
+        end
+    elseif state == "wheel" then           -- opens the colour wheel from the page's first swatch
+        for _, w in ipairs(frames) do
+            if shown(w) and w.kind == "Button" and rawget(w, "Able") and rawget(w, "Refresh") and not rawget(w, "text")
+               and not rawget(w, "tick") and w.scripts.OnClick and rawget(w, "width") == 80 then
+                w.scripts.OnClick(w) break
+            end
         end
     elseif state:match("^row:") then       -- opens the nth list row that can open
         local n, seen = tonumber(state:sub(5)), 0

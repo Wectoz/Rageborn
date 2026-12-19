@@ -6,9 +6,7 @@ InCombatLockdown = function() return false end
 UIParent, GameFontNormal, ChatFontNormal = Stub.widget(), Stub.widget(), Stub.widget()
 local asked         -- the last question the window asked: { text, accept, fn }
 ACCEPT, CANCEL = "Accept", "Cancel"
-local wheel
-ColorPickerFrame = { SetupColorPickerAndShow = function(_, info) wheel = info end,
-                     GetColorRGB = function() return 0.2, 0.4, 0.6 end }
+local wheel         -- what the colour wheel was last opened with
 
 local ns = Stub.load("Util.lua", {})
 for _, f in ipairs({"Locale.lua", "Data.lua", "Database.lua", "ArtList.lua", "PaintedList.lua", "SigilList.lua", "Styles.lua",
@@ -20,6 +18,10 @@ ns.Detect = setmetatable({ IsKnown = function(id) return id ~= 871 end, InCombat
                            BuffsLeft = function() return {}, false end },
   { __index = function() return function() end end })
 local O, DB = ns.Options, ns.DB
+-- a wheel that stands at one colour: wheel.swatchFunc() is a pick of it, wheel.cancelFunc() a cancel
+O.UI.Wheel = { SetupColorPickerAndShow = function(_, info) wheel = info end,
+               GetColorRGB = function() return 0.2, 0.4, 0.6 end,
+               IsShown = function() return false end, Hide = function() end, Cancel = function() end }
 local realAsk = O.Ask
 O.Ask = function(text, accept, fn) asked = { text = text, accept = accept, fn = fn }; return realAsk(text, accept, fn) end
 RagebornDB = nil; DB:Init("Bob-Realm")
