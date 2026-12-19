@@ -1658,8 +1658,17 @@ local function BuildMacros()
             function() spec = mine; p.Refresh() end))
         tabs[key] = tab.line
     end
-    local none = Label(p, 200, 140, 13, C.secondary, L.MACRO_NONE, 624)
-    local sf, child = Scroller(p, 200, 140, 624, 403)
+    -- which of the game's two lists Create writes to: General (every character) or this
+    -- character's own; kept in the profile
+    Label(p, 200, 142, 13, C.secondary, L.MACRO_CREATE_IN)
+    local scopes = {}
+    for i, key in ipairs({ "account", "character" }) do
+        local tab = p.Add(Tab(p, 290 + (i - 1) * 132, 136, 130, L["MACRO_SCOPE_" .. key],
+            function() ns.DB:Profile().macroScope = key; p.Refresh() end))
+        scopes[key] = tab.line
+    end
+    local none = Label(p, 200, 176, 13, C.secondary, L.MACRO_NONE, 624)
+    local sf, child = Scroller(p, 200, 176, 624, 367)
     local rows, told = {}, {}       -- told: what the last click on a macro's Create said, until the page closes
     local measure = Text(p, 12, C.ink)              -- the macro text, wrapped as the box wraps it
     measure:SetWidth(588); measure:SetWordWrap(true); measure:Hide()
@@ -1693,9 +1702,12 @@ local function BuildMacros()
         r.box = box
         r.note = Label(r, 8, 0, 13, C.ink, "", 608)
         r.create = Button(r, 540, 10, 76, L.MACRO_CREATE, function()
-            local ok, err = M.Create(m.key)       -- eligibility is checked again here, at the click
+            local scope = M.Scope()
+            local ok, err, have, max = M.Create(m.key, scope)     -- eligibility is checked again here, at the click
             r.created = r.created or ok
-            told[m.key] = ok and L.OPT_INFO .. " " .. L.MACRO_ADDED:format(M.Name(m)) or L.OPT_ERROR .. " " .. L[err]
+            local count = have and (max and L.MACRO_COUNT:format(have, max) or L.MACRO_COUNT_ONLY:format(have)) or ""
+            told[m.key] = ok and L.OPT_INFO .. " " .. L["MACRO_ADDED_" .. scope]:format(M.Name(m))
+                or L.OPT_ERROR .. " " .. L[err] .. count
             p.Refresh()
         end)
         return r
@@ -1708,6 +1720,7 @@ local function BuildMacros()
         for _, r in pairs(rows) do r:Hide() end
         local y = 0
         for key, line in pairs(tabs) do line:SetShown(key == (spec or "all")) end
+        for key, line in pairs(scopes) do line:SetShown(key == M.Scope()) end
         for _, m in ipairs(M.Available(ns.Detect.IsKnown, spec, not ns.DB:Profile().knownOnly)) do
             local r = rows[m.key] or row(m)
             rows[m.key] = r
@@ -1730,7 +1743,7 @@ local function BuildMacros()
             r.create.Able(not exists and not why)
             -- one line under the text: what the last click did, else why Create is off and
             -- which spells are still to learn
-            local said = told[m.key] or why and L[why] or exists and not r.created and L.ERR_MACRO_EXISTS or ""
+            local said = told[m.key] or why and L[why] or exists and not r.created and L["MACRO_EXISTS_" .. exists] or ""
             if not told[m.key] and #missing > 0 then
                 said = (said ~= "" and said .. "  " or "") .. L.MACRO_UNLEARNED:format(table.concat(missing, ", "))
             end

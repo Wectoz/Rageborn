@@ -323,28 +323,67 @@ function Macros.Body(m)
     return body, why
 end
 
--- Whether the character already has a macro with this one's name.
-function Macros.Exists(m)
-    local account = MAX_ACCOUNT_MACROS or 120       -- character macros are numbered after these
-    local _, mine = U.Call(GetNumMacros)
-    for i = account + 1, account + (tonumber(mine) or 0) do
-        if U.Call(GetMacroInfo, i) == Macros.Name(m) then return true end
-    end
-    return false
+-- The game's two macro lists: "account" (General, shared by every character) and "character".
+-- Newer clients keep the sizes in Constants.MacroConsts (120 and 30); older ones as globals,
+-- and only once the game's macro window has loaded. nil: the client didn't say.
+local SCOPES = { account = { "MAX_ACCOUNT_MACROS", 120 }, character = { "MAX_CHARACTER_MACROS", 18 } }
+function Macros.Max(scope)
+    local name = SCOPES[scope][1]
+    local consts = type(Constants) == "table" and type(Constants.MacroConsts) == "table" and Constants.MacroConsts
+    local n = consts and U.Clean(consts[name])
+    if type(n) ~= "number" then n = U.Clean(_G[name]) end
+    return type(n) == "number" and n > 0 and n or nil
 end
 
--- Adds the macro to the character's own macros. Returns true, or false and the L key of the
--- reason. Never replaces a macro and never puts it on a bar.
-function Macros.Create(key)
+-- How many macros each list holds now: account, character (nil when the game won't say).
+local function counts()
+    local account, mine = U.Call(GetNumMacros)
+    if type(account) ~= "number" or type(mine) ~= "number" then return end
+    return account, mine
+end
+
+-- Which list already holds a macro with this one's name: "account", "character" or nil.
+function Macros.Exists(m)
+    local account, mine = counts()
+    if not account then return nil end
+    local name = Macros.Name(m)
+    for i = 1, account do
+        if U.Call(GetMacroInfo, i) == name then return "account" end
+    end
+    local base = Macros.Max("account") or 120       -- character macros are numbered after these
+    for i = base + 1, base + mine do
+        if U.Call(GetMacroInfo, i) == name then return "character" end
+    end
+    return nil
+end
+
+-- The list Create writes to: the profile's choice, "account" (General) or "character".
+function Macros.Scope()
+    local p = ns.DB and ns.DB.Profile and ns.DB:Profile()
+    return p and p.macroScope == "account" and "account" or "character"
+end
+
+-- Adds the macro to the chosen list (scope; default Macros.Scope()). Returns true, or false,
+-- the L key of the reason and, for a full list, its count and size. Never replaces a macro
+-- and never puts it on a bar.
+function Macros.Create(key, scope)
     local m = Macros.BY_KEY[key]
     if not m then return false, "ERR_NO_MACRO" end
     if ns.Detect.InCombat() then return false, "ERR_IN_COMBAT" end
+    scope = scope == "account" and "account" or scope == "character" and "character" or Macros.Scope()
     local body, why = Macros.Body(m)
     if why then return false, why end
-    local _, mine = U.Call(GetNumMacros)
-    if type(mine) ~= "number" then return false, "ERR_NO_MACRO" end
+    local account, mine = counts()
+    if not account then return false, "ERR_NO_MACRO" end
     if Macros.Exists(m) then return false, "ERR_MACRO_EXISTS" end
-    if mine >= (MAX_CHARACTER_MACROS or 18) then return false, "ERR_MACROS_FULL" end
-    if not U.Call(CreateMacro, Macros.Name(m), ICON, body, true) then return false, "ERR_NO_MACRO" end
+    local have, max = scope == "account" and account or mine, Macros.Max(scope)
+    local full = scope == "account" and "ERR_ACCOUNT_MACROS_FULL" or "ERR_MACROS_FULL"
+    -- the size the client gives decides; a client that doesn't say is asked by trying, so an
+    -- old guess (18) never refuses a list the game still has room in
+    if max and have >= max then return false, full, have, max end
+    if not U.Call(CreateMacro, Macros.Name(m), ICON, body, scope == "character") then
+        if not max and have >= SCOPES[scope][2] then return false, full, have end     -- most likely full
+        return false, "ERR_NO_MACRO"
+    end
     return true
 end
