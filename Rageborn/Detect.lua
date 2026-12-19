@@ -372,7 +372,8 @@ function Detect.Item(id)
     local name = Call(C_Item and C_Item.GetItemNameByID, id) or (Call(GetItemInfo, id))
     local icon = Call(C_Item and C_Item.GetItemIconByID, id) or Call(GetItemIcon, id)
     local count = Call(C_Item and C_Item.GetItemCount or GetItemCount, id)
-    return type(name) == "string" and name or nil, icon, type(count) == "number" and count or 0
+    -- fourth: was the count read at all (0 with false is "not counted", not "none")
+    return type(name) == "string" and name or nil, icon, type(count) == "number" and count or 0, type(count) == "number"
 end
 
 -- The raid-ready check's reads (Ready.lua): long buffs, what the hands hold and what is on the
@@ -388,7 +389,7 @@ end
 -- Seconds left of each of these buffs on the player: { [spellID] = seconds } (math.huge for one
 -- that does not run out), and hidden: an answer was hidden or refused, so a buff that is not in
 -- the list may still be there. name: a buff called this counts too, whatever its spell; it is
--- listed under the name.
+-- listed under the name (and where the client can't go through the buffs, that is "hidden").
 function Detect.BuffsLeft(spellIDs, name)
     local left, hidden = {}, false
     if Detect.AurasHidden() then return left, true end
@@ -406,6 +407,7 @@ function Detect.BuffsLeft(spellIDs, name)
         elseif type(aura) == "table" and not pcall(note, aura, id) then hidden = true end
     end
     local byIndex = type(name) == "string" and C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
+    if type(name) == "string" and type(byIndex) ~= "function" then hidden, byIndex = true, nil end
     for i = 1, byIndex and 255 or 0 do
         local ok, aura = pcall(byIndex, "player", i, "HELPFUL")
         if not ok or U.IsSecret(aura) then hidden = true break end      -- not the list's end
@@ -435,8 +437,9 @@ function Detect.Hand(slot)
 end
 
 -- Seconds left of what is on the weapon in a hand for a time (a stone, an oil, a shaman's
--- totem); true when it is there but its time is hidden; false when nothing is; nil = can't tell.
--- Second: which enchantment it is, when that can be read.
+-- totem); math.huge when the client says it has no end; true when it is there but its time is
+-- hidden; false when nothing is; nil = can't tell. Second: which enchantment it is, when that
+-- can be read.
 function Detect.WeaponBuff(slot)
     local function seconds(ms, id) return type(ms) == "number" and ms / 1000 or true, type(id) == "number" and id or nil end
     local info = C_PaperDollInfo and C_PaperDollInfo.GetTemporaryEnchantmentInfo
@@ -444,9 +447,12 @@ function Detect.WeaponBuff(slot)
         local ok, enchant = pcall(info, slot)
         if not ok or U.IsSecret(enchant) then return nil end
         if type(enchant) ~= "table" then return false end
-        local read, ms, id = pcall(function() return Clean(enchant.remainingTimeMs), Clean(enchant.enchantID) end)
+        local read, ms, id, ends = pcall(function()
+            return Clean(enchant.remainingTimeMs), Clean(enchant.enchantID), Clean(enchant.hasExpirationTime)
+        end)
         if not read then return nil end
         if type(ms) == "number" and ms <= 0 and (id == nil or id == 0) then return false end       -- an empty answer
+        if ends == false and type(id) == "number" and id > 0 then return math.huge, id end         -- there for good
         return seconds(ms, id)
     end
     -- the older call: has, milliseconds, charges, enchantment for the main hand, then for the off hand

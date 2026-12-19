@@ -1079,8 +1079,10 @@ local function BuildReady()
     local p = Page(L.OPT_SETTINGS, L.OPT_READY)
     local Ready = ns.Ready
     local function opt() return ns.DB:Profile().ready end
+    -- a warning that stands follows the settings too
+    local function set(name) return function(v) opt()[name] = v; p.Refresh(); Ready:Changed() end end
     local function flag(name)
-        return function() return opt()[name] end, function(v) opt()[name] = v; p.Refresh() end
+        return function() return opt()[name] end, set(name)
     end
     -- greyed while the box it belongs to is unticked
     local function under(control, name)
@@ -1094,7 +1096,7 @@ local function BuildReady()
     p.Add(Check(p, 200, 158, 300, L.READY_ENABLE, flag("enabled")))
     under(Check(p, 200, 188, 300, L.READY_PARTY, flag("party")), "enabled")
     p.Add(Slider(p, 520, 155, 300, L.READY_MINUTES, 1, 10, 1, L.READY_MINUTES_FMT,
-        function() return opt().minutes end, function(v) opt().minutes = v; p.Refresh() end))
+        function() return opt().minutes end, set("minutes")))
 
     Heading(p, 200, 228, 640, L.READY_WHAT)
     p.Add(Check(p, 200, 250, 150, L.READY_KIND_flask, flag("flask")))
@@ -1105,7 +1107,7 @@ local function BuildReady()
             local items = {}
             for n = 1, 3 do items[n] = { key = n, label = tostring(n) } end
             return items
-        end, function() return opt().elixirs end, function(v) opt().elixirs = v; p.Refresh() end), "elixir")
+        end, function() return opt().elixirs end, set("elixirs")), "elixir")
     p.Add(Check(p, 520, 280, 150, L.READY_KIND_weapon, flag("weapon")))
     under(Check(p, 680, 280, 160, L.READY_MAIN_HAND, flag("mainHand")), "weapon")
     Label(p, 200, 312, 12, C.secondary, L.READY_ELIXIR_HELP .. " " .. L.READY_MAIN_HAND_HELP, 640)
@@ -1114,7 +1116,7 @@ local function BuildReady()
     Heading(p, 200, 362, 640, L.READY_NOW)
     local lines = {}
     for i = 1, 5 do lines[i] = Label(p, 200, 366 + i * 20, 13, C.ink, "", 300) end
-    p.Add({ Refresh = function()
+    local now = p.Add({ Refresh = function()
         local rows, n = Ready.Check(), 0
         local function say(text, state)
             n = n + 1
@@ -1133,12 +1135,22 @@ local function BuildReady()
     p.Add(Button(p, 520, 384, 120, L.READY_CHECK_NOW, function() Ready:Run(true) end))
     p.Add(Button(p, 648, 384, 120, L.READY_TEST, function() Ready:Test() end))
     Label(p, 520, 418, 12, C.secondary, L.READY_TEST_HELP, 320)
-    -- a drink, a meal, a stone, another weapon: the lines follow. Not in a fight: buffs change
-    -- all the time there and the game hides them anyway.
+    -- a drink, a meal, a stone, another weapon, the end of a fight: the lines follow; and once a
+    -- second anyway, since the times move with nothing else happening. Not in a fight: buffs
+    -- change all the time there and the game hides them anyway.
     local watch = CreateFrame("Frame", nil, p)
-    for _, event in ipairs({ "UNIT_AURA", "UNIT_INVENTORY_CHANGED" }) do pcall(watch.RegisterUnitEvent, watch, event, "player") end
-    pcall(watch.RegisterEvent, watch, "BAG_UPDATE_DELAYED")
-    watch:SetScript("OnEvent", function() if p:IsVisible() and not inCombat() then p.Refresh() end end)
+    for _, event in ipairs({ "UNIT_AURA", "UNIT_INVENTORY_CHANGED" }) do ns.U.Listen(watch, event, "player") end
+    for _, event in ipairs({ "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "WEAPON_ENCHANT_CHANGED", "PLAYER_REGEN_ENABLED" }) do
+        ns.U.Listen(watch, event)
+    end
+    local function look() if p:IsVisible() and not inCombat() then now.Refresh() end end
+    local nextLook = 0
+    watch:SetScript("OnEvent", look)
+    watch:SetScript("OnUpdate", function()
+        if GetTime() < nextLook then return end
+        nextLook = GetTime() + 1
+        look()
+    end)
     return p
 end
 

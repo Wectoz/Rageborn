@@ -9,6 +9,7 @@ local DB = {}
 ns.DB = DB
 
 local listeners = {}
+local READY_RANGE = { minutes = { 1, 10 }, elixirs = { 1, 3 } }     -- the raid-ready check's numbers
 local current      -- name of the profile in use
 local charKey      -- "Name-Realm"
 local watcher, waiting   -- the frame that hears talent changes; a switch waiting for combat to end
@@ -370,6 +371,13 @@ local function repair(name)
         end
     end
     U.DeepMerge(db.profiles[name], profileDefaults())
+    -- the raid-ready check counts in whole minutes and whole elixirs, within what its page offers
+    local ready = db.profiles[name].ready
+    for key, range in pairs(READY_RANGE) do
+        local v = ready[key]
+        if type(v) ~= "number" or v ~= v then v = profileDefaults().ready[key] end
+        ready[key] = math.max(range[1], math.min(range[2], math.floor(v + 0.5)))
+    end
     if lost then
         for _, def in ipairs(Data.ALERTS) do db.profiles[name].alerts[def.key].enabled = lost[def.key] == true end
     end
@@ -548,7 +556,7 @@ local MAX_IMPORT, MAX_DEPTH = 65536, 8
 local RANGE = { size = { 0.5, 2 }, spread = { 0.5, 2 }, scale = { 0.5, 2 }, opacity = { 0, 1 }, threshold = { 0, 100 },
                 r = { 0, 1 }, g = { 0, 1 }, b = { 0, 1 }, x = { -5000, 5000 }, y = { -5000, 5000 },
                 gemX = { -5000, 5000 }, gemY = { -5000, 5000 }, boost = { 0, 1 }, glowOpacity = { 0, 1 },
-                minutes = { 1, 10 }, elixirs = { 1, 3 } }      -- the raid-ready check
+                minutes = READY_RANGE.minutes, elixirs = READY_RANGE.elixirs }      -- the raid-ready check
 
 local function pack(v)
     local t = type(v)

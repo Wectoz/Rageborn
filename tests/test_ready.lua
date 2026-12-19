@@ -1,7 +1,22 @@
 -- The raid-ready check: what counts, what it says, when it shows, and what Detect answers for
 -- it when the game hides a value, refuses a call or lacks one.
 local made = {}
-CreateFrame = function(kind, name) local w = Stub.widget(); w.kind, w.name = kind, name; made[#made + 1] = w; return w end
+-- a frame hears only what it registered for; `refuse` makes the client turn registrations down:
+-- [event] = "error" (no such event), unit = "error" | "false" (RegisterUnitEvent refuses)
+local refuse = {}
+CreateFrame = function(kind, name)
+  local w = Stub.widget(); w.kind, w.name, w.events = kind, name, {}
+  w.RegisterEvent = function(self, event)
+    if refuse[event] == "error" then error("unknown event " .. event) end
+    self.events[event] = "all"; return true
+  end
+  w.RegisterUnitEvent = function(self, event, unit)
+    if refuse[event] == "error" or refuse.unit == "error" then error("refused") end
+    if refuse.unit == "false" then return false end
+    self.events[event] = unit; return true
+  end
+  made[#made + 1] = w; return w
+end
 UIParent, GameFontNormal = Stub.widget(), Stub.widget()
 UIParent.GetWidth = function() return 1000 end
 UIParent.GetHeight = function() return 800 end
@@ -41,7 +56,7 @@ ns.Detect = {
   end,
   Hand = function(slot) local h = me.hands[slot]; if h then return h[1], h[2] end end,
   WeaponBuff = function(slot) return me.stones[slot], me.enchants and me.enchants[slot] end,
-  Item = function(id) return "Item " .. id, "icon" .. id, me.bags[id] or 0 end,
+  Item = function(id) return not me.unnamed and "Item " .. id or nil, "icon" .. id, not me.uncounted and me.bags[id] or 0, not me.uncounted end,
   Spec = function() return me.spec end,
   Group = function() return me.group end,
   InCombat = function() return me.combat end,
@@ -58,7 +73,12 @@ end
 local function panel()
   for _, w in ipairs(made) do if w.name == "RagebornReady" then return w end end
 end
-local function fire(event, ...) R.frame.scripts.OnEvent(R.frame, event, ...) end
+-- as the client would: only an event the frame registered, a unit event only for its unit
+local function fire(event, ...)
+  local heard = R.frame.events[event]
+  assert(heard, event .. " was never registered")
+  if heard == "all" or heard == (...) then R.frame.scripts.OnEvent(R.frame, event, ...) end
+end
 R:Start()
 
 -- the real Detect over a fake client; every global a test sets is cleared before the next
@@ -144,7 +164,20 @@ return {
   -- a third one running out is nobody's problem while two that count stay
   r = row({ [GRIZZLY] = 40 * MIN, [AGILITY] = 30 * MIN, [FIREWATER] = 1 * MIN }); assert(r.state == "ok" and r.left == 30 * MIN)
   r = row({ [GRIZZLY] = 40 * MIN }, true); assert(r.state == "unknown")           -- the rest was hidden
-  r = row({ [GRIZZLY] = 40 * MIN, [AGILITY] = 30 * MIN }, true); assert(r.state == "ok")
+  -- enough of them seen, something hidden: one more elixir can make fewer count, so not "fine"
+  r = row({ [GRIZZLY] = 40 * MIN, [AGILITY] = 30 * MIN }, true); assert(r.state == "unknown" and r.left == nil)
+  r = row({ [FORTITUDE] = 40 * MIN, [DEFENSE] = 40 * MIN }); assert(r.state == "ok" and r.have == 2)
+  r = row({ [FORTITUDE] = 40 * MIN, [DEFENSE] = 40 * MIN, [PHALANX] = 40 * MIN }); assert(r.state == "missing" and r.have == 1)
+  -- the count can fall and rise: Grizzly goes in a minute and one is left, until Phalanx goes too
+  -- and Fortitude and Defense count again. The shortage inside the minutes is what is told.
+  r = row({ [GRIZZLY] = 1 * MIN, [PHALANX] = 200, [FORTITUDE] = 30 * MIN, [DEFENSE] = 30 * MIN })
+  assert(r.state == "low" and r.left == 1 * MIN and r.have == 2)
+  -- the time told is when too few will count, not when one that adds nothing goes
+  r = row({ [GRIZZLY] = 20 * MIN, [STRENGTH] = 15, [MONGOOSE] = 200 }); assert(r.state == "low" and r.left == 200)
+  r = row({ [GRIZZLY] = 20 * MIN, [STRENGTH] = 15, [MONGOOSE] = 25 * MIN }); assert(r.state == "ok" and r.left == 20 * MIN)
+  r = row({ [GRIZZLY] = math.huge, [AGILITY] = math.huge }); assert(r.state == "ok" and r.left == math.huge)
+  local have, left = R.Lasting({ [GRIZZLY] = 5, [AGILITY] = 5 }, 2); assert(have == 2 and left == 5)
+  have, left = R.Lasting({}, 1); assert(have == 0 and left == nil)
   opt.elixirs = 1; assert(row({ [BRUTE] = 9 * MIN }).state == "ok")
   opt.elixirs = 3; assert(row({ [GRIZZLY] = 40 * MIN, [AGILITY] = 30 * MIN }).state == "missing") end},
 {"weapons: each hand that holds one, on its own; a shield or an empty hand needs nothing", function()
@@ -158,7 +191,7 @@ return {
   t = hands("weapon", 20 * MIN, "none", nil); assert(t.only.state == "ok" and t.only.left == 20 * MIN)
   t = hands("weapon", 20 * MIN, "weapon", false); assert(t.main.state == "ok" and t.off.state == "missing" and t.main.sub == 7 and t.off.sub == 4)
   t = hands("weapon", 2 * MIN, "weapon", 20 * MIN); assert(t.main.state == "low" and t.off.state == "ok")
-  t = hands("weapon", true, "weapon", nil); assert(t.main.state == "ok" and t.main.left == nil and t.off.state == "unknown")
+  t = hands("weapon", math.huge, "weapon", nil); assert(t.main.state == "ok" and R.Text(t.main) == "Main-hand stone: there" and t.off.state == "unknown")
   t = hands(nil, false, "none", false); assert(t.only.state == "unknown")       -- what the hand holds can't be read
   t = hands("none", false, "none", false); assert(next(t) == nil)               -- no weapon at all
   opt.mainHand = false                                                          -- Windfury on the main hand
@@ -167,8 +200,13 @@ return {
 {"a shaman's Windfury on the main hand is something on the weapon, not a stone with eight seconds left", function()
   fresh(); me.buffs = { [TITANS] = 90 * MIN, [GRIZZLY] = 50 * MIN, [AGILITY] = 50 * MIN }; me.food = 14 * MIN
   me.stones[16], me.enchants = 8, { [16] = 564 }
-  local t = byKind(R.Check()); assert(t.only.state == "ok" and t.only.left == nil and R.Text(t.only) == "Weapon stone: there")
-  me.enchants[16] = 2506; t = byKind(R.Check()); assert(t.only.state == "low" and t.only.left == 8)    -- a real stone about to go
+  local t = byKind(R.Check()); assert(t.only.state == "ok" and R.Text(t.only) == "Weapon stone: there")
+  me.stones[16] = true; t = byKind(R.Check()); assert(t.only.state == "ok")              -- the totem's, its time hidden: still there
+  me.stones[16] = 8; me.enchants[16] = 2506; t = byKind(R.Check()); assert(t.only.state == "low" and t.only.left == 8)    -- a real stone about to go
+  -- a stone whose time the client hides may have seconds left: can't tell, not "fine"
+  me.stones[16] = true; t = byKind(R.Check()); assert(t.only.state == "unknown")
+  me.enchants = nil; t = byKind(R.Check()); assert(t.only.state == "unknown")
+  me.stones[16] = math.huge; t = byKind(R.Check()); assert(t.only.state == "ok")         -- the client says it has no end
   assert(RD.TOTEM[1783] and RD.TOTEM[563] and not RD.TOTEM[283]) end},        -- the totem's, not the shaman's own weapon
 {"a row in words", function()
   fresh()
@@ -188,11 +226,14 @@ return {
   local f = facts()
   local item, count = R.Suggest({ kind = "flask" }, f, opt)
   assert(item == 13510 and count == 0)              -- the Natural flasks wait for Hyjal on this list; Titans is the first out
+  assert(select(3, R.Suggest({ kind = "flask" }, f, opt)) == "Flask of the Titans")      -- the list's own name comes with it
   DB:Profile().consPatch = "hyjal"; item = R.Suggest({ kind = "flask" }, f, opt); assert(item == 274274)
   me.bags[13510] = 3; item, count = R.Suggest({ kind = "flask" }, f, opt); assert(item == 13510 and count == 3)
   item = R.Suggest({ kind = "food" }, f, opt); assert(item == 20452)
   me.spec = "prot"; item = R.Suggest({ kind = "food" }, f, opt); assert(item == 21023)        -- the tank's list
-  assert(R.Suggest({ kind = "combat" }, f, opt) ~= nil and R.Suggest({ kind = "nonsense" }, f, opt) == nil) end},
+  assert(R.Suggest({ kind = "combat" }, f, opt) ~= nil and R.Suggest({ kind = "nonsense" }, f, opt) == nil)
+  -- bags that can't be counted: an item is still named, without "none in your bags"
+  me.uncounted = true; item, count = R.Suggest({ kind = "food" }, f, opt); assert(item == 21023 and count == nil) end},
 {"what to use: an elixir that makes one more count, beside all that are up or beside the ones that stay", function()
   local opt = fresh()
   local function elixir(up, state) return R.Suggest({ kind = "elixir", state = state or "missing" }, facts(up), opt) end
@@ -209,13 +250,24 @@ return {
   local item, count = elixir({ [GRIZZLY] = 40 * MIN, [STRENGTH] = 1 * MIN, [AGILITY] = 2 * MIN }, "low")
   assert(item == 9187 and count == 2)
   me.bags = {}; item = elixir({ [GRIZZLY] = 40 * MIN, [STRENGTH] = 1 * MIN, [AGILITY] = 2 * MIN }, "low")
-  assert(RD.BUFF[item] ~= STRENGTH and RD.BUFF[item] ~= GRIZZLY and RD.STATS[RD.BUFF[item]].agi) end},
+  assert(RD.BUFF[item] ~= STRENGTH and RD.BUFF[item] ~= GRIZZLY and RD.STATS[RD.BUFF[item]].agi)
+  -- a tank with Greater Fortitude and Greater Defense about to go, carrying those and Phalanx:
+  -- Phalanx would make one count where two do now, so one of the two is drunk again
+  me.spec = "prot"
+  local of = {}
+  for id, buff in pairs(RD.BUFF) do of[buff] = of[buff] or id end
+  me.bags = { [of[PHALANX]] = 3, [of[FORTITUDE]] = 3, [of[DEFENSE]] = 3 }
+  item, count = elixir({ [FORTITUDE] = 200, [DEFENSE] = 200 }, "low")
+  assert((RD.BUFF[item] == FORTITUDE or RD.BUFF[item] == DEFENSE) and count == 3, item)
+  me.bags = { [of[PHALANX]] = 3 }; item = elixir({ [FORTITUDE] = 200, [DEFENSE] = 200 }, "low")
+  assert(item == of[PHALANX]) end},                                          -- the only one carried that helps
 {"what to use: a stone the game lets on this kind of weapon", function()
   local opt = fresh(); DB:Profile().consPatch = "now"
   local SWORD, MACE, STAFF, DAGGER = 7, 4, 10, 15
   local function stone(sub) return R.Suggest({ kind = "weapon", sub = sub, state = "missing" }, facts(), opt) end
   assert(stone(SWORD) == 12404 and stone(DAGGER) == 12404 and stone(MACE) == 12643 and stone(STAFF) == 12643)
-  assert(stone(nil) == 12404)                                               -- the kind of weapon unknown: the list's first
+  assert(stone(nil) == 23122)                                               -- the kind of weapon unknown: one that goes on any
+  me.bags[12643] = 2; assert(stone(nil) == 23122); me.bags[12643] = nil     -- not the weightstone because it is carried
   me.bags[12643] = 4; assert(stone(SWORD) == 12404)                         -- a weightstone in the bags is no use on a sword
   local item, count = stone(MACE); assert(item == 12643 and count == 4)
   me.bags[23122] = 1; item, count = stone(SWORD); assert(item == 23122 and count == 1)
@@ -244,7 +296,10 @@ return {
   assert(#said == 1 and said[1]:find("Food: 3 min left", 1, true) and said[1]:find("Elixirs missing", 1, true)
          and said[1]:find("Weapon stone missing", 1, true) and not said[1]:find("Flask", 1, true), said[1])
   fire("START_PLAYER_COUNTDOWN"); assert(#said == 1 and p.shown)            -- the pull timer right after: not said again
-  Stub.now = Stub.now + 61; fire("START_PLAYER_COUNTDOWN"); assert(#said == 2)
+  Stub.now = Stub.now + 3; me.food = 3 * MIN - 3
+  fire("START_PLAYER_COUNTDOWN"); assert(#said == 1)                         -- the time left moved on: still the same thing
+  assert(p.calls.SetFrameStrata[1] == "DIALOG")                             -- over the settings window, which is HIGH
+  Stub.now = Stub.now + 58; fire("START_PLAYER_COUNTDOWN"); assert(#said == 2)
   Stub.now = Stub.now + 29; p.scripts.OnUpdate(p); assert(p.shown)
   Stub.now = Stub.now + 2; p.scripts.OnUpdate(p); assert(not p.shown and R:IsShown() == false) end},
 {"it keeps quiet when off, alone, in a 5-man group unless ticked, in a fight, or with the addon off", function()
@@ -273,15 +328,22 @@ return {
   assert(lines[1] == "Flask: 1 h 30 min left" and lines[2] == "Elixirs missing" and lines[3] == "Food missing"
          and lines[4] == "Weapon stone: can't tell right now")
   assert(R:IsShown() == "check")
-  me.buffs[GRIZZLY], me.buffs[AGILITY], me.food, me.stones[16] = 50 * MIN, 50 * MIN, 14 * MIN, true
+  me.buffs[GRIZZLY], me.buffs[AGILITY], me.food, me.stones[16] = 50 * MIN, 50 * MIN, 14 * MIN, 30 * MIN
   said, lines = {}, {}; R:Run(true)
   assert(said[1] == ns.L.READY_ALL_OK and #lines == 4 and R:IsShown() == false)
   -- nothing wrong, but the weapon can't be read: that is not "raid ready"
   me.stones[16] = nil; said, lines = {}, {}; R:Run(true)
   assert(said[1] == ns.L.READY_UNSURE and lines[4] == "Weapon stone: can't tell right now" and R:IsShown() == false)
-  me.stones[16] = true
+  -- an unlisted meal is known by its name: without the name, no food found is "can't tell"
+  me.stones[16] = 30 * MIN; me.food = nil
+  local named = ns.U.SpellName; ns.U.SpellName = function() return nil end
+  said, lines = {}, {}; R:Run(true); assert(said[1] == ns.L.READY_UNSURE and lines[3] == "Food: can't tell right now")
+  ns.U.SpellName = named
+  -- nothing to look at is not "raid ready": nothing ticked, or only weapons with a totem on the one hand
   opt.flask, opt.elixir, opt.food, opt.weapon = false, false, false, false
-  lines = {}; R:Run(true); assert(#lines == 1 and lines[1] == ns.L.READY_NOTHING) end},
+  said, lines = {}, {}; R:Run(true); assert(#said == 1 and said[1] == ns.L.READY_NOTHING and #lines == 0)
+  opt.weapon, opt.mainHand = true, false
+  said, lines = {}, {}; R:Run(true); assert(#said == 1 and said[1] == ns.L.READY_NOTHING and #lines == 0 and R:IsShown() == false) end},
 {"the warning follows what you put right, says so when nothing is left, and goes when the fight starts", function()
   fresh(); fire("READY_CHECK")
   local p = panel()
@@ -307,6 +369,78 @@ return {
   fire("UNIT_AURA", "player"); Stub.now = Stub.now + 1; p.scripts.OnUpdate(p)
   assert(R:IsShown() == "done" and p.title.calls.SetText[1] == ns.L.READY_REST)
   Stub.now = Stub.now + 4; p.scripts.OnUpdate(p); assert(not p.shown) end},
+{"the warning keeps looking: a time that runs low with no event, 'raid ready' taken back, a changed setting or profile", function()
+  local opt = fresh()
+  me.buffs = { [TITANS] = 301, [GRIZZLY] = 50 * MIN, [AGILITY] = 50 * MIN }; me.food = 14 * MIN
+  fire("READY_CHECK")
+  local p = panel()
+  local function texts()
+    local t = {}
+    for _, w in ipairs(made) do if rawget(w, "use") and w.shown then t[#t + 1] = w.text.calls.SetText[1] end end
+    return table.concat(t, "; ")
+  end
+  assert(texts() == "Weapon stone missing")
+  me.buffs[TITANS] = 291; Stub.now = Stub.now + 10; p.scripts.OnUpdate(p)   -- no event at all: the flask crossed five minutes
+  assert(texts() == "Flask: 4 min left; Weapon stone missing", texts())
+  -- all put right: "Raid ready" ... and the weapon is swapped for a bare one before it has closed
+  me.buffs[TITANS], me.stones[16] = 90 * MIN, 30 * MIN
+  fire("UNIT_AURA", "player"); Stub.now = Stub.now + 0.5; p.scripts.OnUpdate(p); assert(R:IsShown() == "done")
+  me.stones[16] = false; fire("PLAYER_EQUIPMENT_CHANGED", 16); Stub.now = Stub.now + 0.5; p.scripts.OnUpdate(p)
+  assert(R:IsShown() == "check" and texts() == "Weapon stone missing" and p.title.calls.SetText[1] == ns.L.READY_TITLE)
+  Stub.now = Stub.now + 10; p.scripts.OnUpdate(p); assert(p.shown)           -- it stays for what was left of the check
+  -- unticking a thing on the settings page takes its line away
+  me.food = nil; fire("UNIT_AURA", "player"); Stub.now = Stub.now + 0.5; p.scripts.OnUpdate(p)
+  assert(texts() == "Food missing; Weapon stone missing")
+  opt.food = false; R:Changed(); Stub.now = Stub.now + 0.3; p.scripts.OnUpdate(p); assert(texts() == "Weapon stone missing")
+  -- nothing ticked any more: it goes, without calling you ready
+  opt.flask, opt.elixir, opt.weapon = false, false, false
+  R:Changed(); Stub.now = Stub.now + 0.3; p.scripts.OnUpdate(p); assert(not p.shown and R:IsShown() == false)
+  opt.flask, opt.elixir, opt.food, opt.weapon = true, true, true, true; Stub.now = Stub.now + 61; fire("READY_CHECK"); assert(p.shown)
+  -- switched off, or another profile where it is off: a warning nobody asked for goes
+  opt.enabled = false; R:Changed(); Stub.now = Stub.now + 0.3; p.scripts.OnUpdate(p); assert(not p.shown)
+  opt.enabled = true; Stub.now = Stub.now + 61; fire("READY_CHECK"); assert(p.shown)
+  DB:Create("Quiet"); DB:Use("Quiet"); Stub.now = Stub.now + 0.3; p.scripts.OnUpdate(p)
+  assert(not p.shown and DB:Profile().ready.enabled == false)
+  -- one you asked for stands whatever the settings say, and follows the new profile's ticks
+  R:Run(true); assert(R:IsShown() == "check")
+  Stub.now = Stub.now + 1.5; p.scripts.OnUpdate(p); assert(p.shown and R:IsShown() == "check")
+  -- leaving the raid takes a warning nobody asked for away
+  DB:Profile().ready.enabled = true; Stub.now = Stub.now + 61; fire("READY_CHECK"); assert(R:IsShown() == "check")
+  me.group = "solo"; Stub.now = Stub.now + 1.5; p.scripts.OnUpdate(p); assert(not p.shown) end},
+{"a row names its item by the list's name until the game's arrives, and never says 'none' for bags it can't count", function()
+  fresh(); me.unnamed, me.uncounted = true, true
+  me.buffs = { [GRIZZLY] = 50 * MIN, [AGILITY] = 50 * MIN }; me.food = 14 * MIN; me.stones[16] = 30 * MIN
+  fire("READY_CHECK")
+  local use
+  local function useText() for _, w in ipairs(made) do if rawget(w, "use") and w.shown then return w.use.calls.SetText[1] end end end
+  use = useText(); assert(use == ns.L.READY_UNCOUNTED:format("Flask of the Titans"), use)
+  me.uncounted = false; me.bags[13510] = 2
+  fire("BAG_UPDATE_DELAYED"); Stub.now = Stub.now + 0.5; panel().scripts.OnUpdate(panel())
+  assert(useText() == "Flask of the Titans, 2 in your bags")
+  me.unnamed = false; fire("GET_ITEM_INFO_RECEIVED", 13510, true); Stub.now = Stub.now + 0.5; panel().scripts.OnUpdate(panel())
+  assert(useText() == "Item 13510, 2 in your bags")
+  -- the test's made-up rows take a name that arrives too
+  me.unnamed = true; R:Test(); me.unnamed = false
+  assert(useText():find("Flask of the Titans", 1, true))
+  fire("GET_ITEM_INFO_RECEIVED", 13510, true); Stub.now = Stub.now + 0.5; panel().scripts.OnUpdate(panel())
+  assert(useText():find("Item 13510", 1, true) and R:IsShown() == "test") end},
+{"the client turns a registration down, with an error or a plain false: the check still hears its events", function()
+  local function events() R:Start(); return R.frame.events end
+  refuse = { unit = "false" }; local e = events()
+  assert(e.UNIT_AURA == "all" and e.UNIT_INVENTORY_CHANGED == "all" and e.READY_CHECK == "all")
+  refuse = { unit = "error" }; e = events(); assert(e.UNIT_AURA == "all" and e.UNIT_INVENTORY_CHANGED == "all")
+  refuse = { START_PLAYER_COUNTDOWN = "error", WEAPON_ENCHANT_CHANGED = "error" }; e = events()
+  assert(e.START_PLAYER_COUNTDOWN == nil and e.READY_CHECK == "all" and e.UNIT_AURA == "player" and e.BAG_UPDATE_DELAYED == "all")
+  refuse = {}; e = events()
+  for _, event in ipairs({ "READY_CHECK", "START_PLAYER_COUNTDOWN", "PLAYER_REGEN_DISABLED", "PLAYER_EQUIPMENT_CHANGED",
+                           "WEAPON_ENCHANT_CHANGED", "BAG_UPDATE_DELAYED", "GET_ITEM_INFO_RECEIVED" }) do assert(e[event] == "all", event) end
+  assert(e.UNIT_AURA == "player" and e.UNIT_INVENTORY_CHANGED == "player")
+  -- somebody else's buffs are not ours to hear
+  fresh(); fire("READY_CHECK"); local p = panel()
+  me.buffs[TITANS] = 90 * MIN; fire("UNIT_AURA", "raid7"); Stub.now = Stub.now + 0.3; p.scripts.OnUpdate(p)
+  local n = 0
+  for _, w in ipairs(made) do if rawget(w, "use") and w.shown then n = n + 1 end end
+  assert(n == 4) end},
 {"Test shows made-up lines that nothing on you changes; a click closes it, a drag keeps its place", function()
   local opt = fresh(); R:Test()
   local p = panel(); assert(p.shown and R:IsShown() == "test")
@@ -316,7 +450,24 @@ return {
   p.GetCenter = function() return 700, 500 end
   p.scripts.OnDragStart(p); p.scripts.OnMouseUp(p); p.scripts.OnDragStop(p); p.scripts.OnMouseUp(p)
   assert(opt.x == 200 and opt.y == 100 and p.shown)     -- the release that ends a drag is no click, told before or after
-  Stub.now = Stub.now + 1; p.scripts.OnMouseUp(p); assert(not p.shown); p.GetCenter = nil end},
+  Stub.now = Stub.now + 1; p.scripts.OnMouseUp(p); assert(not p.shown)
+  -- while it is being dragged nothing pulls it back: not a look at you, not its time running out
+  fresh(); fire("READY_CHECK")
+  local placed, stopped = 0, 0
+  p.ClearAllPoints = function() placed = placed + 1 end
+  p.StopMovingOrSizing = function() stopped = stopped + 1 end
+  p.scripts.OnDragStart(p); placed = 0
+  me.buffs[TITANS] = 90 * MIN; fire("UNIT_AURA", "player"); Stub.now = Stub.now + 1; p.scripts.OnUpdate(p)
+  assert(placed == 0 and p.shown)
+  Stub.now = Stub.now + 60; p.scripts.OnUpdate(p); assert(p.shown and placed == 0)       -- its time is long up
+  p.scripts.OnDragStop(p); assert(placed == 1 and stopped == 1)
+  p.scripts.OnUpdate(p); assert(not p.shown)
+  -- the fight starts in the middle of a drag: the drag is ended, and the next click is a click
+  Stub.now = Stub.now + 61; fire("READY_CHECK"); p.scripts.OnDragStart(p); stopped = 0
+  fire("PLAYER_REGEN_DISABLED"); assert(not p.shown and stopped == 1)
+  Stub.now = Stub.now + 61; fire("READY_CHECK"); assert(p.shown)
+  Stub.now = Stub.now + 1; p.scripts.OnMouseUp(p); assert(not p.shown)
+  p.GetCenter, p.ClearAllPoints, p.StopMovingOrSizing = nil, nil, nil end},
 
 D("buffs: the seconds left of each; one that ran out is not there, one without an end lasts", function(Detect)
   Stub.now = 1000
@@ -349,6 +500,10 @@ D("buffs by name: a meal the data doesn't know is found among all your buffs, ho
   local left, hidden = Detect.BuffsLeft({ 19705 }, "Well Fed"); assert(left["Well Fed"] == 840 and hidden == false)
   left = Detect.BuffsLeft({ 19705 }); assert(next(left) == nil)                  -- no name: the list is not gone through
   list[55] = nil; left, hidden = Detect.BuffsLeft({ 19705 }, "Well Fed"); assert(next(left) == nil and hidden == false)
+  local through = C_UnitAuras.GetAuraDataByIndex; C_UnitAuras.GetAuraDataByIndex = nil  -- a client that can't go through them
+  left, hidden = Detect.BuffsLeft({ 19705 }, "Well Fed"); assert(next(left) == nil and hidden == true)
+  left, hidden = Detect.BuffsLeft({ 19705 }); assert(hidden == false)           -- no name asked: nothing is missing
+  C_UnitAuras.GetAuraDataByIndex = through
   list[3] = { name = secret, expirationTime = 5000 }                            -- a buff whose name is hidden could be it
   left, hidden = Detect.BuffsLeft({ 19705 }, "Well Fed"); assert(next(left) == nil and hidden == true)
   list[3] = nil                                                                 -- going through them fails part-way: not the end
@@ -380,6 +535,10 @@ D("what is on a weapon for a time: seconds from the client's milliseconds, per h
   assert(Detect.WeaponBuff(16) == 1500 and Detect.WeaponBuff(17) == false and select(2, Detect.WeaponBuff(16)) == 2506)
   on[17] = { remainingTimeMs = secret, enchantID = 1643 }; assert(Detect.WeaponBuff(17) == true)      -- there, its time hidden
   on[17] = { remainingTimeMs = 0, enchantID = 0 }; assert(Detect.WeaponBuff(17) == false)             -- an empty answer
+  on[17] = { remainingTimeMs = 0, enchantID = 1643, hasExpirationTime = false }                       -- there for good: not "1 sec left"
+  assert(Detect.WeaponBuff(17) == math.huge and select(2, Detect.WeaponBuff(17)) == 1643)
+  on[17] = { remainingTimeMs = 90000, enchantID = 1643, hasExpirationTime = true }; assert(Detect.WeaponBuff(17) == 90)
+  on[17] = { remainingTimeMs = 90000, enchantID = 1643, hasExpirationTime = secret }; assert(Detect.WeaponBuff(17) == 90)
   on[17] = secret; assert(Detect.WeaponBuff(17) == nil)
   C_PaperDollInfo.GetTemporaryEnchantmentInfo = function() error("refused") end; assert(Detect.WeaponBuff(16) == nil)
   -- the older call: both hands in one answer
@@ -391,20 +550,33 @@ D("what is on a weapon for a time: seconds from the client's milliseconds, per h
   GetWeaponEnchantInfo = function() return secret, secret, secret, secret, true, secret, 0, 1643 end
   assert(Detect.WeaponBuff(16) == nil and Detect.WeaponBuff(17) == true)
   GetWeaponEnchantInfo = function() error("refused") end; assert(Detect.WeaponBuff(16) == nil) end),
+D("an item: a count that can't be read is 'not counted', not none", function(Detect)
+  C_Item = { GetItemCount = function(id) return id == 1 and 3 or 0 end }
+  local _, _, count, known = Detect.Item(1); assert(count == 3 and known == true)
+  _, _, count, known = Detect.Item(2); assert(count == 0 and known == true)
+  C_Item.GetItemCount = function() return secret end; _, _, count, known = Detect.Item(1); assert(count == 0 and known == false)
+  C_Item.GetItemCount = function() error("refused") end; _, _, count, known = Detect.Item(1); assert(count == 0 and known == false) end),
 D("the group: a raid, a party, or alone", function(Detect)
   assert(Detect.Group() == "solo")
   IsInGroup = function() return true end; assert(Detect.Group() == "party")
   IsInRaid = function() return true end; assert(Detect.Group() == "raid")
   IsInRaid = function() return secret end; assert(Detect.Group() == "party") end),
-{"a profile from before the check gets its settings, off; an import keeps them in range", function()
+{"a profile from before the check gets its settings, off; saved and imported numbers are kept whole and in range", function()
   RagebornDB = nil; DB:Init("Bob-Realm")
-  local text = DB:Export()
-  RagebornDB.profiles["Bob-Realm"].ready = nil; DB:Init("Bob-Realm")
+  RagebornDB.profiles["Bob-Realm"].ready = nil
+  local old = DB:Export(); assert(not old:find("ready", 1, true))               -- a text from before the check
+  DB:Init("Bob-Realm")
   local o = DB:Profile().ready
   assert(o.enabled == false and o.flask and o.elixir and o.food and o.weapon and o.elixirs == 2 and o.minutes == 5
          and o.party == false and o.mainHand == true)
+  assert(DB:Import("Old", old) == true)
+  local i = RagebornDB.profiles.Old.ready; assert(i.enabled == false and i.minutes == 5 and i.elixirs == 2 and i.flask == true)
   o.minutes, o.elixirs, o.enabled = 99, 7, true
   assert(DB:Import("Other", DB:Export()) == true)
-  local i = RagebornDB.profiles.Other.ready; assert(i.minutes == 10 and i.elixirs == 3 and i.enabled == true)
-  assert(DB:Import("Old", text) == true and RagebornDB.profiles.Old.ready.enabled == false) end},
+  i = RagebornDB.profiles.Other.ready; assert(i.minutes == 10 and i.elixirs == 3 and i.enabled == true)
+  DB:Init("Bob-Realm"); assert(o.minutes == 10 and o.elixirs == 3)              -- a saved number out of range, at login
+  o.minutes, o.elixirs = 5.75, 2.5; DB:Init("Bob-Realm"); assert(o.minutes == 6 and o.elixirs == 3)
+  o.minutes, o.elixirs = -4, 0 / 0; DB:Init("Bob-Realm"); assert(o.minutes == 1 and o.elixirs == 2)
+  assert(DB:Import("Half", "RB1:(ready=(elixirs=2.5,minutes=5.75))") == true)
+  i = RagebornDB.profiles.Half.ready; assert(i.elixirs == 3 and i.minutes == 6) end},
 }
