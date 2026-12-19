@@ -2,6 +2,10 @@
 
 The release workflow takes the section for the version it builds as the release notes on GitHub and CurseForge. Write it for players.
 
+## 0.5.1
+
+- Fixed: the dummy run's caption box could stay on screen, empty, with a Stop button that did nothing. It happened when a run couldn't start, for example with every alert off or for an alert that is switched off. Stop, Next and `/rb dummy stop` now always close it.
+
 ## 0.5.0
 
 The biggest update so far. One thing changes by itself: action buttons whose glow you never changed now wear an animated effect while their proc is up.

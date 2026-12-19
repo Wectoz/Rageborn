@@ -323,6 +323,7 @@ end
 
 local function build()
     local f = CreateFrame("Frame", nil, UIParent)
+    f:Hide()        -- a new frame is shown: a run that then can't start would leave it up, empty, with no run to stop
     f:SetSize(400, 92)
     -- up and to the left, clear of the alerts round the character; over the settings window when
     -- that is open, and it can be dragged out of the way
@@ -470,7 +471,8 @@ function Dummy:Start(only)
 end
 
 function Dummy:Next()
-    if run and not run.gap then
+    if not run then return self:Stop() end
+    if not run.gap then
         clear(GetTime())
         run.gap = GetTime()     -- no pause: the next scene at once
     end
@@ -478,7 +480,10 @@ end
 
 -- why: nil (you stopped it) | "done" | "attacked" | "fight" | "dead" | "zone" | "test" | "profile"
 function Dummy:Stop(why)
-    if not run then return end
+    if not run then     -- nothing to stop; a caption that is up all the same is closed
+        if panel then panel:Hide(); driver:Hide() end
+        return
+    end
     -- asked by a subscriber while the engine is inside the scene: the scene is played out first
     if ns.Engine:IsInside() then run.stop = why or "stopped" return end
     local was = run
@@ -503,7 +508,7 @@ end
 function Dummy:Command(arg)
     arg = (arg or ""):lower()
     if arg == "stop" or (arg == "" and run) then
-        if run then self:Stop() else ns.Say(L.DUMMY_NOT_ON) end
+        if run then self:Stop() else self:Stop(); ns.Say(L.DUMMY_NOT_ON) end
         return
     end
     if arg == "next" then
