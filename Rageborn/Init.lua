@@ -22,20 +22,17 @@ local COMMANDS = {
     reset = function()
         if InCombatLockdown() then say(L.ERR_IN_COMBAT) return end      -- as the settings window has it
         if not ns.DB then return end
-        -- asked first, as the settings window does: the profile may be shared by several characters
-        if not (StaticPopupDialogs and StaticPopup_Show) then ns.DB:Reset() return end
-        StaticPopupDialogs.RAGEBORN_RESET = StaticPopupDialogs.RAGEBORN_RESET or {
-            text = "%s", button1 = L.OPT_RESET, button2 = CANCEL, timeout = 0, whileDead = true, hideOnEscape = true,
+        -- asked first, as the settings window does and in its own box (never the game's: see
+        -- Options.lua): the profile may be shared by several characters
+        if not (ns.Options and ns.Options.Ask) then ns.DB:Reset() return end
+        local asked = ns.DB:Current()
+        ns.Options.Ask(L.OPT_RESET_ASK:format(asked), L.OPT_RESET, function()
             -- asked: the profile the question named. Another one is in use by now (the settings
             -- window, a talent change): nothing is reset.
-            OnAccept = function(_, asked)
-                if InCombatLockdown() then say(L.ERR_IN_COMBAT) return end
-                if asked ~= ns.DB:Current() then say(L.RESET_OTHER_PROFILE) return end
-                ns.DB:Reset()
-            end,
-        }
-        local name = ns.DB:Current()
-        StaticPopup_Show("RAGEBORN_RESET", L.OPT_RESET_ASK:format(name), nil, name)
+            if InCombatLockdown() then say(L.ERR_IN_COMBAT) return end
+            if asked ~= ns.DB:Current() then say(L.RESET_OTHER_PROFILE) return end
+            ns.DB:Reset()
+        end)
     end,
     -- /rb status : what the game lets the addon read right now, and what failed
     status = function()

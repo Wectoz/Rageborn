@@ -4,9 +4,7 @@ Stub.regions = {}       -- what frames made of themselves: textures, font string
 CreateFrame = function(kind, _, parent) local w = Stub.widget(); w.kind, w.parent = kind, parent; made[#made + 1] = w; return w end
 InCombatLockdown = function() return false end
 UIParent, GameFontNormal, ChatFontNormal = Stub.widget(), Stub.widget(), Stub.widget()
-StaticPopupDialogs = {}
-local asked
-StaticPopup_Show = function(_, text, _, fn) asked = { text = text, fn = fn } end
+local asked         -- the last question the window asked: { text, accept, fn }
 ACCEPT, CANCEL = "Accept", "Cancel"
 local wheel
 ColorPickerFrame = { SetupColorPickerAndShow = function(_, info) wheel = info end,
@@ -22,6 +20,8 @@ ns.Detect = setmetatable({ IsKnown = function(id) return id ~= 871 end, InCombat
                            BuffsLeft = function() return {}, false end },
   { __index = function() return function() end end })
 local O, DB = ns.Options, ns.DB
+local realAsk = O.Ask
+O.Ask = function(text, accept, fn) asked = { text = text, accept = accept, fn = fn }; return realAsk(text, accept, fn) end
 RagebornDB = nil; DB:Init("Bob-Realm")
 
 -- the status line under a page's controls ("Info: ..." / "Error: ..."): hush() forgets what the
@@ -75,7 +75,8 @@ end
 local function press(label)
   local n = 0
   for _, w in ipairs(made) do
-    if w.kind == "Button" and w.scripts.OnClick and rawget(w, "text") and w.text.calls.SetText and w.text.calls.SetText[1] == label then
+    if w.kind == "Button" and w.scripts.OnClick and rawget(w, "text") and w.text.calls.SetText and w.text.calls.SetText[1] == label
+       and not rawget(w, "answers") then        -- a page's button, not the question's Yes (it carries the same words)
       w.scripts.OnClick(w); n = n + 1
     end
   end
@@ -285,7 +286,7 @@ return {
   pasted = text; import(); assert(RagebornDB.profiles.Imported.alerts.revenge.size == 1.5 and pasted == "")
   assert(said() == ns.L.OPT_INFO .. " " .. ns.L.OPT_PROFILE_IMPORTED:format("Imported"))
   assert(asked and asked.text == ns.L.OPT_PROFILE_IMPORT_USE_ASK:format("Imported") and DB:Current() == "Bob-Realm")     -- asked, not answered
-  assert(StaticPopupDialogs.RAGEBORN_CONFIRM.button1 == ns.L.OPT_PROFILE_IMPORT_USE)
+  assert(asked.accept == ns.L.OPT_PROFILE_IMPORT_USE)
   -- it is the profile to manage now: Export writes it, and says how long the text is
   hush(); assert(press(ns.L.OPT_PROFILE_EXPORT) == 1 and out.calls.SetText[1] == DB:Export("Imported"))
   assert(said() == ns.L.OPT_INFO .. " " .. ns.L.OPT_PROFILE_EXPORTED:format(#DB:Export("Imported")))
@@ -462,7 +463,7 @@ return {
   for _, c in ipairs(ns.Styles.CATEGORIES) do assert(press(ns.L["OPT_CAT_" .. c]) == 1, c) end
   RagebornDB = nil; DB:Init("Bob-Realm") end},
 {"the gallery has a menu per category; Sigilism lists the alert's own piece first and picking it shows on the alert's page", function()
-  RagebornDB = nil; DB:Init("Bob-Realm"); O:Open(); O:Select("gallery", "execute", true)
+  RagebornDB = nil; DB:Init("Bob-Realm"); O:Open(); DB:Alert("execute").style = "gameArt"; O:Select("gallery", "execute", true)
   for _, p in ipairs(ns.SIGIL) do assert(ns.Data.BY_KEY[p.alert], p.alert) end          -- each made for an alert there is
   local function shownTiles()
     local list = {}

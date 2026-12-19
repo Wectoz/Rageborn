@@ -4,8 +4,19 @@ The release workflow takes the section for the version it builds as the release 
 
 ## 0.5.1
 
+**New**
+
+- **Sigils by default.** The cyber sigilism set is now the look alerts start with: Overpower, Revenge, Execute, Victory Rush, Interrupt, Gore Drinker, Enrage, Battle Shout, Shield Wall and Low health each begin on their sigil, around your character like their game piece and with its size, opacity and side settings. Alerts are still all off after an install. Nothing you already see changes: an alert that is switched on keeps the design it has, and one that is off and that you never set up takes its sigil for when you switch it on. The game's own art is still in the Gallery. On a client that lacks one of the game's files, an older profile also keeps the icon, timer and place in the row its alert had.
+
+**Better**
+
+- **Change an alert where it stands.** While you move alerts, click a label and a small panel beside the bar holds that alert's size, opacity, spread, colour, icon, name and timer. Every change shows at once on the alert itself, so you can size and colour it against your own screen instead of going back and forth to the settings window. The mouse wheel over the picked label sizes it too. A right click on a label, or All settings on the panel, opens that alert's page for everything else. Undo now puts back the look as well as the places. Revert look restores just the picked alert's appearance and leaves everything where you moved it.
+- A profile shared as text now names the design of every alert that is on, so someone still on 0.5.0 sees what you see. The text is a few hundred characters longer for it. A text made by 0.5.0 or older is read with the game art it was made with.
+
 **Fixes**
 
+- **Playing with a controller** (the game's controller interface, also with Controller Forever): the game no longer says "Rageborn has been blocked from an action only available to the Blizzard UI". It came after one of Rageborn's yes/no questions, such as Reset or Delete profile, and from then on after the game's own popups too, until a reload. Rageborn now asks in a box of its own that matches its window. Escape closes the question first and leaves the window open.
+- **Dummy run:** the caption box could stay on screen, empty, with a Stop button that did nothing. It happened when a run couldn't start, for example with every alert off or for an alert that is switched off. Stop, Next and `/rb dummy stop` now always close it.
 - **Game art that was only a block of colour.** The Gallery offered two pieces under Demon Hunter, Voidfall and Moment of Craving, that Forever's game files do not have, and the game drew them as a plain block of colour. They are no longer offered. An alert that was set to one of them is drawn as a ring until you pick another design.
 
 ## 0.5.0

@@ -5,6 +5,16 @@ written, but no line was ticked as it went, so the whole list is still open. Wha
 lets an addon read in a fight is in `docs/probe-results.md`. Tick a line when it works; write what you saw next to one that doesn't. Parts 1 and 2 need no
 fighting; do them first, because an error at load makes the rest pointless.
 
+## Sigils as the default look (unseen in the client)
+
+- [ ] After updating, with your own profile: every alert that was on looks as it did before (game pieces stay game pieces).
+- [ ] Switch on an alert you never touched (one of Overpower, Revenge, Execute, Victory Rush, Interrupt, Gore Drinker, Enrage, Battle Shout, Shield Wall, Low health): it comes on as its sigil, in its own colour, where the game piece would stand.
+- [ ] Profiles: type a name, start from **Standard**, press **New**, then pick the new profile under **Current profile** (New does not switch to it). `/rb test`: the ten alerts above show their sigils; cooldowns and reminders are icons in their rows as before.
+- [ ] With that throwaway profile still the current one, **Reset current profile**: every alert is off, and each of the ten you switch on comes on as its sigil. Delete the profile afterwards.
+- [ ] On a sigil alert's page, Browse designs opens on Sigilism with its own piece first; Game art still lists its game piece, and picking it puts the old look back.
+- [ ] Export a profile, import it under another name: both look the same.
+- [ ] If you have a text exported by 0.5.0 or older: import it. The alerts that were on show their game pieces, as when it was made.
+
 ## Move mode (unseen in the client)
 
 Drawn outside the game in `docs/ui/mock_move_mode.png` (`tools/move_mock.py`). Turn on `/console taintLog 1` for this part.
@@ -27,6 +37,30 @@ Drawn outside the game in `docs/ui/mock_move_mode.png` (`tools/move_mock.py`). T
 - [ ] Hold an arrow key down with a label picked and get attacked: you can still walk, turn and type afterwards.
 - [ ] Drag a label to the very bottom of the screen and the bar over it: the label steps above the bar and can still be grabbed.
 - [ ] The bar itself can be dragged by its red strip; labels it lands on step out from under it.
+
+### Changing an alert's look while moving (unseen in the client)
+
+Drawn outside the game in `docs/ui/mock_move_edit.png` (`python3 tools/move_mock.py OUT.png edit`).
+
+- [ ] Click a label: a panel with the alert's name comes up beside the bar, with Size, Opacity, Spread, Colour, Tint (Grey on a game piece), Icon, Name and Timer. Nothing of it lies on the bar or on a label.
+- [ ] On a narrow screen, move the bar before picking a label. The panel opens to its right if it fits, then to its left, otherwise below it. A panel you drag stays put until move mode ends.
+- [ ] Drag Size, Opacity and Spread: the alert on the screen changes while the slider moves, and its label stays on the piece.
+- [ ] Opacity changes by 1% both here and on the alert's settings page. Size and Spread still change by 5%.
+- [ ] Tick Icon, Name and Timer on Revenge. Each appears on the alert straight away.
+- [ ] Switch profiles while holding a slider. Moving it again before letting go leaves the new profile alone.
+- [ ] What does not apply is greyed: Spread on a design without sides, Tint on a plain shape, Timer on Execute.
+- [ ] Colour opens the colour wheel over the panel; the alert takes the colour as you pick. Cancel puts it back. **Escape with the wheel open closes the wheel only**, and move mode goes on (if it ends move mode too, write it here).
+- [ ] Pick a colour on painted art, then click another label. The wheel closes and the previous colour and Tint return.
+- [ ] End move mode with the colour wheel open, then try again by entering combat. The wheel closes and the latest colour stays.
+- [ ] Switch profiles with the colour wheel open. The wheel closes and cannot change either profile afterwards.
+- [ ] The mouse wheel over the picked label makes its alert bigger and smaller; over any other label, and anywhere else, it still zooms the camera.
+- [ ] Scroll several notches over Overpower. The art resizes at once and the label stays under the mouse until about a quarter of a second after you stop.
+- [ ] The cross on the panel puts it away and no label is picked. The panel can be dragged by its red strip; labels it lands on step out.
+- [ ] **Undo** on the bar puts back size, opacity, colour and the tick boxes as well as the places.
+- [ ] **Revert look** stays grey until you change the picked alert's look. It restores just that look and leaves every position and the other alerts alone.
+- [ ] A right click on a label, and **All settings** on the panel, end move mode and open the settings window on that alert's page.
+- [ ] Press the right mouse button on another label and release it off the label. The pick stays the same and settings stay closed.
+- [ ] Get attacked with the panel up, also with a slider in the hand: move mode ends, the panel goes, nothing in the taint log.
 
 ## Animated button effects (unseen in the client)
 
@@ -61,7 +95,19 @@ Written and tested outside the game only. The first three lines need no group.
 - [ ] Leave the warning up with a buff a little over the minutes you set: its line appears by itself when the time crosses, with no click. The times on the settings page count down too.
 - [ ] With a stone on: `/dump C_PaperDollInfo.GetTemporaryEnchantmentInfo(16)` (and 17). Note `enchantID`, `remainingTimeMs` and `hasExpirationTime`, with a stone and under a Windfury totem: the check reads all three.
 
+## The game's controller interface (unseen in the client)
+
+Read from the game's own code (build 1.60.1.71542), never seen: the game's yes/no box opened by an addon makes the game block its own interact target and blame the addon, for the rest of the session. Rageborn asks in its own box now.
+
+- [ ] With the controller interface on (Controller Forever too): `/rb reset`, answer Cancel, then Reset. No "Rageborn has been blocked from an action only available to the Blizzard UI".
+- [ ] Afterwards one of the game's own popups (delete an item, leave the party): still no such message.
+- [ ] In the settings window: Reset current profile, Delete on Profiles, "Colour to all" on an alert. Each asks in Rageborn's box over the window; the window takes no clicks until it is answered.
+- [ ] Escape with a question up closes the question and leaves the window; Escape again closes the window.
+- [ ] The minimap button and a button glow still sit where they did (their frames are now made first and put in place after).
+
 ## Controller bars (unseen in the client)
+
+- [ ] With the game's controller interface: the alerts show; no glow on the controller's bars is expected yet.
 
 - [ ] With ConsolePort and its action bar: an alert lights the button on the controller bar that casts the spell, and only that one.
 - [ ] Bartender4 or ElvUI still glow once per button, not twice.
