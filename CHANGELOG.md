@@ -2,6 +2,14 @@
 
 The release workflow takes the section for the version it builds as the release notes on GitHub and CurseForge. Write it for players.
 
+## 0.5.5
+
+**Better**
+
+- **Overpower in every stance.** When your target dodges you, Overpower now shows in Berserker and Defensive Stance too, and its button glows, so you can switch and press it. **Show the required stance** now only adds or removes the small Battle Stance icon beside it; unticked, the alert still shows.
+- **In a group or raid too.** The game doesn't tell addons whose attack was dodged, so there a dodge counts as yours when it lands in the same moment as one of your attacks (Mortal Strike, Bloodthirst, Whirlwind, Heroic Strike, Sunder Armor and the like). A dodge of the tank's swing doesn't light it. A dodged auto-attack of yours can't be told apart there, so outside Battle Stance that one is missed; in Battle Stance the game lights Overpower for every dodge of yours, as before.
+- **The glow finds a button you can see.** If Overpower's button is on a bar page your stance doesn't show, the Battle Stance button glows instead (on the stance bar, or on your bars).
+
 ## 0.5.4
 
 **New**

@@ -73,6 +73,16 @@ return {
   assert(lit(c) and glowOf(p) == nil)
   inCombat = false; regen(); assert(lit(p))
   alert("overpower", false); assert(not lit(p) and not lit(c)); on[11585] = { a, b } end},
+{"up in the wrong stance with no button of its own on screen: the stance to switch to glows instead", function()
+  local stance, hidden = button(false), button(false); on[2457] = { stance }
+  alert("overpower", true, { spellID = 11585, switchTo = 1 }); assert(lit(a) and not lit(stance))   -- its own button is there
+  hidden.shown = false; on[11585] = { hidden }; alert("overpower", true, { spellID = 11585, switchTo = 1 })
+  assert(lit(stance))                                                     -- on a bar page not shown: Battle Stance glows
+  on[11585] = {}; rescan(); assert(lit(stance))
+  alert("overpower", true, { spellID = 11585 }); assert(not lit(stance))  -- in Battle Stance: only its own
+  alert("overpower", true, { spellID = 11585, switchTo = 1 }); DB:Alert("overpower").glow = false
+  alert("overpower", true, { spellID = 11585, switchTo = 1 }); assert(not lit(stance))
+  DB:Alert("overpower").glow = true; alert("overpower", false); on[11585], on[2457] = { a, b }, nil end},
 {"an alert with no spell, an unknown alert and a missing info are harmless", function()
   alert("lowHealth", true, {}); alert("gone", true, { spellID = 1 }); alert("overpower", true); alert("overpower", false) end},
 }

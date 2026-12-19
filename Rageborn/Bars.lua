@@ -32,6 +32,9 @@ Bars.PAD_BARS = { "TopCenteredAnchorTopBar", "LeftCenteredAnchorLeftBar", "Right
 for _, bar in ipairs(Bars.PAD_BARS) do
     table.insert(Bars.PATTERNS, { "Blizzard", Bars.PAD .. bar .. "ActionButton%d", 8 })
 end
+-- The stance bar of the game and of the bar addons that make their own. Its buttons hold no
+-- action slot: the game names the stance of each by its place on the bar.
+Bars.STANCE_PATTERNS = { "StanceButton%d", "BT4StanceButton%d", "ElvUI_StanceBarButton%d" }
 -- Bars whose buttons have no fixed names (ConsolePort's controller bar names them after the
 -- binding) are found through LibActionButton, which keeps a list of every button it made.
 -- That also covers Bartender4 and ElvUI (its own copy), and any other bar built on it.
@@ -148,6 +151,17 @@ local function scan()
     for _, p in ipairs(Bars.PATTERNS) do
         for bar = 1, p[4] or 1 do
             for i = 1, p[3] do add(_G[p[4] and p[2]:format(bar, i) or p[2]:format(i)]) end
+        end
+    end
+    for _, pattern in ipairs(Bars.STANCE_PATTERNS) do
+        for i = 1, 10 do
+            local button = _G[pattern:format(i)]
+            if type(button) == "table" and not seen[button] then
+                seen[button] = true
+                allButtons[#allButtons + 1] = button
+                local spell = spellName(select(4, U.Call(GetShapeshiftFormInfo, i)))
+                if spell then found[#found + 1] = { button = button, spell = spell } end
+            end
         end
     end
     for _, name in ipairs(Bars.LIBRARIES) do

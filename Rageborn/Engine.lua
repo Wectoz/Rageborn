@@ -13,6 +13,7 @@ ns.Engine = Engine
 
 local subscribers = {}
 local windows, actives, last, told, recast, held, counted, known, picked
+local guessed         -- a window opened in a group by a dodge timed with your attack: still perhaps not yours
 local shoutExpiry      -- nil = missing
 local target           -- its GUID; nil when there is none or the client hides it
 local testing = false
@@ -26,12 +27,14 @@ local AVOID = { DODGE = true, PARRY = true, BLOCK = true }
 local FAILED = { DODGE = true, PARRY = true, MISS = true }
 local SAME_MOMENT = 0.15
 local landed, failedAt      -- the last single-target debuff counted { list, key, was, at }; the last avoid
+local attackAt, dodgeAt     -- your last attack on the target (Data.ATTACKS); its last dodge not yet put down to you
 
 local inside, later = false, {}     -- inside a staged scene; what was asked of the engine there, for when it is out
 function Engine:Reset()
     if inside then later[#later + 1] = function() Engine:Reset() end return end
     windows, actives, last, told, recast, held, counted, known, picked = {}, {}, {}, {}, {}, {}, {}, {}, {}
-    shoutExpiry, target, landed, failedAt = nil, nil, nil, nil
+    guessed = {}
+    shoutExpiry, target, landed, failedAt, attackAt, dodgeAt = nil, nil, nil, nil, nil, nil
     testing = false
     stage = nil
 end
@@ -62,6 +65,24 @@ local function has(list, value)
     return false
 end
 
+-- Whether a cast is one of your attacks on the target. By name, so every rank counts; the names
+-- are asked of the game once it can give them.
+local attackNames
+local function isAttack(spellID)
+    if has(Data.ATTACKS, spellID) then return true end
+    if not attackNames then
+        local names, any = {}, false
+        for _, id in ipairs(Data.ATTACKS) do
+            local name = U.SpellName(id)
+            if type(name) == "string" then names[name] = true; any = true end
+        end
+        if not any then return false end
+        attackNames = names
+    end
+    local name = U.SpellName(spellID)
+    return type(name) == "string" and attackNames[name] == true
+end
+
 local function windowLeft(key, now)
     local closes = windows[key]
     if closes and now < closes then return closes - now, closes end
@@ -90,6 +111,9 @@ end
 local function evalUsable(def, opt, spells, now)
     local D = ns.Detect
     local left, closes = windowLeft(def.key, now)
+    -- a dodge in a group may be of someone else's attack: in a stance that can press it the
+    -- game knows whether it was yours, and its answer alone decides
+    if left and guessed[def.key] and def.stances and has(def.stances, D.Stance()) then left, closes = nil, nil end
     if not left and def.procBuff then       -- a buff that opens it (Bloodthrill for Overpower)
         local expires = D.PlayerBuff(def.procBuff)
         if type(expires) == "number" and expires > now then left, closes = expires - now, expires end
@@ -138,9 +162,12 @@ local function evalUsable(def, opt, spells, now)
     if usable == nil then usable = last[def.key] == true end   -- can't tell right now: keep
     if usable then return true, info end
 
-    -- The proc is open but this stance can't press it: point at the stance to switch to
-    if left and def.stances and opt.stanceHint and not has(def.stances, D.Stance()) then
-        info.hintStance = def.stances[1]
+    -- The proc is open but this stance can't press it. Shown with the stance hint on; an alert
+    -- wanted in every stance (Overpower) is shown without it too, and the hint is then only the
+    -- small stance icon. switchTo: the stance to switch to, for the glow (Glow.lua).
+    if left and def.stances and (opt.stanceHint or def.anyStance) and not has(def.stances, D.Stance()) then
+        info.switchTo = def.stances[1]
+        if opt.stanceHint then info.hintStance = def.stances[1] end
         return true, info
     end
     return false
@@ -326,6 +353,18 @@ end
 ----------------------------------------------------------------------
 -- What the engine is told
 ----------------------------------------------------------------------
+-- A dodge of your attack: Overpower's window. grouped: put down to you by its moment, so in a
+-- stance that can press it the game's answer is believed over it (evalUsable).
+local function openDodge(at, grouped)
+    dodgeAt = nil
+    for _, def in ipairs(Data.ALERTS) do
+        if def.proc == "targetDodge" then
+            windows[def.key] = at + def.window
+            guessed[def.key] = grouped or nil
+        end
+    end
+end
+
 -- unit "player" (you were missed) or "target" (your target was missed); kind as UNIT_COMBAT gives it.
 function Engine:OnMiss(unit, kind, now)
     -- shortcut: the game doesn't say whose attack was avoided, so in a raid, where others miss the
@@ -337,11 +376,21 @@ function Engine:OnMiss(unit, kind, now)
             failedAt = now
         end
     end
+    -- The game doesn't say whose attack the target dodged. Alone it was yours. In a group it
+    -- counts as yours when it comes in the same moment as one of your attacks, in either order
+    -- (the attack's cast after it: OnCast). A dodge of your plain auto-attack in a group can't
+    -- be told from anyone else's and opens nothing; in Battle Stance the game itself shows those.
+    if unit == "target" and kind == "DODGE" then
+        if U.Call(IsInGroup) ~= true then
+            openDodge(now, false)
+        elseif attackAt and now - attackAt <= SAME_MOMENT then
+            openDodge(now, true)
+        else
+            dodgeAt = now
+        end
+    end
     for _, def in ipairs(Data.ALERTS) do
-        -- shortcut: in a group the dodge may be of someone else's attack, so there the window stays shut
-        -- and the alert goes by what the game calls usable. Upgrade with a swing timer.
-        if (def.proc == "targetDodge" and unit == "target" and kind == "DODGE" and U.Call(IsInGroup) ~= true)
-            or (def.proc == "avoided" and unit == "player" and AVOID[kind]) then
+        if def.proc == "avoided" and unit == "player" and AVOID[kind] then
             windows[def.key] = now + def.window
         end
     end
@@ -370,6 +419,7 @@ end
 function Engine:OnCast(spellID, now)
     if spellID == nil then return end
     if ns.Detect.NoteCast then ns.Detect.NoteCast(spellID, now) end
+    local attack = isAttack(spellID)
     for _, def in ipairs(Data.ALERTS) do
         if has(def.spells, spellID) then
             if GetServerTime then ns.DB:Casts()[spellID] = GetServerTime() end     -- for Engine:Restore
@@ -384,6 +434,11 @@ function Engine:OnCast(spellID, now)
                 if not def.area then landed = { list = counts(def), key = def.key, was = was, at = now } end
             end
         end
+    end
+    -- one of your attacks: a dodge of the target in this same moment, just before, was of it (OnMiss)
+    if attack then
+        attackAt = now
+        if dodgeAt and now - dodgeAt <= SAME_MOMENT then openDodge(dodgeAt, true) end
     end
 end
 
@@ -418,7 +473,7 @@ function Engine:OnSpells() known = {} end
 -- without a GUID to tell enemies apart, what was counted says nothing about this one.
 function Engine:OnTarget(guid, now)
     target, now = guid, now or GetTime()
-    landed, failedAt = nil, nil     -- what the last target avoided says nothing about this one
+    landed, failedAt, attackAt, dodgeAt = nil, nil, nil, nil     -- what the last target avoided says nothing about this one
     for _, def in ipairs(Data.ALERTS) do        -- nor does what was read on it, nor its dodge
         if def.kind == "debuff" then held[def.key] = nil end
         if def.proc == "targetDodge" then windows[def.key] = nil end
@@ -452,10 +507,13 @@ local function swap(m)
     held, m.held = m.held, held
     counted, m.counted = m.counted, counted
     picked, m.picked = m.picked, picked
+    guessed, m.guessed = m.guessed, guessed
     shoutExpiry, m.shoutExpiry = m.shoutExpiry, shoutExpiry
     target, m.target = m.target, target
     landed, m.landed = m.landed, landed
     failedAt, m.failedAt = m.failedAt, failedAt
+    attackAt, m.attackAt = m.attackAt, attackAt
+    dodgeAt, m.dodgeAt = m.dodgeAt, dodgeAt
 end
 
 -- scene: { keys = { [alert key] = true }, detect = a stand-in for ns.Detect }; nil ends it.
@@ -464,7 +522,7 @@ function Engine:Stage(scene)
     -- that is put back would be the wrong one
     if inside then later[#later + 1] = function() Engine:Stage(scene) end return end
     stage = scene and { keys = scene.keys, detect = scene.detect,
-                        windows = {}, actives = {}, last = {}, recast = {}, held = {}, counted = {}, picked = {} } or nil
+                        windows = {}, actives = {}, last = {}, recast = {}, held = {}, counted = {}, picked = {}, guessed = {} } or nil
 end
 function Engine:IsStaged() return stage ~= nil end
 function Engine:IsInside() return inside end
@@ -515,7 +573,7 @@ local function tell(self, now, only)
         local fine, shown, info = true, false, nil
         if not only or only[key] then fine, shown, info = pcall(self.Evaluate, self, key, now) end
         if not fine then report(shown); shown, info = told[key] and true or false, nil end
-        local sig = not fine and told[key] or shown and ((info.hintStance or 0) .. ":" .. (info.stacks or 0) .. ":" .. (info.dim and 1 or 0)
+        local sig = not fine and told[key] or shown and ((info.hintStance or 0) .. ":" .. (info.switchTo or 0) .. ":" .. (info.stacks or 0) .. ":" .. (info.dim and 1 or 0)
             .. ":" .. (info.urgent and 1 or 0) .. ":" .. (info.veiled and (info.threshold or 0) or -1) .. ":" .. (info.spellID or 0) .. ":" .. (info.expires and math.floor(info.expires * 2) or 0)) or false
         if told[key] ~= sig then
             told[key] = sig

@@ -23,6 +23,7 @@ local glows = {}        -- button -> { frame, parts by style; part, key, asked: 
 local broken = {}       -- style -> true: this client could not set its art up, "pulse" stands in
 local up = {}           -- alert key -> the spells to press, for the alerts that are up
 local lit = {}          -- the buttons the alerts light now
+local switch = {}       -- alert key -> the stance spell to light when none of its own buttons is on screen
 local waiting = false   -- a frame could not be made during the fight
 
 -- One of the game's two glow flipbooks. Both are 30 pictures in 6 rows of 5 and loop in a
@@ -229,13 +230,24 @@ end
 
 -- Lights the buttons of the alerts that are up and puts out the others. When two alerts
 -- share a button, the first in Data.ALERTS gives the look.
+--
+-- Up in a stance that can't press it (Overpower in Berserker Stance), its button may be on a bar
+-- page the stance doesn't show: when none of its buttons is on screen, the button of the stance
+-- to switch to glows instead (on the stance bar, or on a bar).
 local function evaluate()
     local want = {}
     for _, def in ipairs(Data.ALERTS) do
         local opt = up[def.key] and ns.DB:Alert(def.key)
         if opt and opt.glow then
+            local seen = false
             for _, id in ipairs(up[def.key]) do
-                for _, button in ipairs(ns.Bars:ButtonsFor(id)) do want[button] = want[button] or opt end
+                for _, button in ipairs(ns.Bars:ButtonsFor(id)) do
+                    want[button] = want[button] or opt
+                    seen = seen or U.Call(button.IsVisible, button) ~= false
+                end
+            end
+            if not seen and switch[def.key] then
+                for _, button in ipairs(ns.Bars:ButtonsFor(switch[def.key])) do want[button] = want[button] or opt end
             end
         end
     end
@@ -262,6 +274,9 @@ local function prepare()
             for _, button in ipairs(ns.Bars:ButtonsFor(id)) do glowFor(button) end
         end
     end
+    for _, id in ipairs(Data.STANCE_SPELLS) do
+        for _, button in ipairs(ns.Bars:ButtonsFor(id)) do glowFor(button) end
+    end
 end
 
 -- The engine's news about one alert. The spell to glow is the one the engine names (the rank
@@ -269,6 +284,7 @@ end
 function Glow:OnAlert(key, shown, info)
     local def = Data.BY_KEY[key]
     up[key] = shown and def and def.kind ~= "buff" and not (info and info.veiled) and (def.press or { info and info.spellID }) or nil
+    switch[key] = up[key] and info and info.switchTo and Data.STANCE_SPELLS[info.switchTo] or nil
     evaluate()
 end
 

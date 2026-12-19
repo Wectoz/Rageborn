@@ -17,6 +17,7 @@ local ADDON, ns = ...
 --            or blocked) | "kill" | "targetCasting" | "queued" (on next swing)
 --   window   seconds a proc stays open
 --   stances  where it can be pressed (1 battle, 2 defensive, 3 berserker); nil = any
+--   anyStance  its proc is shown in a stance that can't press it, stance hint on or off
 --   duration seconds an "active" lasts / Battle Shout lasts (estimate until read from the buff)
 --   buffs    an "active" whose effect has another ID than its spell (default: spells)
 --   ready    shown only while it is off cooldown
@@ -40,6 +41,12 @@ local Data = {}
 ns.Data = Data
 
 Data.STANCE = { battle = 1, defensive = 2, berserker = 3 }
+Data.STANCE_SPELLS = { 2457, 71, 2458 }     -- Battle, Defensive, Berserker Stance
+-- Your attacks on the target that it can dodge, by their first rank (every rank counts, by name):
+-- Heroic Strike, Cleave, Mortal Strike, Bloodthirst, Whirlwind, Sunder Armor, Rend, Hamstring,
+-- Execute, Revenge, Shield Slam, Slam, Overpower, Pummel, Shield Bash, Disarm, Mocking Blow.
+-- A dodge in the same moment as one of them was of your attack (Engine:OnMiss).
+Data.ATTACKS = { 78, 845, 12294, 23881, 1680, 7386, 772, 1715, 5308, 6572, 23922, 1464, 7384, 6552, 72, 676, 694 }
 Data.GROUPS = { "procs", "reminders", "defensives", "offensives", "lowHealth", "target" }
 
 local DEFAULT_STYLE = {
@@ -59,7 +66,7 @@ end
 Data.ALERTS = {
     -- Procs
     { key = "overpower", kind = "usable", group = "procs", defaultOn = true,
-      spells = { 7384, 7887, 11584, 11585 }, proc = "targetDodge", window = 5, stances = { 1 },
+      spells = { 7384, 7887, 11584, 11585 }, proc = "targetDodge", window = 5, stances = { 1 }, anyStance = true,
       procBuff = { 1289681, 1282733 } },  -- Bloodthrill (Forever talent 1289682): its 5 s buff opens Overpower
     { key = "revenge", kind = "usable", group = "procs", defaultOn = true,
       spells = { 6572, 6574, 7379, 11600, 11601, 25288 }, proc = "avoided", window = 5, stances = { 2 } },
