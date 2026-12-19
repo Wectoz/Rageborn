@@ -208,6 +208,11 @@ do
 end
 
 return {
+{"Done restores Appearance, All settings opens Basics", function()
+  reset(); O:Open(); O:Select("alert","overpower")
+  button("Appearance").scripts.OnClick(); button("Move this alert").scripts.OnClick()
+  click(L.MOVE_DONE); assert(button("Show on screen"))
+  button("Move this alert").scripts.OnClick(); M:Settings(); assert(button("Change design")) end},
 {"move mode shows a handle for enabled, placeable alerts only, the bar, and test mode with them", function()
   reset(); DB:Alert("revenge").enabled = false; DB:Alert("lowHealth").style = "vignette"
   M:Toggle(true); local h = handles()
@@ -288,7 +293,7 @@ return {
 {"Move on the page of an alert that is switched off says so, and the window stays", function()
   reset(); DB:Alert("revenge").enabled = false; O:Open(); O:Select("alert", "revenge")
   assert(M:Toggle(true, "revenge") == L.MOVE_UNAVAILABLE and not M:IsOn())
-  local move = assert(button(L.OPT_MOVE)); move.scripts.OnClick(move); assert(not M:IsOn() and O:IsOpen())
+  local move = assert(button(L.OPT_MOVE_ONE)); move.scripts.OnClick(move); assert(not M:IsOn() and O:IsOpen())
   assert(M:Toggle(true, "overpower") == nil and M:Picked() == "overpower") end},
 {"one arc of the Side arcs design: its label is on the arc", function()
   reset(); local o = DB:Alert("execute"); o.style, o.side, o.spread, o.size = "arcs", "left", 1.5, 1
@@ -489,7 +494,7 @@ return {
   DB:ApplyPreset("prot"); assert(not DB:Alert("goreDrinker").enabled)      -- its alert is switched off meanwhile
   assert(M:Picked() == nil and g.shown == false and where() == L.MOVE_PICK)
   M:Finish()
-  O:Open(); O:Select("alert", "revenge"); local move = assert(button(L.OPT_MOVE)); move.scripts.OnClick(move)
+  O:Open(); O:Select("alert", "revenge"); local move = assert(button(L.OPT_MOVE_ONE)); move.scripts.OnClick(move)
   assert(M:IsOn() and M:Picked() == "revenge") end},
 {"the arrow keys nudge the picked alert a step, ten with Shift, and it stays on the screen; other keys go on to the game", function()
   reset(); M:Toggle(true); local h = handles(); local o = DB:Alert("execute")
@@ -594,7 +599,7 @@ return {
   press(h.execute); M:Finish(); assert(p.shown == false) end},
 {"Move on an alert's page begins with that alert's look up", function()
   reset(); O:Open(); O:Select("alert", "overpower")
-  local move = assert(button(L.OPT_MOVE)); move.scripts.OnClick(move)
+  local move = assert(button(L.OPT_MOVE_ONE)); move.scripts.OnClick(move)
   assert(M:IsOn() and panel().shown == true and title() == ns.Alerts:Name("overpower")) end},
 {"the panel's sliders change the alert at once, and its label follows the piece", function()
   reset(); local o = DB:Alert("execute"); o.style, o.side, o.spread, o.size = "arcs", "left", 1, 1
@@ -613,7 +618,7 @@ return {
   assert(slider(L.OPT_SIZE).slider.calls.SetValueStep[1] == 5 and slider(L.OPT_SPREAD).slider.calls.SetValueStep[1] == 5)
   slide(L.OPT_OPACITY, 70); assert(o.opacity == 0.70)
   slide(L.OPT_OPACITY, 69); assert(o.opacity == 0.69)
-  M:Settings()
+  M:Settings(); button("Appearance").scripts.OnClick()
   local pageSlider
   for _, w in ipairs(made) do
     if rawget(w, "slider") and Layout.shown(w) and w.texts[1].calls.SetText[1] == L.OPT_OPACITY

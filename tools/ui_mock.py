@@ -21,9 +21,13 @@ for key, path in list(FONT.items()):
     if not os.path.exists(path):
         FONT[key] = '/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf'
 MEDIA = os.path.join(REPO, 'Rageborn', 'Media')
-PAGES = [('general', None, ''), ('alert', 'overpower', 'design:sigil:overpower'), ('alert', 'queued', ''),
-         ('picker', 'overpower', 'click:Sigilism'),
-         ('gallery', 'overpower', ''), ('macros', None, ''), ('consumables', None, ''), ('enchanting', None, ''),
+PAGES = [('general', None, 'tab:alerts'), ('general', None, 'empty'), ('general', None, 'tab:more'),
+         ('general', None, 'library:open'), ('alert', 'overpower', 'tab:basics'),
+         ('alert', 'overpower', 'tab:look'), ('alert', 'overpower', 'tab:glow'),
+         ('alert', 'queued', ''), ('alert', 'queued', 'tab:glow'), ('alert', 'execute', 'tab:glow'),
+         ('alert', 'lowHealth', ''), ('picker', 'overpower', 'click:Sigilism'),
+         ('gallery', 'overpower', ''), ('macros', None, ''), ('ready', None, ''),
+         ('consumables', None, ''), ('enchanting', None, ''), ('trinkets', None, ''),
          ('profiles', None, ''), ('profiles', None, 'said')]
 
 
@@ -231,7 +235,7 @@ if __name__ == '__main__':
     if args and args[0] == '--sheet':
         os.makedirs(args[1], exist_ok=True)
         for page, key, state in PAGES:
-            name = '-'.join(x for x in (page, key, state.split(':')[0]) if x) + '.png'
+            name = '-'.join(x for x in (page, key, state.replace(':', '-')) if x) + '.png'
             sys.stderr.write(render(os.path.join(args[1], name), page, key, state, scale, repo))
     else:
         sys.stderr.write(render(args[0], args[1], args[2] if len(args) > 2 else None, args[3] if len(args) > 3 else '', scale, repo))

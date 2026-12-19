@@ -16,7 +16,7 @@ StaticPopup_Show = function() end
 ACCEPT, CANCEL = "Accept", "Cancel"
 
 local ns = Stub.load("Util.lua", {})
-for _, f in ipairs({"Locale.lua", "Data.lua", "Database.lua", "ArtList.lua", "PaintedList.lua", "SigilList.lua", "Styles.lua",
+for _, f in ipairs({"Locale.lua", "Data.lua", "Database.lua", "ArtList.lua", "PaintedList.lua", "SigilList.lua", "FxList.lua", "Styles.lua",
                     "Sounds.lua", "Engine.lua", "Alerts.lua", "Glow.lua", "Mover.lua", "Macros.lua", "Consumables.lua", "Trinkets.lua", "ReadyData.lua", "Ready.lua", "Options.lua"}) do Stub.load(f, ns) end
 ns.Say = function() end
 ns.Detect = setmetatable({ IsKnown = function() return true end, InCombat = function() return false end,
@@ -24,11 +24,35 @@ ns.Detect = setmetatable({ IsKnown = function() return true end, InCombat = func
   { __index = function() return function() end end })
 local O, DB = ns.Options, ns.DB
 
--- every page, and one alert of every kind of page
+local function click(label)
+  for _, w in ipairs(made) do
+    local text = rawget(w, "text")
+    if w.kind == "Button" and Layout.shown(w) and text and text.calls.SetText[1] == label then w.scripts.OnClick(w); return end
+  end
+  error(label)
+end
+
 local function visit(check)
   RagebornDB = nil; DB:Init("Bob-Realm"); O:Open()
-  O:Select("general"); check("general")
-  for _, def in ipairs(ns.Data.ALERTS) do O:Select("alert", def.key); check("alert " .. def.key) end
+  O:Select("general"); check("empty")
+  DB:ApplyPreset("standard"); check("general")
+  click("More settings"); check("more")
+  for _, def in ipairs(ns.Data.ALERTS) do
+    O:Select("alert", def.key); check("basics " .. def.key)
+    click("Appearance"); check("appearance " .. def.key)
+    if def.spells and def.kind ~= "buff" then click("Button glow"); check("glow " .. def.key) end
+  end
+  local o = DB:Alert("overpower")
+  o.sound = "bell"; O:Select("alert","overpower"); check("muted")
+  click("Appearance")
+  for _, style in ipairs({"paint:legacy_overpower_side1", "gameArt", "ring", "vignette"}) do
+    o.style = style; O:Refresh(); check(style)
+  end
+  o.onScreen = false; O:Refresh(); check("hidden art")
+  ns.Detect.IsKnown = function() return false end
+  O:Refresh(); check("unlearned")
+  click("Only spells I know"); check("filtered"); click("Only spells I know")
+  ns.Detect.IsKnown = function() return true end
   O:Select("gallery", "overpower"); check("gallery")
   O:Select("gallery", "lowHealth", true); check("gallery as picker")
   for _, page in ipairs({ "ready", "macros", "consumables", "enchanting", "trinkets", "profiles" }) do O:Select(page); check(page) end
@@ -66,14 +90,15 @@ return {
   assert(#bad == 0, #bad .. " covered controls, e.g.\n  " .. table.concat(bad, "\n  ", 1, math.min(#bad, 25))) end},
 {"with a dropdown open, its rows can be pressed and everything else is behind the click-catcher", function()
   RagebornDB = nil; DB:Init("Bob-Realm"); O:Open(); O:Select("general")
+  click("More settings")
   local opened = 0
   for _, d in ipairs(made) do
-    if d.kind == "Button" and rawget(d, "w") and d.scripts.OnClick and d.shown then
+    if d.kind == "Button" and rawget(d, "w") and d.scripts.OnClick and Layout.shown(d) then
       d.scripts.OnClick(d); opened = opened + 1
       local rows, reach = 0, {}
       for _, line in ipairs(Layout.blocked(made)) do reach[line:match("^(.-)  <%-")] = true end
       for _, r in ipairs(made) do
-        if rawget(r, "item") and r.shown then rows = rows + 1; assert(not reach[Layout.name(r)], "popup row covered: " .. Layout.name(r)) end
+        if rawget(r, "item") and Layout.shown(r) then rows = rows + 1; assert(not reach[Layout.name(r)], "popup row covered: " .. Layout.name(r)) end
       end
       assert(rows > 0, "no rows"); d.scripts.OnClick(d)      -- and shut again
     end

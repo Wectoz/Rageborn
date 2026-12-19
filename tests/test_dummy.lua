@@ -1,6 +1,6 @@
 -- The dummy run: a staged fight played through the real engine and the real alert frames.
 local made = {}
-CreateFrame = function(kind) local w = Stub.widget(); w.kind = kind; made[#made + 1] = w; return w end
+CreateFrame = function(kind, _, parent) local w = Stub.widget(); w.kind, w.parent = kind, parent; made[#made + 1] = w; return w end
 UIParent, GameFontNormal, ChatFontNormal = Stub.widget(), Stub.widget(), Stub.widget()
 local sounds = 0
 PlaySound = function() sounds = sounds + 1 end
@@ -395,11 +395,11 @@ T("/rb dummy starts and stops; a word picks one alert, which repeats; next skips
 
 T("the settings window: Dummy run on General starts the run and closes the window; on an alert's page it plays that alert", function()
   ns.Detect.Spec = function() end
-  -- the button with this label that was made last
+  local shown = dofile("tests/layout.lua").shown
   local function button(label)
     local found
     for _, w in ipairs(made) do
-      if w.kind == "Button" and rawget(w, "text") and w.text.calls.SetText and w.text.calls.SetText[1] == label then found = w end
+      if shown(w) and w.kind == "Button" and rawget(w, "text") and w.text.calls.SetText and w.text.calls.SetText[1] == label then found = w end
     end
     return found
   end
@@ -413,12 +413,12 @@ T("the settings window: Dummy run on General starts the run and closes the windo
   local all = button(L.OPT_DUMMY); assert(all and window().shown == true)
   all.scripts.OnClick(all); assert(D:IsOn() and window().shown == false); play(1.2)
   assert(panel().title.calls.SetText[1]:find("1 of"))
-  all.scripts.OnClick(all); assert(not D:IsOn())                      -- pressed again: stops
+  O:Open(); assert(button("Stop test") == all); all.scripts.OnClick(all); assert(not D:IsOn())                      -- pressed again: stops
   O:Open(); O:Select("alert", "execute")
-  local one = button(L.OPT_DUMMY); assert(one ~= all)
+  local one = assert(button("Test this alert")); assert(one ~= all)
   one.scripts.OnClick(one); assert(D:IsOn() and window().shown == true); play(1.2)      -- the window stays: its settings are being changed
   assert(told.execute and panel().title.calls.SetText[1]:find("Repeating"))
-  one.scripts.OnClick(one); assert(not D:IsOn())
+  assert(button("Stop test") == one); one.scripts.OnClick(one); assert(not D:IsOn() and button("Test this alert") == one)
   DB:Alert("execute").enabled = false
   one.scripts.OnClick(one); assert(not D:IsOn()); O:Toggle() end),    -- off: it says why on the page instead
 

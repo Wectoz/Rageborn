@@ -16,7 +16,7 @@ ACCEPT, CANCEL = "Accept", "Cancel"
 CreateColor = function(r, g, b, a) return { r, g, b, a } end
 
 local ns = Stub.load("Util.lua", {})
-for _, f in ipairs({"Locale.lua", "Data.lua", "Database.lua", "ArtList.lua", "PaintedList.lua", "SigilList.lua", "Styles.lua",
+for _, f in ipairs({"Locale.lua", "Data.lua", "Database.lua", "ArtList.lua", "PaintedList.lua", "SigilList.lua", "FxList.lua", "Styles.lua",
                     "Sounds.lua", "Engine.lua", "Alerts.lua", "Glow.lua", "Mover.lua", "Macros.lua", "Consumables.lua", "Trinkets.lua", "ReadyData.lua", "Ready.lua", "Options.lua"}) do Stub.load(f, ns) end
 ns.Say = function() end
 local combat = false
@@ -35,11 +35,99 @@ end
 -- the text every font string shows now
 local function texts()
   local seen = {}
-  for _, r in ipairs(Stub.regions) do if r.calls.SetText then seen[tostring(r.calls.SetText[1])] = true end end
+  for _, r in ipairs(Stub.regions) do if Layout.shown(r) and r.calls.SetText then seen[tostring(r.calls.SetText[1])] = true end end
   return seen
 end
 
+local function click(label)
+  local b = assert(button(label), label)
+  b.scripts.OnClick(b)
+end
+local function count()
+  local n = 0
+  for _, w in ipairs(made) do
+    if (w.kind == "Button" or w.kind == "Slider") and Layout.shown(w) then
+      local x, _, _, top = Layout.rect(w)
+      if x and x >= window():GetLeft() + 200 and top <= window():GetTop() - 41 then n = n + 1 end
+    end
+  end
+  return n
+end
+local function stage()
+  for _, w in ipairs(made) do
+    if rawget(w, "scene") and Layout.shown(w) then
+      local function at(f, x, y, width, height)
+        local l, b, r, t = Layout.rect(f)
+        assert(l == window():GetLeft() + x and t == window():GetTop() - y and r-l == width and t-b == height)
+      end
+      at(w.parent, 536,54,304,300); at(w, 538,76,300,276)
+      return w
+    end
+  end
+end
+
 return {
+{"General opens with an example, a quiet empty profile and at most ten controls", function()
+  fresh()
+  assert(stage() and texts()["No alerts enabled."] and texts()[ns.Alerts:Name("overpower") .. " (example)"])
+  assert(button("Use Standard alerts") and button("Enable Rageborn") and button("Play Rageborn sounds"))
+  assert(count() <= 10 and button("Edit alert") and texts()["Size of all alerts"])
+  for _, name in ipairs({"Test all at once", "Dummy run", "Move alerts"}) do assert(not button(name).on) end
+  DB:ApplyPreset("standard")
+  assert(texts()["17 of 31 alerts enabled."] and count() <= 9 and not button("Use Standard alerts"))
+  for _, name in ipairs({"Test all at once", "Dummy run", "Move alerts"}) do assert(button(name).on) end
+  assert(not button(L.OPT_ICON_ALL) and not button(L.OPT_GLOW_MACRO) and not texts()[L.OPT_FONT_HEAD])
+  local tab = button("More settings"); local y = tab:GetTop()
+  click("More settings")
+  assert(not stage() and tab:GetTop() == y and count() == 11, count())
+  assert(button(L.OPT_ICON_ALL) and button(L.OPT_TIMER_ALL) and button(L.OPT_GLOW_MACRO) and button(L.OPT_MINIMAP))
+  assert(button("Play") and texts()["Channel: Master"] and texts()[L.OPT_FONT_HEAD] and texts()[L.OPT_FONT_TEXT])
+  local drops, up = 0, 0
+  for _, w in ipairs(made) do
+    if rawget(w, "w") and Layout.shown(w) then drops = drops + 1; if rawget(w, "up") then up = up + 1 end end
+  end
+  assert(drops == 4 and up == 2) end},
+{"the rail folds without changing pages and wrapped names leave Off its own place", function()
+  fresh(); O:Select("general")
+  local list, fold, row, ready, profiles
+  for _, w in ipairs(made) do
+    if w.kind == "ScrollFrame" and w.parent == window() then list = w end
+    if rawget(w,"page") == "library" then fold = w end
+    if rawget(w,"page") == "ready" then ready = w end
+    if rawget(w,"page") == "profiles" then profiles = w end
+    if rawget(w,"key") == "overpower" then row = w end
+  end
+  assert(list.height == 343 and row.off.shown and row.off.calls.SetText[1] == "Off")
+  assert(row.name.calls.SetWidth[1] == 98 and row.off.calls.SetPoint[4] >= 31 + 98)
+  row.name.GetStringHeight = function() return 32 end
+  fold.scripts.OnClick(); assert(row.height == 40 and list.height == 223 and stage())
+  assert(ready:GetTop() == window():GetTop()-501 and profiles:GetTop() == window():GetTop()-525)
+  row.name.GetStringHeight = nil
+  row.scripts.OnClick(); click("Enable this alert")
+  assert(not row.off.shown and row.name.calls.SetWidth[1] == 123 and row.height == 24)
+  O:Select("macros"); fold.scripts.OnClick()
+  assert(fold.strip.shown and fold.name.calls.SetText[1] == "Library / Macros" and button(L.MACRO_ALL))
+  assert(list.height == 343 and ready:GetTop() == window():GetTop()-501)
+  O:Select("gallery"); assert(list.height == 223)
+  fold.scripts.OnClick(); O:Select("alert","overpower"); click("Change design"); assert(list.height == 343) end},
+{"Basics has at most twelve controls and every tab keeps the same preview", function()
+  fresh(); DB:ApplyPreset("standard"); O:Select("alert","overpower")
+  local scene = assert(stage())
+  assert(button("Change design") and count() <= 12, count())
+  click("Appearance"); assert(stage() == scene and button("Show on screen") and not button("Play"))
+  click("Button glow"); assert(stage() == scene and not button("Show on screen") and button("Tint"))
+  for _, fx in ipairs(ns.FxList) do
+    assert(36 * (fx.size / 2 + math.max(math.abs(fx.x), math.abs(fx.y))) <= 40.001, fx.key)
+  end
+  for _, key in ipairs({"lowHealth","enrage","goreDrinker"}) do
+    O:Select("alert",key); assert(not button("Button glow") and button("Basics") and stage() == scene)
+  end end},
+{"Gallery explains preview only and the picker explains applying a design", function()
+  fresh(); O:Select("gallery","overpower")
+  assert(texts()["LIBRARY / PREVIEW ONLY"] and texts()["To use a design, open an alert and choose Change design."])
+  assert(not button("Back") and not texts()["Choose a design to apply it."])
+  O:Select("gallery","overpower",true)
+  assert(button("Back") and texts()["Choose a design to apply it."] and not texts()["LIBRARY / PREVIEW ONLY"]) end},
 {"the layout model: a region tied to one frame by two corners has a place", function()
   local W = Layout.widget
   local box = W("Frame", UIParent); box:SetSize(200, 100); box:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
@@ -113,12 +201,13 @@ return {
 
 {"a slider's track is filled up to its thumb", function()
   fresh(); O:Select("alert", "overpower")
+  click("Appearance")
   local o = DB:Profile().alerts.overpower
   local function fills()     -- widths of the filled parts shown now
     local out = {}
     for _, w in ipairs(made) do
       local done = w.kind == "Slider" and rawget(w, "done")
-      if done and done.shown then out[#out + 1] = done.calls.SetWidth[1] end
+      if done and Layout.shown(w) and done.shown then out[#out + 1] = done.calls.SetWidth[1] end
     end
     table.sort(out); return out
   end
@@ -131,6 +220,7 @@ return {
 
 {"a dropdown ticks the row in use, and a long list opens with that row in view", function()
   fresh(); O:Select("general")
+  click("More settings")
   local list = ns.Sounds.CritList(); assert(#list > 8, #list)
   local late = list[#list]
   DB:Profile().critSound = late.key; O:Refresh()
@@ -140,7 +230,7 @@ return {
       d.scripts.OnClick(d)
       local ticked, onLate = 0, false
       for _, r in ipairs(made) do
-        if rawget(r, "item") and r.shown and rawget(r, "chosen") and r.chosen.shown then
+        if rawget(r, "item") and Layout.shown(r) and rawget(r, "chosen") and r.chosen.shown then
           ticked = ticked + 1
           if r.item.key == late.key then onLate = true end
         end
@@ -187,22 +277,21 @@ return {
     end
     return hit, looked
   end
+  DB:ApplyPreset("standard")
   combat = true
-  for _, where in ipairs({ { "general" }, { "alert", "overpower" }, { "alert", "lowHealth" }, { "alert", "battleShout" } }) do
+  for _, where in ipairs({ { "general" }, { "alert", "overpower" }, { "alert", "overpower", "Appearance" },
+      { "alert", "overpower", "Button glow" }, { "alert", "lowHealth" }, { "alert", "battleShout" } }) do
     O:Select(where[1], where[2])
-    local b = button(L.OPT_MOVE) or button(L.OPT_TEST_ALL) or button(L.OPT_TEST)
-    assert(b, "no button to refuse on " .. (where[2] or where[1])); b.scripts.OnClick(b)
+    if where[3] then click(where[3]) end
+    click(where[2] and "Move this alert" or "Move alerts")
     assert(texts()[L.OPT_ERROR .. " " .. L.ERR_IN_COMBAT])
     local hit, looked = covered()
     assert(looked > 10 and #hit == 0, (where[2] or where[1]) .. ": " .. tostring(hit[1]))
   end
-  -- General: the message stands where the line about moving is, which gives way to it
-  local help
-  for _, r in ipairs(Stub.regions) do if r.calls.SetText and tostring(r.calls.SetText[1]):find(L.OPT_MOVE_HELP, 1, true) then help = r end end
-  O:Select("general"); assert(help and help.shown)       -- back on the page: the old refusal is gone
+  O:Select("general")
   for _, w in ipairs(made) do assert(not (rawget(w, "message") and Layout.shown(w)), "a message outlived its page") end
-  button(L.OPT_MOVE).scripts.OnClick(); assert(not help.shown)
-  O:Select("profiles"); assert(help.shown)
+  DB:Profile().critSound = "bell"; click("More settings"); assert(#covered() == 0)
+  O:Select("profiles")
   button(L.OPT_PROFILE_NEW).scripts.OnClick()
   local hit, looked = covered()
   assert(looked > 10 and #hit == 0, "profiles: " .. tostring(hit[1]))
@@ -220,8 +309,10 @@ return {
   O:Refresh(); assert(row.height == 44, row.height)
   row.note.GetStringHeight = nil; O:Refresh(); assert(row.height == 28) end},
 
-{"the footer of General names what it resets: the profile in use", function()
+{"Reset current profile is only on Profiles", function()
   fresh(); O:Select("general")
+  assert(not button(L.OPT_PROFILE_RESET)); click("More settings"); assert(not button(L.OPT_PROFILE_RESET))
+  O:Select("profiles")
   assert(L.OPT_PROFILE_RESET ~= L.OPT_RESET_ALL and button(L.OPT_PROFILE_RESET)) end},
 
 {"the design picker: all six shapes fit the page without scrolling, and the design in use is marked", function()

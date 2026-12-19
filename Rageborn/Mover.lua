@@ -799,7 +799,7 @@ function Mover:Finish(why)
     -- by then a fight may have begun, move mode again, or the player opened the window
     local function open()
         if on or locked() or ns.Detect.InCombat() == true or ns.Options:IsOpen() then return end
-        ns.Options:Open()
+        ns.Options:Open(true)      -- back to the tab we left
     end
     -- after Escape the game is still closing windows: the settings window opens a moment later
     if why == "escape" and C_Timer and C_Timer.After then C_Timer.After(0, open) else open() end

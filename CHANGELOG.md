@@ -2,6 +2,17 @@
 
 The release workflow takes the section for the version it builds as the release notes on GitHub and CurseForge. Write it for players.
 
+## 0.5.2
+
+**Better**
+
+- **A settings window you can read at a glance.** Each page now shows the few things you change most, and the rest is one click away. Nothing was taken out.
+- **General** opens on one of your alerts drawn around a warrior, with how many alerts are on, Size of all alerts, Move alerts and Play Rageborn sounds. **Test all at once** shows every alert that is on together; **Dummy run** plays them one by one, as before. A new character still starts with every alert off: while none is on, **Use Standard alerts** switches on the usual set after asking, and keeps your designs, sizes and places.
+- **General → More settings** holds icons and timers on every alert, the critical hit sound and its sound channel, matching every spell in a macro, the minimap button and the window's fonts. **Reset current profile** is now on Profiles only.
+- **An alert's page** has three tabs around a preview that stays put. **Basics**: Change design, Alert size, sound, Only in combat, the stance hint and the alert's own threshold. **Appearance**: Show on screen, colour and Tint, opacity, spread, position, sides, icon, name, timer, pulse, fade and Reset position. **Button glow**: the action button's glow, its style, colour and opacity, and using them for every glow. Low health has no action button, so no Button glow tab. **Move this alert** and **Test this alert** are under every tab.
+- **The alert list** says **Off** beside an alert that is switched off (a grey name still means a spell you haven't learned). **Library** folds away to give the alerts more room; open it for Gallery, Macros, Consumables, Enchanting and Trinkets. Raid ready and Profiles stay below it. **Only spells I know** sits above the alerts and filters Macros too.
+- **Gallery** under Library is for looking around and says so. To use a design, open the alert and press **Change design**.
+
 ## 0.5.1
 
 **New**

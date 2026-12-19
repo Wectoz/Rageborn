@@ -2,7 +2,7 @@ local ADDON, ns = ...
 
 -- Rageborn: the settings window (docs/ui/ui-design.md). 860 x 560, drawn from plain frames,
 -- solid textures and font strings; coordinates are x, y from the window's top left.
---   rail   General, Raid ready, the alerts the character knows by group, Gallery, Macros, Consumables, Enchanting, Trinkets, Profiles
+--   rail   General, grouped alerts, folding Library, Raid ready and Profiles
 --   pages  one frame each over the whole window, built on first use
 -- A page lists its controls; Refresh() makes every control re-read its setting, so a
 -- control never has to know who else changed it.
@@ -736,7 +736,11 @@ local function Scroller(parent, x, y, w, h)
     end
     local above, below = fade("TOP", 0, 1), fade("BOTTOM", 1, 0)
     sf.pos, child.h = 0, h
-    function sf.Sync()
+    function sf.Sync(height)
+        if height and height ~= h then
+            h = height
+            sf:SetHeight(h); rail:SetHeight(h); fades:SetHeight(h)
+        end
         local over = math.max(0, child.h - h)
         sf.pos = math.max(0, math.min(over, sf.pos))
         sf:SetVerticalScroll(sf.pos)
@@ -1005,18 +1009,112 @@ local function applyAll()
     ns.Engine:Refresh()
 end
 
-local function moveLabel() return ns.Mover:IsOn() and L.OPT_MOVE_DONE or L.OPT_MOVE end
-
--- "Only spells I know": off, the alerts and macros for spells the character hasn't learned are
--- listed too (and test and move mode show those alerts). One setting, ticked in the list of
--- alerts and on the Macros page.
+-- One filter for the rail, the library, tests and move handles.
 local function KnownOnly(parent, x, y, w)
     return Check(parent, x, y, w, L.OPT_KNOWN_ONLY, function() return ns.DB:Profile().knownOnly end, function(v)
         ns.DB:Profile().knownOnly = v
         applyAll()
         ns.Mover:Refresh()      -- in move mode: a handle for each alert now shown, none for one that went
-        Options:Select(selected.page, selected.key, selected.picking)       -- an alert no longer listed gives way to the first that is
+        Options:Refresh()       -- an alert no longer listed gives way to the first that is
     end)
+end
+
+-- Only the controls belong to a tab. The heading, preview and footer stay put.
+local function pane(p, id, x, y, w, label)
+    local f = CreateFrame("Frame", nil, p)
+    f:SetAllPoints(p)
+    local tab = p.Add(Tab(p, x, y, w, label, function()
+        selected.tab = id
+        p.Hush()
+        p.Refresh()
+    end))
+    function tab.Refresh()
+        tab.line:SetShown(selected.tab == id)
+        f:SetShown(selected.tab == id)
+    end
+    return f, tab
+end
+
+local function previewWell(parent)
+    local well = CreateFrame("Frame", nil, parent)
+    At(well, parent, 536, 54, 304, 300)
+    Fill(well, C.well); Border(well, C.rule)
+    local title = Label(well, 10, 6, 11, C.secondary, "", 284)
+    local stage = Stage(well, 2, 22, 300, 276)
+    local zero = Label(stage, 8, 8, 12, C.ink, L.OPT_ZERO, 284)
+    local preview
+    return function(key, caption, example)
+        local o = ns.DB:Alert(key)
+        zero:SetShown(o.opacity == 0 and not example)
+        title:SetText(caption:upper())
+        if not preview then
+            preview = ns.Alerts:Preview(key, stage.world)
+            preview:SetPoint("CENTER", stage.world, "CENTER", 0, 0)
+        end
+        ns.Alerts:Retarget(preview, key, example)
+        stage.Fit(preview, Styles.Get(Styles.Resolve(o.style)), o.spread, o.size * ns.DB:Profile().scale)
+    end
+end
+
+local function moveButton(p, parent, y, w, key)
+    return Button(parent, 200, y, w, key and L.OPT_MOVE_ONE or L.OPT_MOVE, function()
+        if inCombat() then p.Say(L.ERR_IN_COMBAT, true) return end
+        local why = ns.Mover:Toggle(true, key and key())
+        p.Say(why, true)
+    end)
+end
+
+-- A run can also end at the caption, by command or when a fight starts.
+local function dummyButton(p, parent, x, y, w, key)
+    local start = key and L.OPT_TEST_ONE or L.OPT_DUMMY
+    local b = Button(parent, x, y, w, start, function()
+        if not ns.Dummy then return end
+        p.Hush()
+        if ns.Dummy:IsOn() then ns.Dummy:Stop()
+        else
+            local why = ns.Dummy:Start(key and key())
+            if why then p.Say(why, true)
+            elseif not key then Options:Close() end
+        end
+        p.RefreshTests()
+    end)
+    return b, start
+end
+
+local function watchTests(p, dummy, start, test)
+    local running, testing
+    function p.RefreshTests()
+        running = ns.Dummy and ns.Dummy:IsOn()
+        dummy.text:SetText(running and L.OPT_STOP or start)
+        if test then
+            testing = ns.Engine:IsTesting()
+            test.text:SetText(testing and L.OPT_STOP or L.OPT_TEST_ALL)
+            test.Able(testing or p.any)
+            dummy.Able(running or p.any)
+        end
+    end
+    p:SetScript("OnUpdate", function()
+        if running ~= (ns.Dummy and ns.Dummy:IsOn()) or (test and testing ~= ns.Engine:IsTesting()) then p.RefreshTests() end
+    end)
+end
+
+local function exampleAlert()
+    local first, learned, visible, enabled
+    for _, d in ipairs(Data.ALERTS) do
+        if listed(d) then
+            local o = ns.DB:Alert(d.key)
+            first = first or d.key
+            if o.onScreen and o.opacity > 0 then
+                if selected.last == d.key then return d.key end
+                visible = visible or d.key
+                if known(d) then
+                    learned = learned or d.key
+                    if o.enabled then enabled = enabled or d.key end
+                end
+            end
+        end
+    end
+    return enabled or learned or visible or first, not visible
 end
 
 ---------------------------------------------------------------- General
@@ -1028,106 +1126,129 @@ local function BuildGeneral()
                function(v) prof()[name] = v; if after then after() end; applyAll(); p.Refresh() end
     end
 
-    if ns.BETA then Label(p, 200, 90, 12, C.ember, L.BETA_NOTE, 640):SetWordWrap(false) end
-    -- Two columns, at x 200 and x 536 (the alert page's own), both ending at the rules' end.
-    -- The addon's two switches first, then what every alert shows.
-    Heading(p, 200, 106, 640, L.OPT_TRACKING)
-    p.Add(Check(p, 200, 128, 320, L.OPT_ENABLE_ADDON, flag("enabled")))
-    p.Add(Check(p, 536, 128, 304, L.OPT_MINIMAP, function() return not prof().minimap.hide end,
-        function(v) prof().minimap.hide = not v; if ns.Minimap then ns.Minimap:Apply() end; p.Refresh() end))
-    -- icon and timer on every alert; off, each alert shows its effect and says so itself
-    p.Add(Check(p, 200, 156, 320, L.OPT_ICON_ALL, flag("iconAll")))
-    p.Add(Check(p, 536, 156, 304, L.OPT_TIMER_ALL, flag("timerAll")))
-    Label(p, 200, 185, 12, C.secondary, L.OPT_PARTS_HELP, 640):SetWordWrap(false)
+    if ns.BETA then
+        local notice = At(CreateFrame("Frame", nil, p), p, 200, 90, 320, 18)
+        Label(notice, 0, 0, 12, C.ember, L.BETA_NOTE, 320):SetWordWrap(false)
+        notice:EnableMouse(true)
+        notice:SetScript("OnEnter", function()
+            GameTooltip:SetOwner(notice, "ANCHOR_RIGHT")
+            GameTooltip:SetText(L.BETA_NOTE, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        notice:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    end
+    local main = pane(p, "alerts", 200, 112, 156, L.OPT_ALERTS)
+    local more = pane(p, "more", 364, 112, 156, L.OPT_MORE)
+    p.Add(Check(main, 200, 151, 320, L.OPT_ENABLE_ADDON, flag("enabled")))
+    local count = Label(main, 200, 181, 13, C.secondary, "", 320)
+    local standard = p.Add(Button(main, 200, 205, 320, L.OPT_STANDARD, function()
+        local name, profile, n = ns.DB:Current(), prof(), 0
+        for _, d in ipairs(Data.ALERTS) do if d.defaultOn then n = n + 1 end end
+        Options.Ask(L.OPT_STANDARD_ASK:format(n, name), L.OPT_STANDARD_YES, function()
+            if ns.DB:Current() ~= name or prof() ~= profile then return end
+            if inCombat() then p.Say(L.ERR_IN_COMBAT, true) return end
+            ns.DB:ApplyPreset("standard")
+        end)
+    end))
+    local show = previewWell(main)
+    local example = Label(main, 536, 370, 13, C.ink, "", 152)
+    local target
+    p.Add(Button(main, 696, 365, 144, L.OPT_EDIT, function() Options:Select("alert", target) end))
+    p.Add(Slider(main, 200, 247, 320, L.OPT_GLOBAL_SCALE, 50, 200, 5, "%d%%",
+        function() return prof().scale * 100 end,
+        function(v) prof().scale = v / 100; applyAll(); p.Refresh() end))
+    local move = p.Add(moveButton(p, main, 300, 320))
+    p.Add(Check(main, 200, 344, 320, L.OPT_SOUNDS_ON, flag("sounds")))
+    Label(main, 200, 374, 12, C.secondary, L.OPT_SOUNDS_HELP, 320)
+    Heading(main, 200, 400, 640, L.OPT_TRY)
+    local test = p.Add(Button(main, 200, 427, 320, L.OPT_TEST_ALL, function()
+        if not ns.Engine:IsTesting() and not prof().enabled then p.Say(L.DUMMY_ADDON_OFF, true) return end
+        if ns.Dummy and ns.Dummy:IsOn() then ns.Dummy:Stop() end
+        toggleTest(); p.Hush(); p.RefreshTests()
+    end))
+    local dummy, start = dummyButton(p, main, 536, 427, 304)
+    p.Add(dummy)
+    watchTests(p, dummy, start, test)
+    Label(main, 200, 460, 12, C.secondary, L.OPT_TEST_HELP, 320)
+    Label(main, 536, 460, 12, C.secondary, L.OPT_DUMMY_HELP, 304)
 
-    Heading(p, 200, 208, 640, L.OPT_SOUNDS)
-    p.Add(Check(p, 200, 230, 300, L.OPT_SOUNDS_ON, flag("sounds")))
-    Label(p, 200, 267, 13, C.ink, L.OPT_CRIT_SOUND)
-    p.Add(Dropdown(p, 344, 262, 200, critItems, function() return prof().critSound end,
+    Heading(more, 200, 151, 640, L.OPT_ALL_ALERTS)
+    p.Add(Check(more, 200, 178, 320, L.OPT_ICON_ALL, flag("iconAll")))
+    p.Add(Check(more, 536, 178, 304, L.OPT_TIMER_ALL, flag("timerAll")))
+    Label(more, 200, 209, 12, C.secondary, L.OPT_PARTS_HELP, 640)
+    Heading(more, 200, 239, 640, L.OPT_CRIT_SOUND)
+    p.Add(Dropdown(more, 200, 272, 234, critItems, function() return prof().critSound end,
         function(v) prof().critSound = v; p.Refresh() end))
-    local play = p.Add(Button(p, 552, 262, 54, L.OPT_PLAY, function() ns.Sounds.Try(prof().critSound, prof().critChannel) end))
+    local play = p.Add(Button(more, 442, 272, 78, L.OPT_PLAY, function() ns.Sounds.Try(prof().critSound, prof().critChannel) end))
     function play.Refresh() play.Able(prof().critSound ~= "none") end
-    -- no volume for one sound in this game: the channel it plays on, whose volume the game sets
-    p.Add(Dropdown(p, 614, 262, 226, function()
+    p.Add(Dropdown(more, 536, 272, 304, function()
             local items = {}
             for _, k in ipairs(ns.Sounds.CHANNELS) do items[#items + 1] = { key = k, label = L["OPT_CHANNEL_" .. k] } end
             return items
         end, function() return prof().critChannel end, function(v) prof().critChannel = v; p.Refresh() end))
-    Label(p, 200, 293, 12, C.secondary, L.OPT_CRIT_HELP, 640)
+    Label(more, 200, 304, 12, C.secondary, L.OPT_CRIT_HELP, 640)
 
-    Heading(p, 200, 326, 640, L.OPT_MACRO_BUTTONS)
-    p.Add(Check(p, 200, 348, 640, L.OPT_GLOW_MACRO,
+    Heading(more, 200, 336, 640, L.OPT_BUTTONS)
+    p.Add(Check(more, 200, 361, 320, L.OPT_GLOW_MACRO,
         flag("glowEveryMacroSpell", function() if ns.Bars and ns.Bars.Rescan then ns.Bars:Rescan() end end)))
-    Label(p, 200, 377, 12, C.secondary, L.OPT_GLOW_MACRO_HELP, 640)
+    p.Add(Check(more, 536, 361, 304, L.OPT_MINIMAP, function() return not prof().minimap.hide end,
+        function(v) prof().minimap.hide = not v; if ns.Minimap then ns.Minimap:Apply() end; p.Refresh() end))
+    Label(more, 200, 391, 12, C.secondary, L.OPT_GLOW_MACRO_HELP, 640)
 
-    Heading(p, 200, 410, 640, L.OPT_PLACEMENT)
-    local move = p.Add(Button(p, 200, 434, 128, moveLabel(), function()
-        if inCombat() then p.Say(L.ERR_IN_COMBAT, true) return end
-        local why = ns.Mover:Toggle(not ns.Mover:IsOn())
-        if why then p.Say(why, true) return end         -- nothing to move yet: it says so and the window stays
-        p.Refresh()
-    end))
-    function move.Refresh() move.text:SetText(moveLabel()) end
-    p.Add(Button(p, 336, 434, 84, L.OPT_TEST_ALL, toggleTest))
-    -- the staged fight is something to watch: this window gets out of its way
-    p.Add(Button(p, 428, 434, 96, L.OPT_DUMMY, function()
-        if not ns.Dummy then return end
-        if ns.Dummy:IsOn() then ns.Dummy:Stop() return end
-        local why = ns.Dummy:Start()
-        if why then p.Say(why, true) else Options:Toggle() end
-    end))
-    -- how big they all are, beside where they are placed and tried out
-    p.Add(Slider(p, 536, 430, 304, L.OPT_GLOBAL_SCALE, 50, 200, 5, "%d%%",
-        function() return prof().scale * 100 end,
-        function(v) prof().scale = v / 100; applyAll() end))
-    -- under the buttons, what Move and Dummy run do, on a line of its own (two in a wide font);
-    -- a message takes its place while it shows
-    local moveHelp = Label(p, 200, 466, 12, C.secondary,
-        L.OPT_MOVE_HELP .. " " .. L.OPT_DUMMY .. ": " .. L.OPT_DUMMY_HELP:gsub("^%u", string.lower), 640)
-    function p.onSay(on) moveHelp:SetShown(not on) end
-
-    Rule(p, 200, 499, 640)
-    -- named as on Profiles: it resets the profile in use, nothing else
-    p.Add(Button(p, 200, 511, 164, L.OPT_PROFILE_RESET, function()
-        local name = ns.DB:Current()        -- the profile the question names; another in use by then: nothing
-        Options.Ask(L.OPT_RESET_ASK:format(name), L.OPT_RESET, function()
-            if inCombat() then p.Say(L.ERR_IN_COMBAT, true) return end
-            if ns.DB:Current() == name then ns.DB:Reset() end
-        end)
-    end))
-    -- this window's two fonts (its size is on the title bar)
-    local function windowSetting(x, w, labelX, label, name, items)
-        Label(p, labelX, 517, 12, C.secondary, label)
-        p.Add(Dropdown(p, x, 511, w, items, function() return windowOpt()[name] end,
-            function(v) windowOpt()[name] = v; applyWindow(); p.Refresh() end)).up = true
-    end
+    Heading(more, 200, 416, 640, L.OPT_FONTS)
     local function fontItems()
         local items = {}
         for _, f in ipairs(FONTS) do items[#items + 1] = { key = f[1], label = L["FONT_" .. f[1]] } end
         return items
     end
-    windowSetting(480, 138, 410, L.OPT_FONT_HEAD, "headFont", fontItems)
-    windowSetting(680, 160, 634, L.OPT_FONT_TEXT, "textFont", fontItems)
+    local function windowSetting(x, w, labelX, label, name)
+        Label(more, labelX, 451, 12, C.secondary, label)
+        p.Add(Dropdown(more, x, 446, w, fontItems, function() return windowOpt()[name] end,
+            function(v) windowOpt()[name] = v; applyWindow(); Options:Refresh() end)).up = true
+    end
+    windowSetting(292, 228, 200, L.OPT_FONT_HEAD, "headFont")
+    windowSetting(604, 236, 536, L.OPT_FONT_TEXT, "textFont")
+    Rule(p, 200, 499, 640)
+    p.statusAt = { 200, 507, 640 }
+
+    local refreshControls = p.Refresh
+    function p.Refresh()
+        refreshControls()
+        local n = 0
+        for _, d in ipairs(Data.ALERTS) do if ns.DB:Alert(d.key).enabled then n = n + 1 end end
+        p.any = n > 0
+        standard:SetShown(not p.any)
+        move.Able(p.any)
+        p.RefreshTests()
+        p.Hush()
+        if selected.tab == "more" then
+            if not prof().sounds and prof().critSound ~= "none" then p.Say(L.OPT_CRIT_MUTED) end
+            return
+        end
+        count:SetText(not prof().enabled and L.OPT_DISABLED or not p.any and L.OPT_EMPTY or L.OPT_COUNT:format(n, #Data.ALERTS))
+        local fallback
+        target, fallback = exampleAlert()
+        local name = ns.Alerts:Name(target)
+        example:SetText((fallback or not ns.DB:Alert(target).enabled) and L.OPT_EXAMPLE:format(name) or name)
+        At(example, main, 536, (example:GetStringHeight() or 0) > 20 and 360 or 370)
+        show(target, L.OPT_ALERT_PREVIEW, fallback)
+    end
     return p
 end
 
 ---------------------------------------------------------------- Alert
--- Two columns down to y 354: the controls on the left (x 200-520), the stage on the right
--- (x 536-840). Under them, behaviour on the left and the button glow on the right.
--- Every control has its own place and keeps it from alert to alert. What only some designs
--- have (spread, brighten, position) is the last row of its section, so a design without it
--- leaves no hole between rows that are there.
 local PLACES = { "auto", "sides", "top" }
 
 local function BuildAlert()
     local p = Page("", "")
-    local previews = {}
     local function key() return selected.key end
     local function opt() return ns.DB:Alert(key()) end
     local function def() return Data.BY_KEY[key()] end
     local function style() return Styles.Get(Styles.Resolve(opt().style)) end
     local function everywhere(name) return ns.DB:Profile()[name] == true end      -- "on every alert", from General
-    local function changed() ns.Alerts:Apply(key()); ns.Engine:Refresh(); p.Refresh() end
+    local function changed()
+        ns.Alerts:Apply(key()); ns.Engine:Refresh(); p.Refresh()
+    end
     local function field(name)
         return function() return opt()[name] end, function(v) opt()[name] = v; changed() end
     end
@@ -1138,33 +1259,56 @@ local function BuildAlert()
     local only = {}
     local function when(control, test) only[control] = test; return p.Add(control) end
 
-    local about = Label(p, 200, 92, 12, C.secondary, "", 320)     -- what it is and when it shows
-    if about.SetMaxLines then about:SetMaxLines(2) end      -- two lines: a third would land on the tick boxes
-    p.Add(Check(p, 200, 122, 100, L.OPT_ENABLED, field("enabled")))
-    -- off: sound and button glow only. An opacity of 0 was the old way to say so.
-    p.Add(Check(p, 310, 122, 160, L.OPT_ON_SCREEN, function() return opt().onScreen end, function(v)
+    local about = Label(p, 200, 92, 12, C.secondary, "", 320)
+    if about.SetMaxLines then about:SetMaxLines(2) end
+    p.Add(Check(p, 200, 124, 320, L.OPT_ENABLED, function() return opt().enabled end, function(v)
+        opt().enabled = v
+        ns.Alerts:Apply(key()); ns.Engine:Refresh(); Options:Refresh()    -- the row gains or loses Off
+    end))
+    local basics = pane(p, "basics", 200, 162, 94, L.OPT_BASICS)
+    local look = pane(p, "look", 298, 162, 108, L.OPT_APPEARANCE)
+    local glow, glowTab = pane(p, "glow", 410, 162, 110, L.OPT_GLOW_HEAD)
+    local function hasButton() return def().spells ~= nil and def().kind ~= "buff" end
+    local function placeable() return style().key ~= "vignette" end
+    only[glowTab] = hasButton
+    local show = previewWell(p)
+
+    Heading(basics, 200, 200, 320, L.OPT_DESIGN)
+    local styleName = Label(basics, 200, 218, 13, C.ink, "", 320)
+    p.Add(Button(basics, 200, 235, 320, L.OPT_BROWSE, function() Options:Select("gallery", key(), true) end))
+    local size = when(Slider(basics, 200, 278, 320, L.OPT_ALERT_SIZE, 50, 200, 5, "%d%%", percent("size")), placeable)
+    Heading(basics, 200, 326, 320, L.OPT_SOUND)
+    p.Add(Dropdown(basics, 200, 352, 232, soundItems, field("sound")))
+    local play = p.Add(Button(basics, 440, 352, 80, L.OPT_PLAY, function() ns.Sounds.Play(opt().sound, true) end))
+    function play.Refresh() play.Able(opt().sound ~= "none") end
+    local function muted() return opt().sound ~= "none" and not everywhere("sounds") end
+    only[Label(basics, 200, 386, 13, C.secondary, L.OPT_SOUND_MUTED, 320)] = muted
+    when(Button(basics, 200, 416, 320, L.OPT_UNMUTE, function()
+        ns.DB:Profile().sounds = true
+        applyAll(); p.Refresh()
+    end), muted)
+    only[Label(basics, 200, 450, 12, C.secondary, L.OPT_SOUND_LOW_HEALTH, 320)] = function()
+        return def().kind == "lowHealth" and opt().sound ~= "none"
+    end
+    Heading(basics, 536, 364, 304, L.OPT_WHEN)
+    p.Add(Check(basics, 536, 391, 304, L.OPT_COMBAT_ONLY, field("combatOnly")))
+    when(Check(basics, 536, 426, 304, L.OPT_STANCE_HINT, field("stanceHint")),
+        function() return def().stances and (def().window or def().procBuff) end)
+    for alert, t in pairs(THRESHOLD) do
+        when(Slider(basics, 536, 426, 304, L["OPT_THRESHOLD_" .. alert], t[1], t[2], 1, t[3], field("threshold")),
+            function() return key() == alert end)
+    end
+
+    p.Add(Check(look, 200, 204, 320, L.OPT_ON_SCREEN, function() return opt().onScreen end, function(v)
         opt().onScreen = v
         if v and opt().opacity == 0 then opt().opacity = 1 end
         changed()
     end))
-    -- the design in use, in a field with the button that changes it at its side
-    Label(p, 200, 150, 11, C.secondary, L.OPT_DESIGN:upper())
-    local designField = CreateFrame("Frame", nil, p)
-    At(designField, p, 200, 164, 192, 26)
-    Fill(designField, C.well); Border(designField, C.rule)
-    local styleName = Label(designField, 10, 6, 13, C.ink, "", 174)
-    styleName:SetWordWrap(false)
-    p.Add(Button(p, 396, 164, 124, L.OPT_BROWSE, function() Options:Select("gallery", key(), true) end))
-
-    -- the stage: the alert around a figure, as on screen
-    local well = CreateFrame("Frame", nil, p)
-    At(well, p, 536, 54, 304, 300)
-    Fill(well, C.well); Border(well, C.rule)
-    Label(well, 10, 6, 11, C.secondary, L.OPT_PREVIEW:upper())
-    local stage = Stage(well, 2, 22, 300, 276)
-
-    Heading(p, 200, 196, 320, L.OPT_APPEARANCE)
-    local firstLook = #p.controls + 1       -- the appearance controls: greyed out when nothing is drawn
+    local hidden = Label(look, 200, 248, 13, C.secondary, "", 320)
+    when(Button(look, 536, 452, 304, L.OPT_RESET_POS, function() ns.Mover:ResetPosition(key()) end), placeable)
+    local art = CreateFrame("Frame", nil, look)
+    art:SetAllPoints(look)
+    local override = Label(art, 200, 457, 12, C.secondary, "", 320)
     -- Painted art keeps its own colours until one is picked on the wheel: picking turns Tint
     -- on, cancelling the wheel puts Tint back as it was.
     -- (The sigil set has a Tint of its own, off until asked for: an alert's game piece is
@@ -1176,7 +1320,7 @@ local function BuildAlert()
     -- The wheel stays open while another alert's page is chosen: it goes on changing the alert
     -- it was opened on (open), and Cancel puts that one back.
     local open
-    local swatch = p.Add(Swatch(p, 200, 218, L.OPT_COLOUR, getColour, function(r, g, b, cancelled)
+    local swatch = p.Add(Swatch(art, 200, 243, L.OPT_COLOUR, getColour, function(r, g, b, cancelled)
         local o, c = open.opt, open.colour
         -- only a Tint the wheel ticks is put back: a shape has none, and a game piece's Grey is
         -- the player's own tick, also one made while the wheel was open
@@ -1189,39 +1333,32 @@ local function BuildAlert()
         open = { key = key(), opt = opt(), colour = getColour(), field = which, tint = opt()[which],
                  tints = family == "painted" or family == "sigil" }
     end
-    when(Check(p, 292, 218, 70, L.OPT_TINT, field("tintPainted")), function() return style().family == "painted" end)
-    when(Check(p, 292, 218, 70, L.OPT_TINT, field("tintSigil")), function() return style().family == "sigil" end)
+    when(Check(art, 304, 243, 216, L.OPT_TINT, field("tintPainted")), function() return style().family == "painted" end)
+    when(Check(art, 304, 243, 216, L.OPT_TINT, field("tintSigil")), function() return style().family == "sigil" end)
     -- game art always takes the colour; greying it first lets a strongly coloured piece take it
-    when(Check(p, 292, 218, 70, L.OPT_GREY, field("recolor")), function() return style().family == "game" end)
+    when(Check(art, 304, 243, 216, L.OPT_GREY, field("recolor")), function() return style().family == "game" end)
     -- at the sides now: a design that can be placed is where Position puts it, whatever it was made as
     local sided = function()
         local st, place = style(), opt().place
         if st.canPlace == true and (place == "sides" or place == "top") then return place == "sides" end
         return Styles.Sided(st, key())
     end
-    when(Dropdown(p, 370, 218, 150, function()
+    local sideLabel = Label(art, 368, 324, 11, C.secondary, L.OPT_SIDES:upper())
+    only[sideLabel] = sided
+    local side = when(Dropdown(art, 368, 341, 152, function()
             local items = {}
             for _, s in ipairs(SIDES) do items[#items + 1] = { key = s, label = L["OPT_SIDE_" .. s] } end
             return items
         end, field("side")), sided)
-    when(Slider(p, 200, 280, 150, L.OPT_SIZE, 50, 200, 5, "%d%%", percent("size")),
-        function() return style().key ~= "vignette" end)
-    p.Add(Slider(p, 370, 280, 150, L.OPT_OPACITY, 0, 100, 1, "%d%%", percent("opacity")))
-    -- (a design that can be placed spreads above the character as well)
-    when(Slider(p, 200, 316, 150, L.OPT_SPREAD, 50, 200, 5, "%d%%", percent("spread")),
+    p.Add(Slider(art, 200, 282, 152, L.OPT_OPACITY, 0, 100, 1, "%d%%", percent("opacity")))
+    when(Slider(art, 368, 282, 152, L.OPT_SPREAD, 50, 200, 5, "%d%%", percent("spread")),
         function() return sided() or style().canPlace == true end)
-    -- game art: a second copy drawn as light, to lift a dark piece
-    -- (beside Spread when the piece has sides; alone, it starts the row)
-    local boost = Slider(p, 370, 316, 150, L.OPT_BOOST, 0, 100, 5, "%d%%", percent("boost"))
-    when(boost, function()
-        local game = style().family == "game"
-        if game then At(boost, p, sided() and 370 or 200, 316, 150, 32) end
-        return game
-    end)
+    when(Slider(art, 536, 391, 304, L.OPT_BOOST, 0, 100, 5, "%d%%", percent("boost")),
+        function() return style().family == "game" end)
     -- where the art goes, for a design that can be drawn at the sides or above
     local movable = function() return style().canPlace == true end
-    only[Label(p, 370, 312, 11, C.secondary, L.OPT_PLACE:upper())] = movable       -- clear of the opacity thumb above
-    when(Dropdown(p, 370, 326, 150, function()
+    only[Label(art, 200, 324, 11, C.secondary, L.OPT_PLACE:upper())] = movable       -- clear of the opacity thumb above
+    when(Dropdown(art, 200, 341, 152, function()
             local items = {}
             for _, k in ipairs(PLACES) do items[#items + 1] = { key = k, label = L["OPT_PLACE_" .. k] } end
             return items
@@ -1229,41 +1366,21 @@ local function BuildAlert()
     -- icon and timer: the alert's own choice, unless General shows them on every alert
     local _, setIcon = field("showIcon")
     local _, setTimer = field("showTimer")
-    local icon = p.Add(Check(p, 200, 248, 100, L.OPT_ICON,
+    local icon = p.Add(Check(art, 200, 385, 96, L.OPT_ICON,
         function() return everywhere("iconAll") or opt().showIcon end, setIcon))
-    p.Add(Check(p, 306, 248, 100, L.OPT_NAME, field("showName")))
-    -- never ticked where there is no time to count (Execute, low health), whatever General says
-    local timer = p.Add(Check(p, 412, 248, 108, L.OPT_TIMER,
-        function() return Data.Timed(def()) and (everywhere("timerAll") or opt().showTimer) end, setTimer))
-    local lastLook = #p.controls
-
-    Heading(p, 200, 360, 320, L.OPT_BEHAVIOUR)
-    Label(p, 200, 387, 13, C.ink, L.OPT_SOUND)
-    p.Add(Dropdown(p, 264, 382, 184, soundItems, field("sound")))
-    local play = p.Add(Button(p, 456, 382, 64, L.OPT_PLAY, function() ns.Sounds.Play(opt().sound, true) end))
-    function play.Refresh() play.Able(opt().sound ~= "none") end
-    p.Add(Check(p, 200, 414, 150, L.OPT_COMBAT_ONLY, field("combatOnly")))
-    -- the hint shows while a proc's window is open in the wrong stance: only Overpower and
-    -- Revenge have such a window (Execute or Taunt in the wrong stance is simply not up)
-    when(Check(p, 356, 414, 164, L.OPT_STANCE_HINT, field("stanceHint")),
-        function() return def().stances and (def().window or def().procBuff) end)
-    -- same slot as the stance hint: a lasting effect has no stance
-    -- in the threshold slider's place: an alert with a threshold keeps its pulse as it is
-    when(Check(p, 200, 446, 150, L.OPT_PULSE, field("pulse")), function() return THRESHOLD[key()] == nil end)
-    when(Check(p, 356, 414, 164, L.OPT_FADE_OUT, field("fadeOut")),
+    p.Add(Check(art, 304, 385, 96, L.OPT_NAME, field("showName")))
+    local timer = when(Check(art, 408, 385, 112, L.OPT_TIMER,
+        function() return everywhere("timerAll") or opt().showTimer end, setTimer), function() return Data.Timed(def()) end)
+    when(Check(art, 200, 425, 100, L.OPT_PULSE, field("pulse")), function() return THRESHOLD[key()] == nil end)
+    when(Check(art, 304, 425, 216, L.OPT_FADE_OUT, field("fadeOut")),
         function() return (def().kind == "active" or def().kind == "buff") and not def().stances and def().proc ~= "queued" end)
-    for alert, t in pairs(THRESHOLD) do
-        when(Slider(p, 200, 446, 320, L["OPT_THRESHOLD_" .. alert], t[1], t[2], 1, t[3], field("threshold")),
-            function() return key() == alert end)
-    end
 
-    -- whether and how first, with the sample at the right (and room for its glow, half as wide
-    -- again as the button it lights); under it the colour, its Tint where the glow is an effect,
-    -- and the strength; last the two buttons that put those onto every alert
-    local glowHead = Heading(p, 536, 360, 304, L.OPT_GLOW_HEAD)
-    local hasButton = function() return def().spells ~= nil and def().kind ~= "buff" end
-    only[glowHead] = hasButton
-    when(Check(p, 536, 382, 90, L.OPT_GLOW, field("glow")), hasButton)
+    p.Add(Check(glow, 200, 208, 320, L.OPT_GLOW, field("glow")))
+    local glowOff = Label(glow, 200, 248, 13, C.secondary, L.OPT_GLOW_OFF, 320)
+    local effects = CreateFrame("Frame", nil, glow)
+    effects:SetAllPoints(glow)
+    Label(effects, 200, 248, 11, C.secondary, L.OPT_GLOW_STYLE:upper())
+    Heading(effects, 200, 411, 320, L.OPT_GLOW_ALL)
     -- this alert's glow colour or opacity onto every alert, for one look on all buttons
     -- asked first: it overwrites what every other alert had
     local function toAll(ask, copy)
@@ -1277,30 +1394,30 @@ local function BuildAlert()
             end)
         end
     end
-    local colourAll = when(Button(p, 536, 462, 148, L.OPT_GLOW_COLOUR_ALL, toAll(L.OPT_GLOW_COLOUR_ASK, function(a, mine)
+    p.Add(Button(effects, 200, 441, 320, L.OPT_GLOW_COLOUR_ALL, toAll(L.OPT_GLOW_COLOUR_ASK, function(a, mine)
         a.glowColor.r, a.glowColor.g, a.glowColor.b = mine.glowColor.r, mine.glowColor.g, mine.glowColor.b
         -- an effect shows the colour only with Tint: asked for on every button, it is ticked on each
         if ns.Glow and ns.Glow.IsEffect(a.glowStyle) then a.glowTint = true end
-    end)), hasButton)
-    local opacityAll = when(Button(p, 692, 462, 148, L.OPT_GLOW_OPACITY_ALL, toAll(L.OPT_GLOW_OPACITY_ASK, function(a, mine)
+    end)))
+    p.Add(Button(effects, 536, 441, 304, L.OPT_GLOW_OPACITY_ALL, toAll(L.OPT_GLOW_OPACITY_ASK, function(a, mine)
         a.glowOpacity = mine.glowOpacity
-    end)), hasButton)
-    local kind = when(Dropdown(p, 632, 382, 138, function()
+    end)))
+    p.Add(Dropdown(effects, 200, 267, 320, function()
             local items = {}
             for _, k in ipairs(ns.Glow and ns.Glow.STYLES or GLOW_KINDS) do
                 items[#items + 1] = { key = k, label = L["GLOW_" .. k] }
             end
             return items
-        end, field("glowStyle")), hasButton)
+        end, field("glowStyle")))
     -- an action button with the alert's spell, lit by the real glow while Glow is ticked.
     -- A frame of our own: the glow is its child and draws over the icon.
-    local sample = CreateFrame("Frame", nil, p)
-    At(sample, p, 792, 380, 36, 36)
+    local sample = CreateFrame("Frame", nil, glow)
+    At(sample, glow, 570, 380, 36, 36)
     Fill(sample, C.well); Border(sample, C.rule)
     local sampleIcon = sample:CreateTexture(nil, "ARTWORK")
     sampleIcon:SetPoint("TOPLEFT", sample, "TOPLEFT", 1, -1); sampleIcon:SetPoint("BOTTOMRIGHT", sample, "BOTTOMRIGHT", -1, 1)
     sampleIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-    only[sample] = hasButton
+    Label(glow, 644, 385, 11, C.secondary, L.OPT_GLOW_PREVIEW:upper(), 196)
     -- An effect (flames, ...) keeps its own colours until one is picked on the wheel: picking
     -- turns Tint on, cancelling the wheel puts Tint back as it was. A plain glow always takes
     -- the colour and has no Tint box.
@@ -1308,36 +1425,24 @@ local function BuildAlert()
     -- The wheel stays open while another alert or profile is chosen: what it picks goes to
     -- the alert it was opened for.
     local glowOf, glowTintBefore
-    local glowColour = when(Swatch(p, 536, 428, L.OPT_COLOUR, function() return opt().glowColor end, function(r, g, b, cancelled)
+    local glowColour = p.Add(Swatch(effects, 200, 319, L.OPT_COLOUR, function() return opt().glowColor end, function(r, g, b, cancelled)
         local o = glowOf or opt()
         if cancelled then o.glowTint = glowTintBefore
         elseif ns.Glow and ns.Glow.IsEffect(o.glowStyle) then o.glowTint = true end
         o.glowColor.r, o.glowColor.g, o.glowColor.b = r, g, b
         changed()
-    end), hasButton)
+    end))
     function glowColour.onOpen() glowOf, glowTintBefore = opt(), opt().glowTint end
-    local glowTint = when(Check(p, 624, 428, 66, L.OPT_TINT, field("glowTint")), isEffect)
-    local glowOpacity = when(Slider(p, 700, 424, 140, L.OPT_OPACITY, 10, 100, 5, "%d%%", percent("glowOpacity")), hasButton)
+    local glowTint = when(Check(effects, 304, 319, 216, L.OPT_TINT, field("glowTint")), isEffect)
+    p.Add(Slider(effects, 200, 364, 320, L.OPT_GLOW_OPACITY, 10, 100, 5, "%d%%", percent("glowOpacity")))
     p:SetScript("OnHide", function() if ns.Glow then ns.Glow:Hide(sample) end end)     -- nothing animates unseen
 
-    p.statusAt = { 616, 509, 224 }      -- beside the buttons: room for two lines, none taken from the controls
+    p.statusAt = { 536, 508, 304 }
     Rule(p, 200, 499, 640)
-    local placeable = function() return style().key ~= "vignette" end
-    local move = when(Button(p, 200, 511, 104, moveLabel(), function()
-        if inCombat() then p.Say(L.ERR_IN_COMBAT, true) return end
-        local why = ns.Mover:Toggle(not ns.Mover:IsOn(), key())        -- this page's alert is the one picked
-        if why then p.Say(why, true) return end
-        p.Refresh()
-    end), placeable)
-    function move.Refresh() move.text:SetText(moveLabel()) end
-    when(Button(p, 312, 511, 112, L.OPT_RESET_POS, function() ns.Mover:ResetPosition(key()) end), placeable)
-    p.Add(Button(p, 432, 511, 70, L.OPT_TEST_ALL, toggleTest))      -- it starts test mode for every alert that is on, not this one alone
-    -- this alert alone as a fight would show it, over and over, while its settings are changed
-    p.Add(Button(p, 510, 511, 96, L.OPT_DUMMY, function()
-        if not ns.Dummy then return end
-        if ns.Dummy:IsOn() then ns.Dummy:Stop() return end
-        p.Say(ns.Dummy:Start(key()), true)
-    end))
+    when(moveButton(p, p, 511, 154, key), placeable)
+    local dummy, start = dummyButton(p, p, 362, 511, 158, key)
+    p.Add(dummy)
+    watchTests(p, dummy, start)
 
     local refreshControls = p.Refresh
     function p.Refresh()
@@ -1348,45 +1453,43 @@ local function BuildAlert()
         about:SetText(L["DESC_" .. d.key])
         for control, test in pairs(only) do control:SetShown(test() and true or false) end
         refreshControls()
-        kind.Able(o.glow); glowColour.Able(o.glow); glowOpacity.Able(o.glow); colourAll.Able(o.glow); opacityAll.Able(o.glow)
-        glowTint.Able(o.glow)
-        for i = firstLook, lastLook do p.controls[i].Able(o.onScreen) end
-        icon.Able(o.onScreen and not everywhere("iconAll"))
-        -- no time to count (Execute, low health): no timer to show
-        timer.Able(o.onScreen and not everywhere("timerAll") and Data.Timed(d))
-
+        p.RefreshTests()
+        size.Able(o.onScreen)
+        hidden:SetShown(not o.onScreen)
+        hidden:SetText(hasButton() and L.OPT_HIDDEN or L.OPT_HIDDEN_SOUND)
+        art:SetShown(o.onScreen)
+        local icons, timers = everywhere("iconAll"), Data.Timed(d) and everywhere("timerAll")
+        icon.Able(not icons)
+        timer.Able(not timers)
+        override:SetText(icons and timers and L.OPT_BOTH_FORCED or icons and L.OPT_ICONS_FORCED or timers and L.OPT_TIMERS_FORCED or "")
+        local x = movable() and 368 or 200
+        At(sideLabel, art, x, 324)
+        At(side, art, x, 341)
         local st = style()
         styleName:SetText((st.label or st.key) .. "  (" .. L["OPT_CAT_" .. st.category] .. ")")
-        -- one line under the controls for a setting that is right but can't be seen or heard
         local note = st.key ~= o.style and L.OPT_DESIGN_GONE:format(st.label or st.key) or nil
-        if not note and o.sound ~= "none" then
-            if ns.DB:Profile().sounds == false then note = L.OPT_SOUND_MUTED
-            elseif d.kind == "lowHealth" then note = L.OPT_SOUND_LOW_HEALTH end
-        end
-        -- (the same colour, not a near one: a step on the wheel away is another colour)
-        -- Tint ticked, colour not yet picked: every sigil's own colour is its alert's role colour,
-        -- which is the sigil colour's default too, so nothing shows until one is picked
         local own = st.family == "sigil" and o.tintSigil == true and st.color
         local mine = o.colors.sigil
-        if not note and own and math.abs(own[1] - mine.r) + math.abs(own[2] - mine.g) + math.abs(own[3] - mine.b) < 0.002 then
+        if not note and selected.tab == "look" and o.onScreen and own
+           and math.abs(own[1] - mine.r) + math.abs(own[2] - mine.g) + math.abs(own[3] - mine.b) < 0.002 then
             note = L.OPT_TINT_SAME
         end
         p.Say(note)
-        if not previews[d.key] then
-            previews[d.key] = ns.Alerts:Preview(d.key, stage.world)
-            previews[d.key]:SetPoint("CENTER", stage.world, "CENTER", 0, 0)
-        end
-        for k, f in pairs(previews) do f:SetShown(k == d.key) end
-        stage.Fit(previews[d.key], st, o.spread, (o.size or 1) * (ns.DB:Profile().scale or 1))
+        show(d.key, not everywhere("enabled") and L.OPT_PREVIEW_DISABLED or not o.onScreen and L.OPT_PREVIEW_HIDDEN
+            or not o.enabled and L.OPT_PREVIEW_OFF or L.OPT_PREVIEW)
 
-        -- the sample button: the glow as chosen, while Glow is ticked and the page is on screen
         local lit = hasButton() and o.glow == true
+        effects:SetShown(lit)
+        glowOff:SetShown(not lit)
+        glowTint.Able(lit)
         sampleIcon:SetTexture(ns.Alerts:Icon(d.key))
         sampleIcon:SetDesaturated(not lit)
         sampleIcon:SetAlpha(lit and 1 or 0.45)
         if ns.Glow then
             local c = o.glowColor
-            if lit and p:IsVisible() then ns.Glow:Show(sample, o.glowStyle, c.r, c.g, c.b, o.glowOpacity, o.glowTint) else ns.Glow:Hide(sample) end
+            if lit and selected.tab == "glow" and p:IsVisible() then
+                ns.Glow:Show(sample, o.glowStyle, c.r, c.g, c.b, o.glowOpacity, o.glowTint)
+            else ns.Glow:Hide(sample) end
         end
     end
     return p
@@ -1404,8 +1507,9 @@ local function BuildGallery()
     local function key() return selected.key end
 
     -- From the rail it is a library: look, on any alert, and nothing changes. From an alert's
-    -- "Browse designs" (selected.picking) it is that alert's own page still: a click picks the
+    -- "Change design" (selected.picking) it is that alert's own page still: a click picks the
     -- design and goes back.
+    local help = Label(p, 200, 130, 12, C.secondary, L.OPT_GALLERY_HELP, 626)
     local forLabel = Label(p, 200, 106, 13, C.ink, L.OPT_DESIGNS_FOR)
     local forAlert = p.Add(Dropdown(p, 290, 101, 222, alertItems, key, function(k) Options:Select("gallery", k) end))
     local back = p.Add(Button(p, 200, 101, 70, L.OPT_BACK, function() Options:Select("alert", key()) end))
@@ -1443,7 +1547,7 @@ local function BuildGallery()
         t.inner = Border(inner, C.well)
         t.preview = ns.Alerts:Preview(key(), t.stage.world, style.key)
         t.preview:SetPoint("CENTER", t.stage.world, "CENTER", 0, 0)
-        t:SetScript("OnEnter", function() if not t.current then t.edge(C.secondary) end end)
+        t:SetScript("OnEnter", function() if selected.picking and not t.current then t.edge(C.secondary) end end)
         t:SetScript("OnLeave", function() p.Mark() end)
         t:SetScript("OnClick", function()
             if not selected.picking then return end
@@ -1476,9 +1580,10 @@ local function BuildGallery()
         refreshControls()
         if not ns.DB:Alert(key()) then return end
         local picking, d = selected.picking == true, Data.BY_KEY[key()]
+        help:SetShown(not picking)
         forLabel:SetShown(not picking); forAlert:SetShown(not picking)
         back:SetShown(picking); pickLabel:SetShown(picking)
-        p.kicker:SetText((picking and (L["GROUP_" .. d.group] .. "  /  " .. L.OPT_ALERT) or L.OPT_LIBRARY):upper())
+        p.kicker:SetText((picking and (L["GROUP_" .. d.group] .. "  /  " .. L.OPT_ALERT) or L.OPT_PREVIEW_ONLY):upper())
         p.title:SetText(picking and ns.Alerts:Name(d.key) or L.OPT_GALLERY)
         if eraFor ~= key() then              -- a newly chosen alert opens on the menu its design is in
             eraFor = key()
@@ -1544,7 +1649,7 @@ end
 local function BuildMacros()
     local p = Page(L.OPT_LIBRARY, L.OPT_MACROS)
     local M = ns.Macros
-    p.Add(KnownOnly(p, 200, 98, 280))
+    local filter = Label(p, 200, 104, 13, C.secondary, "", 280)
     -- tabs: every macro, or one spec's; opens on the spec the character has
     local spec, tabs = ns.Detect.Spec(), {}
     for i, key in ipairs({ "all", "arms", "fury", "prot" }) do
@@ -1599,6 +1704,7 @@ local function BuildMacros()
     local refreshControls = p.Refresh
     function p.Refresh()
         refreshControls()
+        filter:SetText(ns.DB:Profile().knownOnly and L.OPT_MACROS_KNOWN or L.OPT_MACROS_ALL)
         for _, r in pairs(rows) do r:Hide() end
         local y = 0
         for key, line in pairs(tabs) do line:SetShown(key == (spec or "all")) end
@@ -2202,6 +2308,7 @@ local BUILD = { general = BuildGeneral, alert = BuildAlert, gallery = BuildGalle
 ----------------------------------------------------------------------
 -- The window and its rail
 ----------------------------------------------------------------------
+local libraryOpen, libraryRows = false, {}
 local function RailRow(parent, x, y, w, label, inset, page, key)
     local b = wheel(CreateFrame("Button", nil, parent), parent)
     At(b, parent, x, y, w, 24)
@@ -2216,12 +2323,15 @@ local function RailRow(parent, x, y, w, label, inset, page, key)
         b.icon:SetSize(16, 16)
         b.icon:SetPoint("LEFT", b, "LEFT", 9, 0)
         b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)      -- without the icon's own border
+        b.off = Label(b, 133, 5, 11, C.secondary, L.OPT_OFF, 24)
+        b.off:SetJustifyH("RIGHT")
         inset = 31
     end
     local text = Text(b, 13, C.ink)
     text:SetPoint("LEFT", b, "LEFT", inset, 0)
-    text:SetPoint("RIGHT", b, "RIGHT", -2, 0)
-    text:SetWordWrap(false)
+    text:SetWidth(w - inset - 2)
+    text:SetWordWrap(page == "alert")
+    if page == "alert" and text.SetMaxLines then text:SetMaxLines(2) end
     text:SetText(label)
     b.name = text
     b.page, b.key = page, key
@@ -2229,6 +2339,7 @@ local function RailRow(parent, x, y, w, label, inset, page, key)
         -- an alert row is lit on its own page only; Gallery keeps its own row lit
         local at = selected.picking and "alert" or selected.page     -- picking a design: still on the alert
         local on = at == page and (page ~= "alert" or selected.key == key)
+        if page == "library" then on = not libraryOpen and libraryRows[at] ~= nil end
         b.strip:SetShown(on)
         local c = on and (hot and C.selectedHot or C.selected) or hot and C.hover or C.well
         b.fill:SetColorTexture(c[1], c[2], c[3], 1)
@@ -2241,11 +2352,22 @@ local function RailRow(parent, x, y, w, label, inset, page, key)
 end
 
 local railScroll, railChild, railItems, railHeads = nil, nil, {}, {}
+local function layoutLibrary()
+    local fold = win.library
+    At(fold, win, 8, libraryOpen and 355 or 475)
+    fold.arrow:SetTexCoord(0, 1, libraryOpen and 0 or 1, libraryOpen and 1 or 0)
+    local current = not selected.picking and libraryRows[selected.page]
+    local name = current and not libraryOpen and L["OPT_" .. selected.page:upper()]
+    fold.name:SetText(name and L.OPT_LIBRARY_PAGE:format(name) or L.OPT_LIBRARY)
+    if name and fold.name.IsTruncated and fold.name:IsTruncated() then fold.name:SetText(name) end
+    for _, row in pairs(libraryRows) do row:SetShown(libraryOpen) end
+end
 
 -- Lists the alerts group by group: all of them, those for spells the character hasn't learned
 -- greyed, or with "Only spells I know" just its own. Returns the first one.
 local function layoutRail()
     local y, first = 0, nil
+    local view = libraryOpen and 223 or 343
     for _, group in ipairs(Data.GROUPS) do
         local head = railHeads[group]
         local any = false
@@ -2262,8 +2384,16 @@ local function layoutRail()
                     row.icon:SetDesaturated(not has)
                     row.icon:SetAlpha(has and 1 or 0.45)
                     if not any then any = true; At(head, railChild, 8, y + 5); y = y + 22 end
-                    At(row, railChild, 0, y, 159, 24)
-                    y = y + 24
+                    local off = not ns.DB:Alert(def.key).enabled
+                    row.off:SetShown(off)
+                    row.name:SetWidth(off and 98 or 123)
+                    local h = (row.name:GetStringHeight() or 0) > 20 and 40 or 24
+                    At(row, railChild, 0, y, 159, h)
+                    if (selected.page == "alert" or selected.picking) and selected.key == def.key then
+                        -- Leave the selected name clear of the fades at both ends.
+                        railScroll.pos = math.max(y + h + 12 - view, math.min(y - 12, railScroll.pos))
+                    end
+                    y = y + h
                     first = first or def.key
                 end
             end
@@ -2271,7 +2401,8 @@ local function layoutRail()
         head:SetShown(any)
     end
     railChild.h = y
-    railScroll.Sync()
+    railScroll.Sync(view)
+    layoutLibrary()
     return first
 end
 
@@ -2384,7 +2515,7 @@ local function BuildWindow()
     close:SetScript("OnClick", function() win:Hide() end)
 
     -- the rail's ground is a texture of the window, not a frame of its own: a frame would
-    -- cover the lines and the "LIBRARY" label the window draws there
+    -- cover the lines and the heading the window draws there
     local rail = win:CreateTexture(nil, "BACKGROUND", nil, 1)
     rail:SetColorTexture(C.well[1], C.well[2], C.well[3], 1)
     At(rail, win, 1, 41, 178, H - 42)
@@ -2393,24 +2524,34 @@ local function BuildWindow()
     At(divider, win, 179, 41, 1, H - 42)
 
     RailRow(win, 8, 48, 159, L.OPT_GENERAL, 8, "general")
-    RailRow(win, 8, 74, 159, L.OPT_READY, 8, "ready")
-    Rule(win, 12, 105, 152)
-    win.knownOnly = KnownOnly(win, 16, 106, 151)
-    railScroll, railChild = Scroller(win, 8, 134, 159, 254)
+    Rule(win, 12, 78, 152)
+    Label(win, 16, 84, 11, C.secondary, L.OPT_ALERTS:upper(), 140)
+    win.knownOnly = KnownOnly(win, 16, 98, 151)
+    railScroll, railChild = Scroller(win, 8, 126, 159, 343)
     for _, group in ipairs(Data.GROUPS) do
         railHeads[group] = Label(railChild, 8, 0, 11, C.secondary, L["GROUP_" .. group]:upper())
     end
     for _, def in ipairs(Data.ALERTS) do
         railItems[def.key] = RailRow(railChild, 0, 0, 159, ns.Alerts:Name(def.key), 17, "alert", def.key)
     end
-    Rule(win, 12, 391, 152)
-    Label(win, 16, 397, 11, C.secondary, L.OPT_LIBRARY:upper())
-    -- six rows where there is room for five at the old spacing: set as close as the alerts above
-    for i, page in ipairs({ "gallery", "macros", "consumables", "enchanting", "trinkets", "profiles" }) do
-        RailRow(win, 8, 411 + (i - 1) * 24, 159, L["OPT_" .. page:upper()], 8, page)
+    local fold = RailRow(win, 8, 475, 159, L.OPT_LIBRARY, 8, "library")
+    win.library = fold
+    fold.name:SetWidth(129)
+    fold.arrow = Mark(fold, "chevron", 10, C.secondary)
+    fold.arrow:SetPoint("RIGHT", fold, "RIGHT", -6, 0)
+    fold:SetScript("OnClick", function()
+        libraryOpen = not libraryOpen
+        Options:Refresh()
+    end)
+    for i, page in ipairs({ "gallery", "macros", "consumables", "enchanting", "trinkets" }) do
+        libraryRows[page] = RailRow(win, 8, 381 + (i - 1) * 24, 159, L["OPT_" .. page:upper()], 18, page)
     end
+    RailRow(win, 8, 501, 159, L.OPT_READY, 8, "ready")
+    RailRow(win, 8, 525, 159, L.OPT_PROFILES, 8, "profiles")
 
-    ns.DB:OnChange(function() if win:IsShown() then applyWindow(); Options:Refresh() end end)
+    ns.DB:OnChange(function()
+        if win:IsShown() then applyWindow(); Options:Refresh() end
+    end)
     -- another resolution or UI scale while the window is open: fitted again, in its place
     for _, event in ipairs({ "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }) do pcall(win.RegisterEvent, win, event) end
     win:SetScript("OnEvent", function() if win:IsShown() then applyWindow() end end)
@@ -2420,20 +2561,34 @@ end
 -- picking: the gallery as the alert's own design picker (see BuildGallery).
 function Options:Select(page, key, picking)
     if not BUILD[page] then page = "general" end
-    selected.picking = page == "gallery" and picking == true
-    if page == "alert" or page == "gallery" then
-        local def = Data.BY_KEY[key]
-        if not (def and listed(def)) then key = layoutRail() end
-        if not key then page = "general" end
-    end
-    selected.page, selected.key = page, key or selected.key
+    picking = page == "gallery" and picking == true
+    if libraryRows[page] and not picking then libraryOpen = true end
+    -- The picker belongs to its alert, so Back keeps the tab.
+    local from = selected.picking and "alert" or selected.page
+    local to = picking and "alert" or page
+    if from ~= to or (to == "alert" and key ~= selected.key) then selected.tab = nil end
+    if page == "alert" or page == "gallery" then selected.key = key end
+    selected.page, selected.picking = page, picking
     self:Refresh()
 end
 
+local currentProfile
 function Options:Refresh()
     if not win then return end
-    layoutRail()
     local page = selected.page
+    if ns.DB:Profile() ~= currentProfile then
+        currentProfile, selected.tab = ns.DB:Profile(), nil
+    end
+    if page == "alert" or page == "gallery" then
+        local d = Data.BY_KEY[selected.key]
+        if not (d and listed(d)) then
+            selected.key, selected.tab = layoutRail(), nil
+            if not selected.key then page, selected.page, selected.picking = "general", "general", false end
+        end
+    end
+    if page == "alert" then selected.last = selected.key end
+    selected.tab = selected.tab or (page == "general" and "alerts" or "basics")
+    layoutRail()
     pages[page] = pages[page] or BUILD[page]()
     local at = page .. ":" .. tostring(selected.key)
     if shownAt and shownAt ~= at then for _, p in pairs(pages) do p.Hush() end end
@@ -2447,12 +2602,16 @@ end
 
 -- The window and move mode are never up together: the window would cover the alerts being
 -- placed. Opening it ends move mode; move mode closes it and brings it back (Mover).
-function Options:Open()
+function Options:Open(resume)
     if ns.Mover and ns.Mover:IsOn() then ns.Mover:Finish("window") end
     if not win then BuildWindow() end
     applyWindow()
     win:Show()
-    self:Select(selected.page, selected.key)
+    if not resume then
+        selected.tab = nil
+        if selected.picking then selected.page, selected.picking = "alert", false end
+    end
+    self:Refresh()
 end
 
 function Options:IsOpen() return win ~= nil and win:IsShown() end

@@ -1,12 +1,16 @@
 # Rageborn · Settings window
 
-An 860 × 560 warrior settings window for Forever. The three companion PNGs are 2× proofs, not texture atlases. Build the chrome with frames, font strings and solid textures. Only the icon and preview wells contain illustration. The proofs show an English-speaking warrior with a mock painted catalogue, white alert tint, and a gold button-glow tint; they do not imply those designs are already installed.
+An 860 × 560 warrior settings window for Forever. The companion PNGs are 2× layout proofs. Build the chrome with frames, font strings and solid textures. Only the icon and preview wells contain illustration. The General and Overpower proofs show the Standard preset.
 
-## As built (0.5.0)
+## As built
 
 The text below this section is the brief the window was first built from. The window has moved on; where the two differ, `Rageborn/Options.lua` is right. What a reader should know before changing it:
 
-- **See it without the game.** `python3 tools/ui_mock.py OUT.png PAGE [KEY] [STATE]` runs `Options.lua` on the tests' fake client and paints what it draws (`--sheet DIR` for every page). The pictures here (`mock_*.png`) are made that way. Fonts and icons are stand-ins; places, sizes and colours are the code's.
+- **General** opens on Alerts. A silent example uses the same 300 × 276 stage as an alert. The count covers the whole profile. With no alerts enabled the Standard shortcut asks before applying the existing preset. More settings holds overrides, critical hit sound and channel, macro matching, minimap and fonts.
+- **Alert pages** share one preview well and footer across Basics, Appearance and Button glow. Basics holds design, size, sound and triggers. Appearance holds the screen artwork and Reset position. Only alerts with an action button get Button glow and its live sample. Done in move mode and Back in the picker restore the tab. Another alert, another profile or reopening the window starts on the default tab.
+- **Rail** rows mark disabled alerts Off and wrap long names. Only spells I know also filters Macros. Library folds to give the list 343 px instead of 223 px. Raid ready and Profiles stay below it. Reset current profile lives on Profiles. The Library and tab choices last only for this UI session.
+- **Gallery** under Library is preview only. Change design on Basics opens the picker with the alert still selected. A tile applies immediately there.
+- **See it without the game.** `python3 tools/ui_mock.py OUT.png PAGE [KEY] [STATE]` runs `Options.lua` on the tests' fake client and paints what it draws (`--sheet DIR` for every page). The pictures here (`mock_*.png`) are made that way. Use `tab:alerts` or `tab:more` on General and `tab:basics`, `tab:look` or `tab:glow` on an alert. Combine states with commas, e.g. `empty,library:open`. Fonts and game icons are stand-ins. Animated glows show a single frame.
 - **A gradient multiplies.** `SetGradient` on a texture multiplies into its colour, so a gradient over a coloured texture comes out nearly black (0.4.2's buttons). `Shade()` puts the gradient on a white texture. In this client the first colour of a `VERTICAL` gradient is the foot.
 - **Palette** (the table `C`): body `161112`, well `0C090A`, cap `211A1B`, control `2A2021`, hover `3A2E30`, rule `4A3536` (dividers), edge `795C5B` (outline of anything that can be pressed or typed in), quiet `8C7B78`, off `9C8C87` (greyed text), secondary `C9B9AD`, head `D8C6B9` (section headings), ink `EFE6D6`, ember `D8372B`, ember ground `3A1614`, selected `7A1E18` (the rail's row in use), bar `5C1512`, track `7A6062` (a slider's empty part), rail `5A4446` (where a list's thumb runs).
 - **Marks** are small white textures tinted in code: `Media/Textures/tick.tga`, `chevron.tga`, `cross.tga` (drawn by `tools/gen_textures.py`).
