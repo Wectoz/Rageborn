@@ -2,7 +2,7 @@
 
 The release workflow takes the section for the version it builds as the release notes on GitHub and CurseForge. Write it for players.
 
-## Unreleased
+## 0.5.2
 
 **Better**
 
