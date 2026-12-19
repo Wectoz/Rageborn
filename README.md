@@ -85,6 +85,7 @@ The glow finds buttons on the default bars, EllesmereUI, Dominos, Bartender4 and
 - Cooldown timers follow the buff itself when the game shows it, so one that ends early goes away. When the game hides it, the timer counts down from when you pressed the button.
 - Low health in a fight is drawn by the game itself from your health, which addons can't read there. It has no sound and no button glow in a fight.
 - The macros are written in your game's language.
+- Alerts and macros for spells you haven't learned yet are listed too, greyed out, so you can set them up ahead of time. Tick "Only spells I know" to hide them.
 - The crit sound plays on any crit against your target, including other people's. The game doesn't tell addons who landed it.
 - Demoralizing Shout on a pull counts enemies by their nameplates, so enemy nameplates need to be on.
 - The game hides some information from addons during combat. An alert that can't be read right then stays as it was until it can.

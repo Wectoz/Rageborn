@@ -25,10 +25,21 @@ return {
   assert(M:IsOn() and E:IsTesting())
   assert(h.overpower.shown == true and h.revenge.shown == false and h.lowHealth.shown == false)
   M:Toggle(false); assert(not M:IsOn() and not E:IsTesting() and h.overpower.shown == false) end},
-{"an alert whose spell the character lacks gets no handle", function()
-  reset(); knows[871] = true; M:Toggle(true); local h = handles()
+{"with Only spells I know, an alert whose spell the character lacks gets no handle", function()
+  reset(); DB:Profile().knownOnly = true; knows[871] = true; M:Toggle(true); local h = handles()
   assert(h.shieldWall.shown == false and h.lastStand.shown == true)
   knows[871] = nil; M:Toggle(false) end},
+{"an alert for a spell not learned can be moved like the others, as test mode shows it", function()
+  reset(); knows[871] = true; M:Toggle(true); local h = handles()
+  assert(DB:Alert("shieldWall").enabled and h.shieldWall.shown == true and E:Evaluate("shieldWall", 1) == true)
+  knows[871] = nil; M:Toggle(false) end},
+{"Only spells I know changed while moving: Refresh takes the handle away and brings it back; off, it does nothing", function()
+  reset(); knows[871] = true; M:Toggle(true); local h = handles()
+  DB:Profile().knownOnly = true; assert(h.shieldWall.shown == true)        -- nothing has told the mover yet
+  M:Refresh(); assert(h.shieldWall.shown == false and h.lastStand.shown == true)
+  DB:Profile().knownOnly = false; M:Refresh(); assert(h.shieldWall.shown == true)
+  M:Toggle(false); M:Refresh(); assert(h.shieldWall.shown == false and not M:IsOn())
+  knows[871] = nil end},
 {"move mode leaves test mode on when the player had it on", function()
   reset(); E:Test(true); M:Toggle(true); M:Toggle(false); assert(E:IsTesting()) end},
 {"handles of alerts at one position are stacked, and dropping saves the alert's own position", function()

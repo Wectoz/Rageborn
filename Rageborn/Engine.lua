@@ -290,12 +290,16 @@ function Engine:Evaluate(key, now)
     local def = Data.BY_KEY[key]
     local opt = def and ns.DB:Alert(key)
     if not opt or not opt.enabled or not ns.DB:Profile().enabled then last[key] = false; return false end
-    -- An alert whose spell this character doesn't have doesn't exist, in test mode too.
+    -- An alert whose spell this character doesn't have never shows in a fight. Test mode shows
+    -- it like the settings list it: always, unless that is set to "Only spells I know".
     local spells = knownSpells(def)
-    if def.kind ~= "lowHealth" and #spells == 0 then last[key] = false; return false end
+    if def.kind ~= "lowHealth" and #spells == 0 and not (testing and not ns.DB:Profile().knownOnly) then
+        last[key] = false
+        return false
+    end
     if testing then
         local left = 10 - (now % 10)
-        return true, { spellID = spells[1], remaining = left, expires = now + left, duration = 10, test = true,
+        return true, { spellID = spells[1] or def.spells and def.spells[#def.spells], remaining = left, expires = now + left, duration = 10, test = true,
                        stacks = Data.DemoStacks(def, left) }
     end
     if opt.combatOnly and ns.Detect.InCombat() ~= true then
