@@ -22,6 +22,14 @@ ns.Detect = setmetatable({ IsKnown = function(id) return id ~= 871 end, InCombat
 local O, DB = ns.Options, ns.DB
 RagebornDB = nil; DB:Init("Bob-Realm")
 
+-- the status line under a page's controls ("Info: ..." / "Error: ..."): hush() forgets what the
+-- pages said, said() is what one has said since
+local function isStatus(r)
+  local t = r.calls.SetText and r.calls.SetText[1]
+  return type(t) == "string" and (t:find(ns.L.OPT_INFO, 1, true) == 1 or t:find(ns.L.OPT_ERROR, 1, true) == 1) and t or nil
+end
+local function hush() for _, r in ipairs(Stub.regions) do if isStatus(r) then r.calls.SetText = nil end end end
+local function said() for _, r in ipairs(Stub.regions) do if isStatus(r) then return isStatus(r) end end end
 -- opens dropdowns until one offers a row with this label, and picks it; returns the dropdown
 local function pick(label)
   for _, d in ipairs(made) do
@@ -173,24 +181,67 @@ return {
   assert(RagebornDB.profiles.Pasted == nil)
   assert(press(ns.L.OPT_PROFILE_IMPORT) == 1 and RagebornDB.profiles.Pasted.alerts.overpower.enabled == true)
   assert(DB:Current() == "Bob-Realm"); name.GetText, paste.GetText = nil, nil end},
-{"profiles: Import without a name makes 'Imported', then asks whether to use it", function()
+{"profiles: Import names the profile, clears the box, makes it the one to manage and asks whether to use it", function()
   RagebornDB = nil; DB:Init("Bob-Realm"); DB:ApplyPreset("prot"); DB:Alert("revenge").size = 1.5
   local text = DB:Export(); O:Select("profiles")
-  local name, paste
+  local name, out, paste
   for _, w in ipairs(made) do
     if w.kind == "EditBox" and w.calls.SetMaxLetters and not w.calls.SetMultiLine then
-      if w.calls.SetMaxLetters[1] == 40 then name = w elseif not w.scripts.OnTextChanged then paste = w end
+      if w.calls.SetMaxLetters[1] == 40 then name = w elseif w.scripts.OnTextChanged then out = w else paste = w end
     end
   end
-  name.GetText = function() return "  " end; paste.GetText = function() return "hello" end; asked = nil
-  assert(press(ns.L.OPT_PROFILE_IMPORT) == 1 and #DB:List() == 1 and asked == nil)      -- not a profile: nothing made, nothing asked
-  paste.GetText = function() return text end
-  assert(press(ns.L.OPT_PROFILE_IMPORT) == 1 and RagebornDB.profiles.Imported.alerts.revenge.size == 1.5)
-  assert(asked and asked.text:find("'Imported'", 1, true) and DB:Current() == "Bob-Realm"); asked = nil     -- asked, not answered
-  assert(press(ns.L.OPT_PROFILE_IMPORT) == 1 and RagebornDB.profiles["Imported 2"] ~= nil and asked.text:find("'Imported 2'", 1, true))
-  combat = true; asked.fn(); combat = false; assert(DB:Current() == "Bob-Realm")       -- nothing changes in combat
-  asked.fn(); asked = nil; assert(DB:Current() == "Imported 2" and DB:Alert("revenge").size == 1.5)
-  DB:Use("Bob-Realm"); name.GetText, paste.GetText = nil, nil end},
+  -- the boxes as the player has them: the paste box keeps its text until the page clears it
+  local typed, pasted = "  ", "hello"
+  name.GetText = function() return typed end; paste.GetText = function() return pasted end
+  paste.SetText = function(_, t) pasted = t end
+  local function import() hush(); asked = nil; assert(press(ns.L.OPT_PROFILE_IMPORT) == 1) end
+  import(); assert(#DB:List() == 1 and asked == nil and pasted == "hello")      -- not a profile: nothing made, asked or cleared
+  assert(said() == ns.L.OPT_ERROR .. " " .. ns.L.ERR_IMPORT)
+  -- no name typed: "Imported"
+  pasted = text; import(); assert(RagebornDB.profiles.Imported.alerts.revenge.size == 1.5 and pasted == "")
+  assert(said() == ns.L.OPT_INFO .. " " .. ns.L.OPT_PROFILE_IMPORTED:format("Imported"))
+  assert(asked and asked.text == ns.L.OPT_PROFILE_IMPORT_USE_ASK:format("Imported") and DB:Current() == "Bob-Realm")     -- asked, not answered
+  assert(StaticPopupDialogs.RAGEBORN_CONFIRM.button1 == ns.L.OPT_PROFILE_IMPORT_USE)
+  -- it is the profile to manage now: Export writes it, and says how long the text is
+  hush(); assert(press(ns.L.OPT_PROFILE_EXPORT) == 1 and out.calls.SetText[1] == DB:Export("Imported"))
+  assert(said() == ns.L.OPT_INFO .. " " .. ns.L.OPT_PROFILE_EXPORTED:format(#DB:Export("Imported")))
+  -- again: numbered. A name left in the Name box from before (it is out of sight) and already used: numbered too
+  pasted = text; import(); assert(RagebornDB.profiles["Imported 2"] ~= nil and asked.text:find("'Imported 2'", 1, true))
+  typed = " Bob-Realm "; pasted = text; import()
+  assert(RagebornDB.profiles["Bob-Realm 2"] ~= nil and asked.text:find("'Bob-Realm 2'", 1, true) and #DB:List() == 4)
+  -- a free name typed is the name; the question comes all the same
+  typed = "Friend"; pasted = text; import(); assert(RagebornDB.profiles.Friend ~= nil and asked.text:find("'Friend'", 1, true))
+  -- answered in combat: nothing changes (the game closes the box; a later import asks again)
+  combat = true; hush(); asked.fn(); combat = false
+  assert(DB:Current() == "Bob-Realm" and said() == ns.L.OPT_ERROR .. " " .. ns.L.ERR_IN_COMBAT)
+  typed = ""; pasted = text; import(); assert(asked.text:find("'Imported 3'", 1, true))
+  asked.fn(); assert(DB:Current() == "Imported 3" and DB:Alert("revenge").size == 1.5)
+  -- answered after the name went to another profile: not that one
+  DB:Use("Bob-Realm"); pasted = text; import(); local question = asked; assert(question.text:find("'Imported 4'", 1, true))
+  assert(DB:Rename("Imported 4", "Kept") == true and DB:Create("Imported 4") == true)
+  hush(); question.fn(); assert(DB:Current() == "Bob-Realm" and said() == ns.L.OPT_ERROR .. " " .. ns.L.ERR_NO_PROFILE)
+  -- answered after it was deleted: nothing
+  pasted = text; import(); question = asked; assert(DB:Delete("Imported 5") == true)
+  hush(); question.fn(); assert(DB:Current() == "Bob-Realm" and said() == ns.L.OPT_ERROR .. " " .. ns.L.ERR_NO_PROFILE)
+  name.GetText, paste.GetText, paste.SetText = nil, nil, nil; asked = nil end},
+{"profiles: Export warns when the text is longer than a Discord message, and says so when the profile is gone", function()
+  RagebornDB = nil; DB:Init("Bob-Realm"); O:Select("profiles")
+  local out, paste
+  for _, w in ipairs(made) do
+    if w.kind == "EditBox" and w.calls.SetMaxLetters and not w.calls.SetMultiLine and w.calls.SetMaxLetters[1] ~= 40 then
+      if w.scripts.OnTextChanged then out = w else paste = w end
+    end
+  end
+  local function export() hush(); assert(press(ns.L.OPT_PROFILE_EXPORT) == 1) end
+  for _, a in pairs(DB:Profile().alerts) do a.glowColor, a.glowOpacity, a.x = { r = 0.25, g = 0.5, b = 0.75 }, 0.5, a.x + 3 end
+  local text = DB:Export(); assert(#text > 2000)
+  export(); assert(out.calls.SetText[1] == text and said() == ns.L.OPT_INFO .. " " .. ns.L.OPT_PROFILE_EXPORTED_LONG:format(#text))
+  assert(said():find(tostring(#text), 1, true) and said():find("Discord", 1, true))
+  -- the profile to manage went away behind the page's back (it is the one last imported)
+  paste.GetText = function() return "RB1:()" end; assert(press(ns.L.OPT_PROFILE_IMPORT) == 1 and RagebornDB.profiles.Imported)
+  RagebornDB.profiles.Imported = nil
+  export(); assert(out.calls.SetText[1] == "" and said() == ns.L.OPT_ERROR .. " " .. ns.L.ERR_NO_PROFILE)
+  paste.GetText = nil; asked = nil; RagebornDB = nil; DB:Init("Bob-Realm") end},
 {"the wheel over anything in a scrolled list moves the list", function()
   RagebornDB = nil; DB:Init("Bob-Realm"); O:Open()
   O:Select("gallery", "overpower"); O:Select("macros"); O:Select("consumables"); O:Select("enchanting"); O:Select("profiles")

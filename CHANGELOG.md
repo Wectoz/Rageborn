@@ -4,9 +4,10 @@ The release workflow takes the section for the version it builds as the release 
 
 ## 0.4.3
 
-- A profile you export under Profiles is now a short text: a few hundred characters for most setups instead of more than eleven thousand, so it fits in one Discord message. It holds only what you changed from the defaults. Export tells you how long it is.
-- Texts exported by older versions still import, and the new short ones import in 0.4.0 and later.
-- Import no longer needs a name first: without one the new profile is called "Imported". Rageborn then asks whether to use it right away.
+- A profile you export under Profiles is now a short text: a few hundred characters for most setups instead of more than eleven thousand, so most fit in one Discord message. It holds only what you changed from the defaults. Export tells you how long it is, and warns when it is too long for one message.
+- Whatever you left at its default looks, for the friend who imports it, the way their own Rageborn draws it. Everything you set arrives as you set it.
+- Texts exported by older versions still import, and the new short ones import in 0.4.0 and later. Anyone on a version before 0.4.0 should update first.
+- Import no longer needs a name first: without one the new profile is called "Imported", and a name that is already used gets a number. Rageborn then asks whether to use the profile right away.
 
 ## 0.4.2
 

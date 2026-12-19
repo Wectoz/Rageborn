@@ -134,9 +134,11 @@ Written and tested outside the game only. Check these first; `/rb status` in a f
 - [ ] Create, copy, rename, delete (asks first), switch. A blank or taken name shows an error.
 - [ ] **Start from** = Protection + New: Revenge, Sunder and Taunt are on, Overpower is off. **Empty**: every alert off.
 - [ ] Change one alert's design and position, then **Apply to current profile** with Fury: it asks first, and only which alerts are on changes.
-- [ ] **Export** shows text and says how many characters it is (about 35 for an untouched profile, a few hundred after some changes); a click selects it and Ctrl+C copies it. Pasting "hello" and pressing **Import** says it isn't a Rageborn profile.
-- [ ] Paste the text in the lower box and press **Import** with the Name box empty: a profile "Imported" appears (a second time "Imported 2") and a box asks whether to use it. **Use it** switches to an identical profile; Cancel leaves it in the list. With a name typed above, the profile takes that name.
-- [ ] Paste a long text exported by 0.4.2 or earlier: it imports too. Paste the whole short text into Discord: it stays one message and comes back unchanged.
+- [ ] **Export** shows text and says how many characters it is (about 45 for an untouched profile, a few hundred after some changes); a click selects it and Ctrl+C copies it. Pasting "hello" and pressing **Import** says it isn't a Rageborn profile.
+- [ ] Paste the text in the lower box and press **Import** with the Name box empty: a profile "Imported" appears (a second time "Imported 2"), the paste box empties, and a box asks whether to use it. **Use it** switches to an identical profile; Cancel leaves it in the list. With a name typed above, the profile takes that name; with a name that is already used, that name and a number.
+- [ ] Paste a long text exported by 0.4.2 or earlier: it imports too. Paste the whole short text into Discord: it stays one message and comes back unchanged. Does a long text (11,000 characters) paste whole into the lower box?
+- [ ] Pick a colour with the colour picker for a few alerts and export: each colour is written with three decimals (`r=0.812`), and the imported profile looks the same.
+- [ ] On an alert's page, copy a glow colour to every alert, then export: the status line gives the length and says it is more than one Discord message holds.
 - [ ] Map your talent tree to a profile, `/reload`: the character switches to it with a chat line.
 - [ ] `/reload` keeps every change made in Part 2.
 

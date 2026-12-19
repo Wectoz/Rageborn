@@ -54,7 +54,7 @@ You only see alerts for abilities your character actually has.
 
 **Enchanting.** The best enchants for each gear slot, for damage or for tanking: weapon, two-hander, shield, chest, cloak, bracers, gloves, boots, and Forever's necklace enchants. Each row says what the enchant gives, with the numbers taken from Forever's game data. Click a row for its source and materials, hover it for the game's own tooltip.
 
-**Profiles.** A new character starts with every alert off. Pick Arms, Fury, Protection or Standard to switch on a ready set and change what you like, or turn on only the alerts you want. You can have the addon switch profile when you respec, and you can export a profile as a short text, small enough for a Discord message, that a friend pastes under Import to get your setup.
+**Profiles.** A new character starts with every alert off. Pick Arms, Fury, Protection or Standard to switch on a ready set and change what you like, or turn on only the alerts you want. You can have the addon switch profile when you respec, and you can export a profile as a short text, small enough for a Discord message in most cases, that a friend pastes under Import to get your setup.
 
 ## Commands
 

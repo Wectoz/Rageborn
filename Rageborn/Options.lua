@@ -1393,21 +1393,28 @@ local function BuildProfiles()
         out:SetText(text)
         out:SetCursorPosition(0)
         if not made then p.Say(L[err], true) return end
-        p.Say(L.OPT_PROFILE_EXPORTED:format(#text))
+        -- Discord sends a longer message as a file
+        p.Say((#text > 2000 and L.OPT_PROFILE_EXPORTED_LONG or L.OPT_PROFILE_EXPORTED):format(#text))
     end))
     p.Add(Button(f, 0, 530, 80, L.OPT_PROFILE_IMPORT, function()
-        -- the Name box is further up the page, out of sight from here: without a name typed
-        -- there, the profile is called "Imported" ("Imported 2" ...)
+        -- The Name box is further up the page, out of sight from here, and may still hold the
+        -- name of the last profile made: without a name the profile is called "Imported", and
+        -- a name already used gets a number ("Imported 2", "Tank 2"). The page says which.
         local name = trimmed(typed())
-        if name == "" then name = DB:FreeName(L.OPT_PROFILE_IMPORTED_NAME) end
+        name = DB:FreeName(name ~= "" and name or L.OPT_PROFILE_IMPORTED_NAME)
         if not run(DB.Import, name, paste:GetText()) then return end
+        local made = DB:Named(name)
         target = name; paste:SetText(""); p.Refresh()
         p.Say(L.OPT_PROFILE_IMPORTED:format(name))
-        -- made, never switched to by itself: asked, as someone handed a text wants to see it
-        Confirm(L.OPT_PROFILE_IMPORT_USE_ASK:format(name), L.OPT_PROFILE_IMPORT_USE, function() run(DB.Use, name) end)
+        -- made, never switched to by itself: asked, as someone handed a text wants to see it.
+        -- Answered later, the name may be another profile's by then (renamed, a new one made).
+        Confirm(L.OPT_PROFILE_IMPORT_USE_ASK:format(name), L.OPT_PROFILE_IMPORT_USE, function()
+            if DB:Named(name) ~= made then p.Say(L.ERR_NO_PROFILE, true) return end
+            run(DB.Use, name)
+        end)
     end))
     Label(f, 0, 564, 12, C.secondary, L.OPT_PROFILE_SHARE_HELP, 624)
-    f.h = 620
+    f.h = 624
     sf.Sync()
 
     p.statusY = 445

@@ -201,7 +201,9 @@ local function repair(name, store)
     -- a marker that is not a number (a file edited by hand) would stop everything below: such a
     -- profile counts as up to date, so nothing the player set is "brought up" a second time
     local marker = db.profiles[name].defaultsV
-    if marker ~= nil and type(marker) ~= "number" then db.profiles[name].defaultsV = DEFAULTS_V end
+    if marker ~= nil and (type(marker) ~= "number" or marker ~= marker or marker == math.huge or marker == -math.huge) then
+        db.profiles[name].defaultsV = DEFAULTS_V      -- 1e999 too: a text can't carry it, and its reader would start from the first step
+    end
     -- settings saved by an older version, before the defaults fill the gaps
     local saved = db.profiles[name].alerts
     if saved ~= nil and type(saved) ~= "table" then db.profiles[name].alerts, saved = nil, nil end
@@ -630,24 +632,38 @@ end
 
 -- What of v its default doesn't already say; nil when that is nothing. A table of plain
 -- values (a colour) goes whole when any of it differs: half a colour laid over another
--- version's default would be a third colour.
+-- version's default would be a third colour. What the defaults don't have at all (an alert
+-- or a setting this version dropped) is left out: no reader of this version would keep it.
 local function changes(v, default)
     if type(v) ~= "table" then
         if v == default then return nil end
         return v
     end
-    if type(default) ~= "table" then return v end
-    local out, plain, any = {}, true, false
-    for k, x in pairs(v) do
-        if type(x) == "table" then plain = false end
-        local c = changes(x, default[k])
+    local out, whole, plain, any = {}, {}, true, false
+    for k, d in pairs(default) do
+        local x = v[k]
+        whole[k] = x
+        if type(x) == "table" or type(d) == "table" then plain = false end
+        local c
+        if type(d) == "table" and type(x) == "table" then c = changes(x, d) elseif x ~= d then c = x end
         if c ~= nil then out[k], any = c, true end
     end
     if not any then return nil end
-    return plain and v or out
+    return plain and whole or out
+end
+
+-- A colour to three decimals: finer than the screen's 255 steps, and a third the length of
+-- what the colour picker hands over (0.81230002641677856).
+local function round(c)
+    for _, k in ipairs({ "r", "g", "b" }) do
+        if type(c[k]) == "number" then c[k] = math.floor(c[k] * 1000 + 0.5) / 1000 end
+    end
 end
 
 -- The profile as text. The settings window's place, size and fonts are not included.
+-- What the text leaves out, its reader fills in from its own defaults: an alert the sender
+-- never touched looks as that reader's version and client draw it (a client without a piece
+-- of game art has another default design for it), as it would after an update.
 function DB:Export(name)
     local saved = RagebornDB.profiles[name or current]
     if type(saved) ~= "table" then return nil, "ERR_NO_PROFILE" end
@@ -656,22 +672,31 @@ function DB:Export(name)
     local store = { profiles = { copy = U.DeepCopy(saved) } }
     repair("copy", store)
     local profile = store.profiles.copy
+    for _, a in pairs(profile.alerts) do
+        if type(a) == "table" then
+            if type(a.color) == "table" then round(a.color) end
+            if type(a.glowColor) == "table" then round(a.glowColor) end
+        end
+    end
     local defaults = profileDefaults()
     if isPreset(profile.preset) then applyPreset(defaults, profile.preset) end
     local shared = changes(profile, defaults) or {}
     shared.window, shared.minimap = nil, nil
     -- always said: the preset fills in the alerts the text leaves out, and the marker tells
-    -- the reader that nothing here needs bringing up to date (repair)
+    -- the reader that nothing here needs bringing up to date (repair). The alerts too, if
+    -- only as "()": the text is then read the way a saved profile is, step by step.
     shared.preset, shared.defaultsV = profile.preset, profile.defaultsV
-    for key, a in pairs(type(shared.alerts) == "table" and shared.alerts or {}) do
+    shared.alerts = shared.alerts or {}
+    for key, a in pairs(shared.alerts) do
         local whole = profile.alerts[key]
-        if type(a) == "table" and type(whole) == "table" then
-            a.enabled = whole.enabled       -- an alert the text names says whether it is on: repair fills in only the ones it doesn't name
-            if a.opacity ~= nil then a.onScreen = whole.onScreen end    -- repair takes an opacity without it for the old "Show on screen"
-        end
+        a.enabled = whole.enabled       -- an alert the text names says whether it is on: repair fills in only the ones it doesn't name
+        if a.opacity ~= nil then a.onScreen = whole.onScreen end    -- repair takes an opacity without it for the old "Show on screen"
     end
     return "RB1:" .. pack(shared)
 end
+
+-- The saved profile of that name, or nil: to tell whether a name still means the same profile.
+function DB:Named(name) return RagebornDB.profiles[name] end
 
 -- A name no profile has: base, else "base 2", "base 3" ...
 function DB:FreeName(base)
