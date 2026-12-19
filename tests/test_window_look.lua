@@ -13,7 +13,6 @@ IsMouseButtonDown = function() return false end
 StaticPopupDialogs = {}
 StaticPopup_Show = function() end
 ACCEPT, CANCEL = "Accept", "Cancel"
-ColorPickerFrame = { SetupColorPickerAndShow = function() end, GetColorRGB = function() return 1, 1, 1 end }
 CreateColor = function(r, g, b, a) return { r, g, b, a } end
 
 local ns = Stub.load("Util.lua", {})

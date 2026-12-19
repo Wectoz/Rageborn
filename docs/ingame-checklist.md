@@ -104,6 +104,20 @@ Read from the game's own code (build 1.60.1.71542), never seen: the game's yes/n
 - [ ] In the settings window: Reset current profile, Delete on Profiles, "Colour to all" on an alert. Each asks in Rageborn's box over the window; the window takes no clicks until it is answered.
 - [ ] Escape with a question up closes the question and leaves the window; Escape again closes the window.
 - [ ] The minimap button and a button glow still sit where they did (their frames are now made first and put in place after).
+- [ ] With the controller interface on: click a Colour swatch, turn the wheel, press Okay; again with Cancel. No "Rageborn has been blocked", then or after the next game popup or window.
+
+## Rageborn's own colour wheel (unseen in the client)
+
+Colour no longer opens the game's wheel but a box of Rageborn's, built on the same wheel widget the game's uses (`ColorSelect`). Read from the game's code, never seen: under the controller interface the game's wheel sets up the pad's keys as the addon that opened it.
+
+- [ ] Click Colour on an alert's page: a box opens under the swatch with a round colour wheel, a brightness bar beside it, the old and new colour side by side, a hex box, Okay and Cancel. **If the wheel or the bar is missing or blank, or a grip is a white square, write it here.**
+- [ ] Opening the wheel alone changes nothing: the alert keeps its colour and Tint is not ticked by it.
+- [ ] Drag on the wheel and on the bar: both grips follow the mouse, the alert in the preview takes the colour as you go, and the hex box follows.
+- [ ] Type six hex digits (`FF8000`): the alert takes exactly that colour and the wheel's grips jump to it.
+- [ ] Okay keeps the colour. Cancel, Escape and a click anywhere outside the box put the old colour back. Escape leaves the window open; a second Escape closes it.
+- [ ] The box can be dragged by its background, and stays on screen when opened from a swatch near the bottom (Button glow's Colour).
+- [ ] `/rb` with the wheel open closes both and keeps the colour picked so far.
+- [ ] In move mode the wheel opens from the panel's Colour the same way, over the panel.
 
 ## Controller bars (unseen in the client)
 
@@ -235,7 +249,7 @@ Written and tested outside the game only. What a training dummy itself does on F
 - [ ] Each alert in the left list has its spell or talent icon (your racial's own icon, a skull for Low health); no question marks, and no name runs into the edge.
 - [ ] The left list shows every alert, grouped; the ones for a spell or talent the warrior hasn't learned are greyed (name and icon), and their page says "NOT LEARNED YET" after "ALERT" above the name. Ticking "Only spells I know" above the list leaves only the warrior's own, and on a greyed alert's page it moves to the first alert left. Every page has one line under its name starting "Press now", "Active effect", "Reminder", "On the target" or "Warning".
 - [ ] With `/rb test` on, change every control: enabled, show on screen, colour, tint, size, opacity, spread, side, icon, name, timer, sound + Play, combat only, stance hint, glow, glow kind, glow colour. The preview follows, and so does the real alert.
-- [ ] **Colour** opens the game's colour wheel; picking recolours the art live and ticks Tint; Cancel puts it back; unticking Tint returns the art's own colours.
+- [ ] **Colour** opens the colour wheel; picking recolours the art live and ticks Tint; Cancel puts it back; unticking Tint returns the art's own colours.
 - [ ] The design's category shows after its name, e.g. "Overpower: sides 1 (Painted)" or "Execute (Sigilism)".
 - [ ] The preview stands in a dark forest around a warrior figure, and the art sits around the figure as it does around your character.
 - [ ] On a Sigilism design, Tint is off and the piece has its own colour; picking a colour ticks Tint, unticking returns its own colour, and going back to the game art leaves that art's colour as it was.

@@ -19,8 +19,8 @@ IsMouseButtonDown = function(button) return button == "LeftButton" and leftDown 
 StaticPopupDialogs = {}
 StaticPopup_Show = function() end
 ACCEPT, CANCEL = "Accept", "Cancel"
+-- the colour wheel, stood in for: Pick is the player turning it, Cancel its Cancel or a click elsewhere
 local wheel = { shown = false }
-ColorPickerFrame = wheel
 function wheel:SetupColorPickerAndShow(info)
   self.info, self.shown = info, true
   self.r, self.g, self.b = info.r, info.g, info.b
@@ -58,6 +58,8 @@ local function load()
 end
 local ns = load()
 local M, DB, E, O, L = ns.Mover, ns.DB, ns.Engine, ns.Options, ns.L
+local ownWheel = O.UI.Wheel       -- Rageborn's own, for the one test that runs move mode on it
+O.UI.Wheel = wheel
 ns.Alerts:Start()       -- the alerts hear the engine, as in the game: test mode puts them up
 local notices = 0
 E:Subscribe(function() notices = notices + 1 end)
@@ -70,11 +72,9 @@ end
 local function bar()
   for _, w in ipairs(made) do if w.name == "RagebornMoveBar" then return w end end
 end
-local function escape()
-  if wheel:IsShown() then wheel:Cancel() else bar():Hide() end
-end
+local function escape() bar():Hide() end      -- as the game's Escape hides it
 local function press(h, button)
-  wheel:Cancel()       -- the game's outside click reaches the wheel before the label
+  wheel:Cancel()       -- a click anywhere else reaches the wheel before the label
   h.scripts.OnMouseDown(h, button or "LeftButton")
 end
 local function fight()
@@ -706,6 +706,21 @@ return {
   old.swatchFunc(); assert(o.colors.painted.r == r and not o.tintPainted and not ticked(L.OPT_TINT))
   local t = tick(L.OPT_TINT); t.scripts.OnClick(t); assert(o.tintPainted and not o.tintSigil)
   escape(); assert(not M:IsOn()) end},
+{"on Rageborn's own wheel, not the stand-in: a turn colours the picked alert, Escape cancels it and move mode goes on, Done keeps", function()
+  reset(); O.UI.Wheel = ownWheel
+  local ok, err = pcall(function()
+    local o = DB:Alert("overpower"); o.style = "paint:legacy_overpower_side1"; ns.Alerts:Apply("overpower")
+    local r = o.colors.painted.r
+    M:Toggle(true, "overpower"); local s = assert(swatch()); s.scripts.OnClick(s)
+    assert(ownWheel:IsShown())
+    local ring; for _, w in ipairs(made) do if w.kind == "ColorSelect" then ring = w end end
+    ring.scripts.OnColorSelect(ring, 0.2, 0.4, 0.6); assert(o.colors.painted.r == 0.2 and o.tintPainted)
+    escape(); assert(not ownWheel:IsShown() and M:IsOn() and panel().shown and o.colors.painted.r == r and not o.tintPainted)
+    s.scripts.OnClick(s); ring.scripts.OnColorSelect(ring, 0.3, 0.5, 0.7)
+    click(L.MOVE_DONE); assert(not M:IsOn() and not ownWheel:IsShown() and o.colors.painted.r == 0.3)
+  end)
+  ownWheel:Hide(); O.UI.Wheel = wheel
+  assert(ok, err) end},
 {"a click on another label cancels the colour wheel before picking the label", function()
   reset(); local e, r = DB:Alert("execute"), DB:Alert("revenge")
   e.style, r.style = "square", "square"; ns.Alerts:Apply("execute"); ns.Alerts:Apply("revenge")
@@ -751,7 +766,7 @@ return {
   M:Undo(); assert(not wheel:IsShown() and c.r == r)
   old.cancelFunc(); assert(c.r == r)
   old.swatchFunc(); assert(c.r == r and not button(L.MOVE_UNDO, bar()).on) end},
-{"another addon's wheel survives Undo and the end of move mode", function()
+{"the wheel taken over by another opening survives Undo and the end of move mode", function()
   reset(); onGameArt("overpower"); M:Toggle(true, "overpower"); local old, theirs = openWheel(), {}
   wheel:SetupColorPickerAndShow({ r = 0.2, g = 0.4, b = 0.6, extraInfo = theirs })
   old.swatchFunc(); assert(DB:Alert("overpower").colors.game.r == 1)

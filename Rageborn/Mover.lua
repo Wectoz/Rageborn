@@ -442,9 +442,13 @@ local function buildBar()
     -- The bar only out of sight because the whole interface is (Alt-Z) is still up: a handle
     -- in the hand is let go, and move mode is there when the interface comes back.
     if UISpecialFrames then UISpecialFrames[#UISpecialFrames + 1] = "RagebornMoveBar" end
+    -- With the colour wheel up, Escape cancels the wheel and move mode stays.
     bar:SetScript("OnHide", function(self)
         if not on then return end
-        if self:IsShown() then drop(true) else Mover:Finish("escape") end
+        local wheel = ns.Options.UI.Wheel
+        if self:IsShown() then drop(true)
+        elseif wheel:IsShown() then wheel:Cancel(); self:Show()
+        else Mover:Finish("escape") end
     end)
 
     -- The arrow keys nudge the picked alert. Every other key goes on to the game, and so do
@@ -478,19 +482,18 @@ local function buildBar()
     end
 end
 
--- Whether the game's one colour wheel is up for this opening of ours. (A client whose wheel
--- can't say what it was opened with: up while our opening is the live one is near enough.)
+-- Whether the one colour wheel (the settings window's swatches share it) is up for this
+-- opening of ours.
 local function wheelIs(token)
-    local wheel = ColorPickerFrame
-    if not (token and wheel and wheel:IsShown()) then return false end
-    return wheel.GetExtraInfo == nil or wheel:GetExtraInfo() == token
+    local wheel = ns.Options.UI.Wheel
+    return token ~= nil and wheel:IsShown() and wheel:GetExtraInfo() == token
 end
 
--- The game shares one wheel. Forget our callbacks before hiding it, and only hide our own.
+-- There is one wheel. Forget our callbacks before hiding it, and only hide our own.
 local function dismissPicker()
     local token = picker
     picker = nil
-    if wheelIs(token) then ColorPickerFrame:Hide() end
+    if wheelIs(token) then ns.Options.UI.Wheel:Hide() end
 end
 
 -- The picked alert's look, beside the bar: what the settings window's page for the alert has
@@ -588,7 +591,7 @@ local function buildPanel()
             if not wheelIs(token) then return end
             if cancelled then
                 picker = nil
-                -- The game cancels the wheel on the press, before Done gets its click.
+                -- The wheel is cancelled on the press (a click anywhere else cancels it), before Done gets its click.
                 if IsMouseButtonDown("LeftButton") and bar.done:IsMouseOver() == true then return end
             end
             if token.field then ns.DB:Alert(token.key)[token.field] = not cancelled or token.tint end
