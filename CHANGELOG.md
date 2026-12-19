@@ -33,6 +33,9 @@ The release workflow takes the section for the version it builds as the release 
 - The starred crit sounds are now the ones you hear the moment the hit lands. Whirlwind, Sinister Strike and Devastate lost their star because they come in late or play quietly. They are still in the list, and a profile that uses one keeps it.
 - `/rb crit` takes a sound by its name, such as `/rb crit sword clash`, and plays it at the volume you chose for crits. If the game can't play a sound you try out, Rageborn now says so.
 - Fixed: a crit on a friendly target could swallow the sound of your next crit on an enemy.
+- New Trinkets page under Library, with a tab for Arms, Fury and Protection. It lists the trinkets the top 100 warriors on Warcraft Logs wear on the bosses of Hyjal Summit, the Barrow Deeps and Onyxia, most worn first, and shows how many of them wear each one. Counted on 18 December 2026.
+- Each trinket shows what it gives, and a click shows where it comes from. Trinkets you already own are bright.
+- Seal of the Dawn has its own list for the two undead bosses of Hyjal Summit. Protection has a second list for staying alive, taken from guides, because Warcraft Logs ranks tanks by damage.
 
 ## 0.4.2
 

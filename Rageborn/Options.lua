@@ -2,7 +2,7 @@ local ADDON, ns = ...
 
 -- Rageborn: the settings window (docs/ui/ui-design.md). 860 x 560, drawn from plain frames,
 -- solid textures and font strings; coordinates are x, y from the window's top left.
---   rail   General, the alerts the character knows by group, Gallery, Macros, Consumables, Enchanting, Profiles
+--   rail   General, the alerts the character knows by group, Gallery, Macros, Consumables, Enchanting, Trinkets, Profiles
 --   pages  one frame each over the whole window, built on first use
 -- A page lists its controls; Refresh() makes every control re-read its setting, so a
 -- control never has to know who else changed it.
@@ -1163,6 +1163,121 @@ local function source(entry)
     return table.concat(parts, ", ")
 end
 
+-- The rows of a library list (Consumables, Enchanting, Trinkets): one line each, and a click
+-- opens the row's source and materials under it. list is the page's own: { p = the page,
+-- sf, child = its scroller, rows = the rows made so far, open = the entries that are open,
+-- view = the height of the scrolled area }.
+
+-- One material of a recipe: "2x Gromsblood", with its own tooltip and shift-click
+local function libMat(list, r, i)
+    local m = list.sf.Wheel(CreateFrame("Button", nil, r))
+    m.icon = m:CreateTexture(nil, "ARTWORK")
+    m.icon:SetSize(16, 16); m.icon:SetPoint("LEFT", m, "LEFT", 0, 0)
+    m.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    m.text = Text(m, 12, C.ink); m.text:SetPoint("LEFT", m, "LEFT", 20, 0)
+    m:SetScript("OnEnter", function() m.text:SetTextColor(C.secondary[1], C.secondary[2], C.secondary[3]); itemTip(m, m.itemID) end)
+    m:SetScript("OnLeave", function()
+        m.text:SetTextColor(C.ink[1], C.ink[2], C.ink[3])
+        if GameTooltip then GameTooltip:Hide() end
+    end)
+    m:SetScript("OnClick", function() linkItem(m.itemID) end)
+    r.mats[i] = m
+    return m
+end
+
+local function libRow(list, i)
+    local sf, open = list.sf, list.open
+    local r = sf.Wheel(CreateFrame("Button", nil, list.child))
+    r.mats = {}
+    local fill = Fill(r, C.body)
+    r.icon = r:CreateTexture(nil, "ARTWORK")
+    r.icon:SetSize(20, 20); r.icon:SetPoint("TOPLEFT", r, "TOPLEFT", 4, -4)
+    r.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    local function cell(x, w, size, c)
+        local fs = Text(r, size, c)
+        fs:SetPoint("LEFT", r, "TOPLEFT", x, -14)
+        fs:SetWidth(w); fs:SetWordWrap(false)
+        return fs
+    end
+    r.name = cell(32, 226, 13, C.ink)
+    r.note = cell(266, 244, 13, C.secondary)
+    r.right = cell(518, 78, 12, C.ink); r.right:SetJustifyH("RIGHT")
+    r.arrow = cell(606, 14, 12, C.secondary)
+    r.source = Label(r, 32, 32, 12, C.secondary, "", 580)
+    r.needs = Label(r, 32, 0, 12, C.secondary, L.CONS_MATS)
+    r:SetScript("OnEnter", function()
+        fill:SetColorTexture(C.hover[1], C.hover[2], C.hover[3], 1)
+        itemTip(r, r.itemID, r.spell)
+    end)
+    r:SetScript("OnLeave", function()
+        fill:SetColorTexture(C.body[1], C.body[2], C.body[3], 1)
+        if GameTooltip then GameTooltip:Hide() end
+    end)
+    r:SetScript("OnClick", function()
+        if IsShiftKeyDown and IsShiftKeyDown() then
+            if r.itemID then linkItem(r.itemID) end
+        elseif r.more then
+            open[r.key] = not open[r.key] or nil
+            list.p.Refresh()
+            -- an opened recipe near the foot of the list scrolls up into view
+            local foot = r.y + (r.rowH or 28)
+            if open[r.key] and foot > sf.pos + list.view then sf.pos = math.min(r.y, foot - list.view); sf.Sync() end
+        end
+    end)
+    list.rows[i] = r
+    return r
+end
+
+-- Fills row r with entry; returns its height.
+local function libShow(list, r, entry)
+    local D = ns.Detect
+    r.itemID, r.spell, r.key = entry[1], entry.spell, entry[1] or ("s" .. tostring(entry.spell))
+    local count
+    if entry.spell then
+        local full = U.SpellName(entry.spell)
+        r.name:SetText(full and (full:match(" %- (.+)$") or full) or entry.name or "")
+        r.icon:SetTexture(U.SpellTexture(entry.spell))
+        r.note:SetText(entry.effect or "")
+        r.right:SetText(entry.skill and L.CONS_SKILL:format(entry.skill) or "")
+    else
+        local name, icon
+        name, icon, count = D.Item(entry[1])
+        r.name:SetText(name or entry[2])
+        r.icon:SetTexture(icon)
+        r.note:SetText(entry[3])
+        r.right:SetText(entry.worn and L.TRINK_WORN:format(entry.worn) or L.CONS_BAGS:format(count or 0))
+    end
+    local c = (count or 0) > 0 and C.ink or C.secondary
+    r.right:SetTextColor(c[1], c[2], c[3])
+    local from, mats = source(entry), entry.mats or {}
+    r.more = from ~= "" or #mats > 0
+    local isOpen = r.more and list.open[r.key]
+    r.arrow:SetText(r.more and (isOpen and "-" or "+") or "")
+    for _, m in ipairs(r.mats) do m:Hide() end
+    r.source:SetShown(isOpen and from ~= "")
+    r.needs:SetShown(isOpen and #mats > 0)
+    if not isOpen then return 28 end
+    r.source:SetText(from)
+    local wrapped = from ~= "" and r.source.GetStringHeight and r.source:GetStringHeight()   -- a long source takes two lines
+    local y = from == "" and 30 or 36 + (type(wrapped) == "number" and wrapped > 0 and math.ceil(wrapped) or 14)
+    -- the materials, in a line (more when it is long)
+    At(r.needs, r, 32, y + 3)
+    local x, line = 80, 0
+    for i, need in ipairs(mats) do
+        local m = r.mats[i] or libMat(list, r, i)
+        m.itemID = need[1]
+        local name, icon = D.Item(need[1])
+        local label = need[2] .. "x " .. (name or need[3])
+        m.text:SetText(label)
+        m.icon:SetTexture(icon)
+        local w = (m.text.GetStringWidth and m.text:GetStringWidth() or #label * 6.5) + 24
+        if x + w > 610 and x > 80 then x, line = 80, line + 1 end
+        At(m, r, x, y + line * 20, w, 18):Show()
+        x = x + w + 14         -- a clear gap: where one material ends and the next begins
+    end
+    return #mats > 0 and (y + 24 + line * 20) or (y + 2)
+end
+
 local function BuildLibraryList(title, enchanting)
     local p = Page(L.OPT_LIBRARY, title)
     local D, Cons = ns.Detect, ns.Consumables
@@ -1209,112 +1324,7 @@ local function BuildLibraryList(title, enchanting)
     for _, event in ipairs({ "GET_ITEM_INFO_RECEIVED", "BAG_UPDATE_DELAYED" }) do pcall(watch.RegisterEvent, watch, event) end
     watch:SetScript("OnEvent", function() if p:IsVisible() then p.Refresh() end end)
 
-    -- one material of a recipe: "2x Gromsblood", with its own tooltip and shift-click
-    local function mat(r, i)
-        local m = sf.Wheel(CreateFrame("Button", nil, r))
-        m.icon = m:CreateTexture(nil, "ARTWORK")
-        m.icon:SetSize(16, 16); m.icon:SetPoint("LEFT", m, "LEFT", 0, 0)
-        m.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-        m.text = Text(m, 12, C.ink); m.text:SetPoint("LEFT", m, "LEFT", 20, 0)
-        m:SetScript("OnEnter", function() m.text:SetTextColor(C.secondary[1], C.secondary[2], C.secondary[3]); itemTip(m, m.itemID) end)
-        m:SetScript("OnLeave", function()
-            m.text:SetTextColor(C.ink[1], C.ink[2], C.ink[3])
-            if GameTooltip then GameTooltip:Hide() end
-        end)
-        m:SetScript("OnClick", function() linkItem(m.itemID) end)
-        r.mats[i] = m
-        return m
-    end
-
-    local function row(i)
-        local r = sf.Wheel(CreateFrame("Button", nil, child))
-        r.mats = {}
-        local fill = Fill(r, C.body)
-        r.icon = r:CreateTexture(nil, "ARTWORK")
-        r.icon:SetSize(20, 20); r.icon:SetPoint("TOPLEFT", r, "TOPLEFT", 4, -4)
-        r.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-        local function cell(x, w, size, c)
-            local fs = Text(r, size, c)
-            fs:SetPoint("LEFT", r, "TOPLEFT", x, -14)
-            fs:SetWidth(w); fs:SetWordWrap(false)
-            return fs
-        end
-        r.name = cell(32, 226, 13, C.ink)
-        r.note = cell(266, 244, 13, C.secondary)
-        r.right = cell(518, 78, 12, C.ink); r.right:SetJustifyH("RIGHT")
-        r.arrow = cell(606, 14, 12, C.secondary)
-        r.source = Label(r, 32, 32, 12, C.secondary, "", 580)
-        r.needs = Label(r, 32, 0, 12, C.secondary, L.CONS_MATS)
-        r:SetScript("OnEnter", function()
-            fill:SetColorTexture(C.hover[1], C.hover[2], C.hover[3], 1)
-            itemTip(r, r.itemID, r.spell)
-        end)
-        r:SetScript("OnLeave", function()
-            fill:SetColorTexture(C.body[1], C.body[2], C.body[3], 1)
-            if GameTooltip then GameTooltip:Hide() end
-        end)
-        r:SetScript("OnClick", function()
-            if IsShiftKeyDown and IsShiftKeyDown() then
-                if r.itemID then linkItem(r.itemID) end
-            elseif r.more then
-                open[r.key] = not open[r.key] or nil
-                p.Refresh()
-                -- an opened recipe near the foot of the list scrolls up into view
-                local foot = r.y + (r.rowH or 28)
-                if open[r.key] and foot > sf.pos + 380 then sf.pos = math.min(r.y, foot - 380); sf.Sync() end
-            end
-        end)
-        rows[i] = r
-        return r
-    end
-
-    -- fills row r with entry; returns its height
-    local function show(r, entry)
-        r.itemID, r.spell, r.key = entry[1], entry.spell, entry[1] or ("s" .. tostring(entry.spell))
-        local count
-        if entry.spell then
-            local full = U.SpellName(entry.spell)
-            r.name:SetText(full and (full:match(" %- (.+)$") or full) or entry.name or "")
-            r.icon:SetTexture(U.SpellTexture(entry.spell))
-            r.note:SetText(entry.effect or "")
-            r.right:SetText(entry.skill and L.CONS_SKILL:format(entry.skill) or "")
-        else
-            local name, icon
-            name, icon, count = D.Item(entry[1])
-            r.name:SetText(name or entry[2])
-            r.icon:SetTexture(icon)
-            r.note:SetText(entry[3])
-            r.right:SetText(L.CONS_BAGS:format(count or 0))
-        end
-        local c = (count or 0) > 0 and C.ink or C.secondary
-        r.right:SetTextColor(c[1], c[2], c[3])
-        local from, mats = source(entry), entry.mats or {}
-        r.more = from ~= "" or #mats > 0
-        local isOpen = r.more and open[r.key]
-        r.arrow:SetText(r.more and (isOpen and "-" or "+") or "")
-        for _, m in ipairs(r.mats) do m:Hide() end
-        r.source:SetShown(isOpen and from ~= "")
-        r.needs:SetShown(isOpen and #mats > 0)
-        if not isOpen then return 28 end
-        r.source:SetText(from)
-        local y = from ~= "" and 50 or 30
-        -- the materials, in a line (more when it is long)
-        At(r.needs, r, 32, y + 3)
-        local x, line = 80, 0
-        for i, need in ipairs(mats) do
-            local m = r.mats[i] or mat(r, i)
-            m.itemID = need[1]
-            local name, icon = D.Item(need[1])
-            local label = need[2] .. "x " .. (name or need[3])
-            m.text:SetText(label)
-            m.icon:SetTexture(icon)
-            local w = (m.text.GetStringWidth and m.text:GetStringWidth() or #label * 6.5) + 24
-            if x + w > 610 and x > 80 then x, line = 80, line + 1 end
-            At(m, r, x, y + line * 20, w, 18):Show()
-            x = x + w + 14         -- a clear gap: where one material ends and the next begins
-        end
-        return #mats > 0 and (y + 24 + line * 20) or (y + 2)
-    end
+    local list = { p = p, sf = sf, child = child, rows = rows, open = open, view = 380 }
 
     local refreshControls = p.Refresh
     function p.Refresh()
@@ -1341,8 +1351,8 @@ local function BuildLibraryList(title, enchanting)
                 end
                 for _, entry in ipairs(section[2]) do
                     n = n + 1
-                    local r = rows[n] or row(n)
-                    local h = show(r, entry)
+                    local r = rows[n] or libRow(list, n)
+                    local h = libShow(list, r, entry)
                     At(r, child, 0, y, 624, h):Show()
                     r.y, r.rowH = y, h
                     y = y + h + 2
@@ -1363,6 +1373,82 @@ end
 
 local function BuildConsumables() return BuildLibraryList(L.OPT_CONSUMABLES, false) end
 local function BuildEnchanting() return BuildLibraryList(L.OPT_ENCHANTING, true) end
+
+---------------------------------------------------------------- Trinkets
+-- The same look as Consumables and Enchanting: a tab for each spec (it opens on the
+-- character's own), then the lists, most worn first. A row: icon, name, what it gives and how
+-- many of the top 100 on Warcraft Logs wear it, bright when you have it; a click opens where
+-- it comes from.
+local TRINKET_TAB = { arms = 12294, fury = 23881, prot = 23922 }       -- Mortal Strike, Bloodthirst, Shield Slam
+
+local function BuildTrinkets()
+    local p = Page(L.OPT_LIBRARY, L.OPT_TRINKETS)
+    local T = ns.Trinkets
+    local spec = ns.Detect.Spec() or "fury"
+    local sf, child = Scroller(p, 200, 174, 624, 346)
+    local sample = Label(p, 200, 136, 12, C.secondary, "", 624)
+    Label(p, 200, 530, 12, C.secondary, L.TRINK_HINT, 640)
+
+    local tabs = {}
+    for i, key in ipairs(T.SPECS) do
+        local tab = p.Add(Button(p, 200 + (i - 1) * 116, 100, 112, L["PRESET_" .. key], function()
+            spec = key; sf.pos = 0; p.Refresh()
+        end))
+        local icon = tab:CreateTexture(nil, "ARTWORK")
+        icon:SetSize(16, 16); icon:SetPoint("LEFT", tab, "LEFT", 8, 0)
+        icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+        icon:SetTexture(U.SpellTexture(TRINKET_TAB[key]))
+        tab.text:ClearAllPoints(); tab.text:SetPoint("CENTER", tab, "CENTER", 10, 0)
+        local line = tab:CreateTexture(nil, "OVERLAY")
+        line:SetColorTexture(C.ember[1], C.ember[2], C.ember[3], 1)
+        line:SetPoint("BOTTOMLEFT", tab, "BOTTOMLEFT", 0, 0); line:SetPoint("BOTTOMRIGHT", tab, "BOTTOMRIGHT", 0, 0)
+        line:SetHeight(2)
+        tabs[key] = line
+    end
+
+    local heads, rows, open = {}, {}, {}
+    -- a line under a list's heading that says what its numbers are
+    local notes = { undead = Label(child, 0, 0, 12, C.secondary, L.TRINK_UNDEAD, 620),
+                    survive = Label(child, 0, 0, 12, C.secondary, L.TRINK_NOTE_prot, 620) }
+    -- names and icons arrive from the game a moment after they are first asked for; a
+    -- trinket that is looted or put on turns bright
+    local watch = CreateFrame("Frame", nil, p)
+    for _, event in ipairs({ "GET_ITEM_INFO_RECEIVED", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED" }) do
+        pcall(watch.RegisterEvent, watch, event)
+    end
+    watch:SetScript("OnEvent", function() if p:IsVisible() then p.Refresh() end end)
+    local list = { p = p, sf = sf, child = child, rows = rows, open = open, view = 346 }
+
+    local refreshControls = p.Refresh
+    function p.Refresh()
+        refreshControls()
+        for key, line in pairs(tabs) do line:SetShown(key == spec) end
+        sample:SetText(L.TRINK_SAMPLE:format(L["PRESET_" .. spec], T.READ_TEXT))
+        for _, h in pairs(heads) do h:Hide() end
+        for _, r in ipairs(rows) do r:Hide() end
+        for _, note in pairs(notes) do note:Hide() end
+        local y, n = 0, 0
+        for _, section in ipairs(T.List(spec)) do
+            local key = section[1]
+            heads[key] = heads[key] or Heading(child, 0, 0, 624, L["TRINK_SEC_" .. key])
+            At(heads[key], child, 0, y + 4, 624, 18):Show()
+            y = y + 26
+            if notes[key] then At(notes[key], child, 0, y):Show(); y = y + 20 end
+            for _, entry in ipairs(section[2]) do
+                n = n + 1
+                local r = rows[n] or libRow(list, n)
+                local h = libShow(list, r, entry)
+                At(r, child, 0, y, 624, h):Show()
+                r.y, r.rowH = y, h
+                y = y + h + 2
+            end
+            y = y + 6
+        end
+        child.h = y + 8
+        sf.Sync()
+    end
+    return p
+end
 
 ---------------------------------------------------------------- Profiles
 local function BuildProfiles()
@@ -1488,7 +1574,7 @@ local function BuildProfiles()
 end
 
 local BUILD = { general = BuildGeneral, alert = BuildAlert, gallery = BuildGallery, macros = BuildMacros, consumables = BuildConsumables,
-                enchanting = BuildEnchanting, profiles = BuildProfiles }
+                enchanting = BuildEnchanting, trinkets = BuildTrinkets, profiles = BuildProfiles }
 
 ----------------------------------------------------------------------
 -- The window and its rail
@@ -1655,12 +1741,11 @@ local function BuildWindow()
         railItems[def.key] = RailRow(railChild, 0, 0, 159, ns.Alerts:Name(def.key), 17, "alert", def.key)
     end
     Rule(win, 12, 391, 152)
-    Label(win, 16, 400, 11, C.secondary, L.OPT_LIBRARY:upper())
-    RailRow(win, 8, 421, 159, L.OPT_GALLERY, 8, "gallery")
-    RailRow(win, 8, 447, 159, L.OPT_MACROS, 8, "macros")
-    RailRow(win, 8, 473, 159, L.OPT_CONSUMABLES, 8, "consumables")
-    RailRow(win, 8, 499, 159, L.OPT_ENCHANTING, 8, "enchanting")
-    RailRow(win, 8, 525, 159, L.OPT_PROFILES, 8, "profiles")
+    Label(win, 16, 397, 11, C.secondary, L.OPT_LIBRARY:upper())
+    -- six rows where there is room for five at the old spacing: set as close as the alerts above
+    for i, page in ipairs({ "gallery", "macros", "consumables", "enchanting", "trinkets", "profiles" }) do
+        RailRow(win, 8, 411 + (i - 1) * 24, 159, L["OPT_" .. page:upper()], 8, page)
+    end
 
     ns.DB:OnChange(function() if win:IsShown() then applyWindow(); Options:Refresh() end end)
 end

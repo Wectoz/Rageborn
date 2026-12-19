@@ -16,6 +16,7 @@ Everything starts off, so installing it changes nothing on screen. Type `/rb` an
 - **Stacks and timers** you can read at a glance.
 - **Close to forty macros**, added with one click.
 - **Consumables and Enchanting** lists for damage and tanking, made from Forever's own items.
+- **Trinkets** by spec: what the top 100 warriors on Warcraft Logs wear, and where to get it.
 - **Profiles** per spec, shareable as text. Sounds are optional.
 
 ![Stacks](https://raw.githubusercontent.com/Wectoz/Rageborn/main/docs/showcase/04-stacks.png)

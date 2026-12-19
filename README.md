@@ -54,6 +54,8 @@ You only see alerts for abilities your character actually has.
 
 **Enchanting.** The best enchants for each gear slot, for damage or for tanking: weapon, two-hander, shield, head and legs (the libram turn-ins), chest, cloak, bracers, gloves, boots, and Forever's necklace enchants, plus the shoulder enchants once you pick later content. Each row says what the enchant gives, with the numbers taken from Forever's game data. Click a row for its source and materials, hover it for the game's own tooltip.
 
+**Trinkets.** What the best warriors wear, with a tab for Arms, Fury and Protection. Each row shows what the trinket gives and how many of the top 100 on Warcraft Logs wear it, counted over every boss of Hyjal Summit, the Barrow Deeps and Onyxia. Seal of the Dawn has its own list for the undead bosses, and Protection has a second list for staying alive, because Warcraft Logs ranks tanks by damage. Click a row for where the trinket comes from. The ones you already own are bright.
+
 **Profiles.** A new character starts with every alert off. Pick Arms, Fury, Protection or Standard to switch on a ready set and change what you like, or turn on only the alerts you want. You can have the addon switch profile when you respec, and you can copy a profile out as text to share with someone.
 
 ## Commands
