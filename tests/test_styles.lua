@@ -386,13 +386,16 @@ return {
 {"the side and spread settings apply to a game piece at the sides, not to one drawn above", function()
   assert(Styles.Sided(Styles.Get("gameArt"), "execute") == true and Styles.Sided(Styles.Get("gameArt"), "victoryRush") == false)
   assert(Styles.Sided(Styles.Get("arcs"), "execute") == true and Styles.Sided(Styles.Get("ring"), "execute") == false) end},
-{"DefaultFor: the game piece picked for the alert when the client has it, else a shape", function()
-  assert(Styles.DefaultFor({key = "shieldWall", defaultStyle = "square"}) == "gameArt")
-  assert(Styles.DefaultFor({key = "lastStand", defaultStyle = "square"}) == "square")
+{"DefaultFor: the alert's sigil where it has one; GameDefault: the game piece when the client has it, else a shape", function()
+  assert(Styles.DefaultFor({key = "shieldWall", defaultStyle = "square"}) == "sigil:shieldWall")
+  assert(Styles.GameDefault({key = "shieldWall", defaultStyle = "square"}) == "gameArt")
+  assert(Styles.DefaultFor({key = "lastStand", defaultStyle = "square"}) == "square" and Styles.GameDefault({key = "lastStand", defaultStyle = "square"}) == "square")
+  for _, e in ipairs(ns.SIGIL) do assert(Styles.DefaultFor({key = e.alert, defaultStyle = "square"}) == "sigil:" .. e.alert, e.alert) end
   local file = Styles.OWN_ART.overpower; Styles.OWN_ART.overpower = ns.ART[2][1]   -- a file this client lacks
-  assert(Styles.DefaultFor({key = "overpower", defaultStyle = "gameArt"}) == "arcs")
+  assert(Styles.GameDefault({key = "overpower", defaultStyle = "gameArt"}) == "arcs")
+  assert(Styles.DefaultFor({key = "overpower", defaultStyle = "gameArt"}) == "sigil:overpower")     -- the sigil is the addon's own file
   Styles.OWN_ART.overpower = file
-  assert(Styles.DefaultFor({key = "overpower", defaultStyle = "gameArt"}) == "gameArt")
+  assert(Styles.GameDefault({key = "overpower", defaultStyle = "gameArt"}) == "gameArt")
   for key, f in pairs(Styles.OWN_ART) do assert(Styles.Get("art" .. f) or not Styles.FileExists(f), key) end end},
 {"every painted file exists as a 32-bit TGA of the listed size", function()
   for _, p in ipairs(ns.PAINTED) do

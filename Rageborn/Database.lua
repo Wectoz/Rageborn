@@ -17,7 +17,7 @@ local watcher, waiting   -- the frame that hears talent changes; a switch waitin
 -- Where the alerts drawn as buttons go: reminders in a row under the character; under them one
 -- row with the defensives filling leftwards from the middle and the offensives rightwards; the
 -- target's debuffs at the foot. PITCH apart; the rows leave room for the timer under an icon.
-local DEFAULTS_V = 17       -- the newest "once" step in repair
+local DEFAULTS_V = 18       -- the newest "once" step in repair
 local GROUP_Y = { procs = 0, reminders = -150, defensives = -240, offensives = -240, lowHealth = 0, target = -330 }
 local OLD_GROUP_Y = { reminders = -140, defensives = -200, offensives = -260, target = -320 }
 local PITCH = 70
@@ -99,6 +99,12 @@ local ICON_SHAPE = { ring = true, square = true, frame = true, bar = true }
 local function lasting(def) return (def.kind == "active" or def.kind == "buff") and def.proc ~= "queued" end
 
 local function defaultStyle(def) return ns.Styles and ns.Styles.DefaultFor(def) or def.defaultStyle end
+-- The default before the sigil set became it (marker 18): the alert's own game piece. The steps
+-- in repair that bring older profiles up read them by it. before: which of the two is asked for.
+local function gameStyle(def) return ns.Styles and ns.Styles.GameDefault(def) or def.defaultStyle end
+local function styleFor(def, before) if before then return gameStyle(def) end return defaultStyle(def) end
+-- art that stands around the character at the screen's centre: the alert's game piece or its sigil
+local function aroundYou(style) return style == "gameArt" or style:find("^sigil:") ~= nil end
 -- The kind of design a style is (Styles: family), told from its key: a saved profile is read
 -- before the styles are there to ask.
 local function familyOf(style)
@@ -111,15 +117,15 @@ DB.FamilyOf = familyOf
 -- The one colour an alert had for every design, and its Grey, as the defaults gave them before
 -- each kind of design had its own (repair: what a table that names neither had).
 local function oldLook(def)
-    local style = defaultStyle(def)
+    local style = gameStyle(def)
     local art = style == "gameArt"
     return art and (ART_COLOR[def.key] or { 1, 1, 1 }) or COLOR[style] or role(def), art and ART_GREY[def.key] or false
 end
 -- drawn as a button in its group's row: not art around the character, not the screen's edges,
 -- not glow-only
-local function inRow(def)
-    local style = defaultStyle(def)
-    return style ~= "gameArt" and style ~= "vignette" and def.defaultOpacity ~= 0
+local function inRow(def, before)
+    local style = styleFor(def, before)
+    return not aroundYou(style) and style ~= "vignette" and def.defaultOpacity ~= 0
 end
 
 -- (A build without the effects' list leaves the profile's marker unset: the step below then
@@ -133,9 +139,11 @@ local function glowStyle(key)
 end
 
 -- x: its place in the row (profileDefaults); without one, the middle.
-local function alertDefaults(def, x)
-    local style = defaultStyle(def)
-    local art = style == "gameArt"
+-- A sigil stands where the alert's game piece does, at that piece's size, opacity and side: the
+-- set was drawn to them, so both kinds of art share these defaults.
+local function alertDefaults(def, x, before)
+    local style = styleFor(def, before)
+    local art = aroundYou(style)
     local rc = role(def)
     -- One colour per kind of design (Styles: family), so a colour picked for one kind doesn't
     -- follow the alert to another. Game art takes its piece's own tint; everything else
@@ -171,7 +179,8 @@ local function alertDefaults(def, x)
     }
 end
 
-local function profileDefaults()
+-- before: as they were until the sigil set became the default design (for repair's older steps).
+local function profileDefaults(before)
     local p = { preset = "standard", enabled = true, scale = 1, iconAll = false, timerAll = false, defaultsV = DEFAULTS_V, sounds = false, critSound = "none", critChannel = "Master", glowEveryMacroSpell = false, knownOnly = false, consPatch = "now", window = { x = 0, y = 0, scale = 1, headFont = "friz", textFont = "arial" }, minimap = { angle = 200, hide = false }, alerts = {} }
     -- The raid-ready check (Ready.lua): off until the player wants it, like every alert. What it
     -- looks at, how many elixirs that count it asks for, under how many minutes a buff is "about
@@ -184,23 +193,23 @@ local function profileDefaults()
     local index, place = {}, {}
     for pass = 1, 2 do
         for _, def in ipairs(Data.ALERTS) do
-            if inRow(def) and (def.defaultOn == true) == (pass == 1) then
+            if inRow(def, before) and (def.defaultOn == true) == (pass == 1) then
                 local i = (index[def.group] or 0) + 1
                 index[def.group] = i
                 if def.group == "defensives" then place[def.key] = -PITCH * (i - 0.5)
                 elseif def.group == "offensives" then place[def.key] = PITCH * (i - 0.5)
                 else
-                    local pitch = def.group == "target" and defaultStyle(def) == "bar" and BAR_PITCH or PITCH
+                    local pitch = def.group == "target" and styleFor(def, before) == "bar" and BAR_PITCH or PITCH
                     place[def.key] = (i % 2 == 1 and -1 or 1) * pitch * (math.ceil(i / 2) - 0.5)
                 end
             end
         end
     end
-    for _, def in ipairs(Data.ALERTS) do p.alerts[def.key] = alertDefaults(def, place[def.key]) end
+    for _, def in ipairs(Data.ALERTS) do p.alerts[def.key] = alertDefaults(def, place[def.key], before) end
     if hasFx() then p.glowFx = GLOW_FX_V end
     return p
 end
-DB.Defaults = profileDefaults
+DB.Defaults = function() return profileDefaults() end
 
 -- Presets: which alerts are on. Everything else stays as the player has it (ApplyPreset) or
 -- at the defaults (Create). "standard" is each alert's own default; "empty" is nothing.
@@ -291,7 +300,7 @@ local function repair(name, store)
         for key, a in pairs(saved) do
             local def = Data.BY_KEY[key]
             if type(a) == "table" and def then
-                local fresh = alertDefaults(def)
+                local fresh = alertDefaults(def, nil, true)
                 a.showIcon, a.showTimer, a.showName = fresh.showIcon, false, false
                 if a.style == "ring" and def.defaultStyle == "square" then a.style = "square" end
             end
@@ -301,7 +310,7 @@ local function repair(name, store)
     -- one takes its new default; a shape, game piece or legacy piece the player chose stays.
     -- (Markers 4 to 7: an alert already on its game piece takes that piece's new colour once.)
     if type(saved) == "table" and (db.profiles[name].defaultsV or 0) < 7 then
-        local defaults = profileDefaults().alerts     -- with each alert's own place in its row
+        local defaults = profileDefaults(true).alerts     -- with each alert's own place in its row
         for key, a in pairs(saved) do
             local def = Data.BY_KEY[key]
             if type(a) == "table" and def and type(a.style) == "string"
@@ -385,7 +394,7 @@ local function repair(name, store)
         for key, a in pairs(saved) do
             local def = Data.BY_KEY[key]
             if type(a) == "table" and def then
-                local art = defaultStyle(def) == "gameArt" and a.style == "gameArt"
+                local art = gameStyle(def) == "gameArt" and a.style == "gameArt"
                 local was = lasting(def)
                 if art then
                     local untouched = same(a.color, OLD15.color[key] or { 1, 1, 1 }) and a.recolor == (OLD15.grey[key] or false)
@@ -395,7 +404,7 @@ local function repair(name, store)
                     if a.showTimer == was then a.showTimer = nil end
                     if a.fadeOut == was then a.fadeOut = nil end
                     if (a.gemY or 0) == 0 and (a.gemX or 0) == 0 then a.gemY = nil end
-                elseif a.style == defaultStyle(def) and same(a.color, COLOR[a.style] == SCARLET and { 1, 0.1, 0.1 } or { 1, 0.82, 0.2 }) then
+                elseif a.style == gameStyle(def) and same(a.color, COLOR[a.style] == SCARLET and { 1, 0.1, 0.1 } or { 1, 0.82, 0.2 }) then
                     a.color = nil           -- a border or bar still gold: its role's colour
                 end
                 if a.pulse == (not was) then a.pulse = nil end
@@ -425,7 +434,7 @@ local function repair(name, store)
             if type(a) == "table" and def and (behind or (a.color ~= nil and a.colors == nil)) then
                 defaults = defaults or profileDefaults().alerts
                 local was, grey = oldLook(def)
-                local style = type(a.style) == "string" and a.style or defaultStyle(def)
+                local style = type(a.style) == "string" and a.style or gameStyle(def)
                 local family = familyOf(style)
                 local c = type(a.color) == "table" and a.color or {}
                 local r, g, b = channel(c.r, was[1]), channel(c.g, was[2]), channel(c.b, was[3])
@@ -449,6 +458,39 @@ local function repair(name, store)
     -- the one colour itself is gone, also one an older version wrote back in the meantime
     for _, a in pairs(type(saved) == "table" and saved or {}) do
         if type(a) == "table" then a.color = nil end
+    end
+    -- The sigil set became the default design of every alert that has a piece in it. Once: an
+    -- alert that is on keeps the design it is drawn in (a table that names none had its game
+    -- piece), so nothing on screen changes; one that is off and still as the defaults made it
+    -- takes the sigil, to come on in the new look. An alert the table doesn't name at all was at
+    -- its defaults: on in the standard set, so it keeps its game piece as well.
+    if type(saved) == "table" and (db.profiles[name].defaultsV or 0) < 18 then
+        local defaults = profileDefaults().alerts
+        local function same(v, d)
+            if v == nil then return true end
+            if type(d) ~= "table" then return v == d end
+            return type(v) == "table" and same(v.r, d.r) and same(v.g, d.g) and same(v.b, d.b)
+        end
+        for _, def in ipairs(Data.ALERTS) do
+            local key, was = def.key, gameStyle(def)
+            local d, a = defaults[key], saved[key]
+            if d.style ~= was and (a == nil or type(a) == "table") then
+                local shown = a and a.enabled
+                if type(shown) ~= "boolean" then shown = d.enabled end
+                local style = a and type(a.style) == "string" and a.style or was
+                local untouched = a == nil or (same(a.size, d.size) and same(a.opacity, d.opacity) and same(a.side, d.side)
+                    and same(a.spread, d.spread) and same(a.boost, d.boost) and same(a.recolor, d.recolor)
+                    and same(a.x, d.x) and same(a.y, d.y) and same(a.gemX, d.gemX) and same(a.gemY, d.gemY)
+                    and (type(a.colors) ~= "table" or same(a.colors.game, d.colors.game)))
+                if not shown and style == "gameArt" and untouched then
+                    if a then a.style = nil end         -- the merge below fills in the sigil
+                elseif a then
+                    a.style = style
+                else
+                    saved[key] = { style = style }
+                end
+            end
+        end
     end
     db.profiles[name].defaultsV = math.max(DEFAULTS_V, db.profiles[name].defaultsV or 0)    -- a newer version's marker stays
     -- The effects are new. Once, a button glow still on the proc loop every alert began with

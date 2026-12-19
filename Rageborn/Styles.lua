@@ -123,13 +123,22 @@ function Styles.List(alertKey, category)
     return list
 end
 
--- The style a new profile gives an alert: the game's own overlay piece picked for it when
--- this client has the file, else the definition's shape (never an empty overlay).
-function Styles.DefaultFor(def)
+-- The game's own overlay piece picked for an alert when this client has the file, else the
+-- definition's shape (never an empty overlay). What a new profile gave an alert until the sigil
+-- set became the default: older profiles are read by it (Database: repair).
+function Styles.GameDefault(def)
     local file = Styles.OWN_ART[def.key]
     if file and Styles.FileExists(file) then return "gameArt" end
     if def.defaultStyle == "gameArt" then return "arcs" end
     return def.defaultStyle
+end
+
+-- The style a new profile gives an alert: its piece of the sigil set where it has one, else
+-- what GameDefault says.
+function Styles.DefaultFor(def)
+    local sigil = "sigil:" .. def.key
+    if Styles.Get(sigil) then return sigil end
+    return Styles.GameDefault(def)
 end
 
 function Styles.Resolve(key)

@@ -14,6 +14,9 @@ local function client(missing, database)
   local ns = Stub.load("Util.lua", {})
   for _, f in ipairs({ "Locale.lua", "Data.lua", "ArtList.lua", "PaintedList.lua", "SigilList.lua", "FxList.lua", "Styles.lua" }) do Stub.load(f, ns) end
   for _, file in pairs(ns.Styles.OWN_ART) do ns.Styles.FileExists(file) end      -- asked once and remembered: now, with this client's answer
+  for file in pairs(missing) do ns.Styles.FileExists(file) end
+  -- a released version came with its own designs file, where the default was the game piece
+  if database then ns.Styles.DefaultFor = ns.Styles.GameDefault end
   assert(loadfile(database or "Rageborn/Database.lua"))("Rageborn", ns)
   CreateFrame = realCreateFrame
   return ns
@@ -95,9 +98,14 @@ local function arrived(got, sent, mine, theirs, path)
 end
 
 return {
-{"the game's art decides defaults: a client with it and one without start differently", function()
-  local with = client(); local lacks = client({ [with.Styles.OWN_ART.overpower] = true })
-  on(with, nil); assert(with.DB:Alert("overpower").style == "gameArt" and with.DB:Alert("overpower").size == 0.9)
+{"the art a client has decides defaults: the sigil, without its file the game piece, without that a shape", function()
+  local with = client(); local piece, sigil = with.Styles.OWN_ART.overpower, with.Styles.Get("sigil:overpower").file
+  on(with, nil); assert(with.DB:Alert("overpower").style == "sigil:overpower" and with.DB:Alert("overpower").size == 0.9)
+  local noPiece = client({ [piece] = true })       -- the sigil ships with the addon: the game's own file doesn't matter to it
+  on(noPiece, nil); assert(noPiece.DB:Alert("overpower").style == "sigil:overpower" and noPiece.DB:Alert("overpower").x == 0)
+  local noSigil = client({ [sigil] = true })
+  on(noSigil, nil); assert(noSigil.DB:Alert("overpower").style == "gameArt" and noSigil.DB:Alert("overpower").size == 0.9)
+  local lacks = client({ [piece] = true, [sigil] = true })
   on(lacks, nil); assert(lacks.DB:Alert("overpower").style == "arcs" and lacks.DB:Alert("overpower").size == 1) end},
 {"between two clients alike, and to released 0.4.2, the profile arrives as it was sent", function()
   local sender, reader, old = client(), client(), client(nil, "tests/fixtures/Database-0.4.2.lua")
@@ -117,7 +125,8 @@ return {
   local e = p.alerts.execute
   assert(e.style == "gameArt" and e.size == 1.5 and e.x == -212 and e.y == 40 and e.colors.game.g == 0.25 and e.color == nil and e.showName == true)
   assert(p.alerts.overpower.enabled == true and p.alerts.deathWish.glowColor.b == 0.3 and p.alerts.sunder.enabled == false)
-  local text = DB:Export("Old"); assert(#text < 300, #text); assert(DB:Import("Again", text) == true)
+  -- (longer than it was: each alert that is on names its game piece, now that the sigil is the default)
+  local text = DB:Export("Old"); assert(#text < 600, #text); assert(DB:Import("Again", text) == true)
   assert(same(RagebornDB.profiles.Again, p))
   -- and 0.4.2 itself, given its own long text or the short one, makes the same profile
   -- (but for the one colour of old, which the short text has per kind of design, and the
@@ -148,12 +157,13 @@ return {
   -- a colour left alone is not written, rounded or not
   DB = on(ns, nil); assert(DB:Export() == "RB1:(alerts=(),defaultsV=" .. DB:Profile().defaultsV .. ",glowFx=" .. DB:Profile().glowFx .. ",preset='empty')") end},
 {"what the sender never touched takes the reader's own defaults; what was set arrives", function()
-  -- the reader's game lacks Overpower's piece of art: its Overpower is the arcs, in the row
-  local sender = client(); local piece = sender.Styles.OWN_ART.overpower; local reader = client({ [piece] = true })
+  -- the reader lacks Overpower's sigil and its piece of the game's art: its Overpower is the arcs, in the row
+  local sender = client(); local piece, sigil = sender.Styles.OWN_ART.overpower, sender.Styles.Get("sigil:overpower").file
+  local reader = client({ [piece] = true, [sigil] = true })
   local DB = on(sender, nil); DB:ApplyPreset("arms"); DB:Alert("execute").size = 1.4
   local got = read(reader, DB:Export())
   assert(got.alerts.overpower.enabled == true and got.alerts.overpower.style == "arcs" and got.alerts.overpower.size == 1)
-  assert(got.alerts.execute.size == 1.4 and got.alerts.execute.style == "gameArt")
+  assert(got.alerts.execute.size == 1.4 and got.alerts.execute.style == "sigil:execute")
   -- the sender chose a design, a size and a place for it: those arrive whatever the reader's default
   local o = DB:Alert("overpower"); o.style, o.size, o.x = "ring", 1.2, 60
   got = read(reader, DB:Export()).alerts.overpower; assert(got.style == "ring" and got.size == 1.2 and got.x == 60) end},

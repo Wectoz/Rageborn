@@ -2,6 +2,10 @@
 
 The release workflow takes the section for the version it builds as the release notes on GitHub and CurseForge. Write it for players.
 
+## 0.5.1
+
+- The cyber sigilism set is now the look alerts start with: Overpower, Revenge, Execute, Victory Rush, Interrupt, Gore Drinker, Enrage, Battle Shout, Shield Wall and Low health each begin on their sigil, at the size and place their game piece had. Alerts are still all off after an install. Nothing you already see changes: an alert that is switched on keeps the design it has, and one that is off and that you never set up takes its sigil for when you switch it on. The game's own art is still in the Gallery.
+
 ## 0.5.0
 
 The biggest update so far. One thing changes by itself: action buttons whose glow you never changed now wear an animated effect while their proc is up.
