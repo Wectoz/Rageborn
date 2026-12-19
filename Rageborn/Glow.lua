@@ -145,7 +145,7 @@ local function glowFor(button)
         waiting = true
         return nil
     end
-    local f = CreateFrame("Frame", nil, button)
+    local f = U.MakeIn(button)      -- never CreateFrame with the button as parent: see U.MakeIn
     f:SetPoint("CENTER", button, "CENTER", 0, 0)
     f:SetFrameLevel((U.Call(button.GetFrameLevel, button) or 0) + 5)
     f:Hide()

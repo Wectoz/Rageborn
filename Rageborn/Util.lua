@@ -48,6 +48,20 @@ function U.Listen(frame, event, unit)
     pcall(frame.RegisterEvent, frame, event)
 end
 
+-- A frame of ours inside one of the game's (an action button, the minimap): made with no
+-- parent, then put in it. The game's controller interface hooks CreateFrame and, for a frame
+-- made inside one of its open panels, reads that panel's buttons again there and then, as
+-- us (Blizzard_GamepadSmartNavigation, SetupFrameHooks). Earlier builds kept what they noted
+-- then as ours and blocked their own next step; build 1.60.1.71542 refuses the read in a
+-- fight instead ("Interface action failed because of an AddOn"). A frame made with no parent
+-- is none of that hook's business. SetParent gives it what CreateFrame gives a child: the
+-- parent's layer, a level over it, shown and hidden with it.
+function U.MakeIn(parent, kind)
+    local f = CreateFrame(kind or "Frame")
+    f:SetParent(parent)
+    return f
+end
+
 -- A spell's name and icon, with the calls each client has.
 function U.SpellName(id)
     if not id then return nil end

@@ -34,6 +34,7 @@ function Stub.widget()
             if method == "GetFrameStrata" then return "MEDIUM" end
             if method == "SetTexture" then return true end
             if method == "SetScript" then local name, fn = ...; w.scripts[name] = fn end
+            if method == "SetParent" then w.parent = (...) end      -- as tests' own CreateFrame notes a parent
             if method:match("^Create") then
                 local made = Stub.widget()
                 if Stub.regions then Stub.regions[#Stub.regions + 1] = made end    -- a test that wants them sets the list

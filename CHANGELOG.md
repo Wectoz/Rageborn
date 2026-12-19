@@ -2,6 +2,12 @@
 
 The release workflow takes the section for the version it builds as the release notes on GitHub and CurseForge. Write it for players.
 
+## 0.5.1
+
+**Fixes**
+
+- **Playing with a controller** (the game's controller interface, also with Controller Forever): the game no longer says "Rageborn has been blocked from an action only available to the Blizzard UI". It came after one of Rageborn's yes/no questions, such as Reset or Delete profile, and from then on after the game's own popups too, until a reload. Rageborn now asks in a box of its own that matches its window. Escape closes the question first and leaves the window open.
+
 ## 0.5.0
 
 The biggest update so far. One thing changes by itself: action buttons whose glow you never changed now wear an animated effect while their proc is up.

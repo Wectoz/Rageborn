@@ -61,7 +61,19 @@ Written and tested outside the game only. The first three lines need no group.
 - [ ] Leave the warning up with a buff a little over the minutes you set: its line appears by itself when the time crosses, with no click. The times on the settings page count down too.
 - [ ] With a stone on: `/dump C_PaperDollInfo.GetTemporaryEnchantmentInfo(16)` (and 17). Note `enchantID`, `remainingTimeMs` and `hasExpirationTime`, with a stone and under a Windfury totem: the check reads all three.
 
+## The game's controller interface (unseen in the client)
+
+Read from the game's own code (build 1.60.1.71542), never seen: the game's yes/no box opened by an addon makes the game block its own interact target and blame the addon, for the rest of the session. Rageborn asks in its own box now.
+
+- [ ] With the controller interface on (Controller Forever too): `/rb reset`, answer Cancel, then Reset. No "Rageborn has been blocked from an action only available to the Blizzard UI".
+- [ ] Afterwards one of the game's own popups (delete an item, leave the party): still no such message.
+- [ ] In the settings window: Reset current profile, Delete on Profiles, "Colour to all" on an alert. Each asks in Rageborn's box over the window; the window takes no clicks until it is answered.
+- [ ] Escape with a question up closes the question and leaves the window; Escape again closes the window.
+- [ ] The minimap button and a button glow still sit where they did (their frames are now made first and put in place after).
+
 ## Controller bars (unseen in the client)
+
+- [ ] With the game's controller interface: the alerts show; no glow on the controller's bars is expected yet.
 
 - [ ] With ConsolePort and its action bar: an alert lights the button on the controller bar that casts the spell, and only that one.
 - [ ] Bartender4 or ElvUI still glow once per button, not twice.

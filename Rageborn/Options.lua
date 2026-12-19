@@ -36,7 +36,7 @@ local THRESHOLD = { battleShout = { 1, 15, "%d s" }, lowHealth = { 10, 60, "%d%%
                     sunder = { 1, 15, "%d s" }, rageDump = { 30, 100, "%d" } }
 
 local win, pages, railRows = nil, {}, {}
-local applyWindow
+local applyWindow, windowScale
 
 local FONT_FILE, lettered = {}, {}      -- lettered: everything with a font, { object, size, title }
 for _, f in ipairs(FONTS) do FONT_FILE[f[1]] = f[2] end
@@ -605,14 +605,85 @@ local function Scroller(parent, x, y, w, h)
     return sf, child
 end
 
--- The game's own yes/no box.
-local function Confirm(text, accept, fn)
-    StaticPopupDialogs.RAGEBORN_CONFIRM = StaticPopupDialogs.RAGEBORN_CONFIRM or {
-        text = "%s", button1 = ACCEPT, button2 = CANCEL, timeout = 0, whileDead = true, hideOnEscape = true,
-        OnAccept = function(_, data) data() end,
-    }
-    StaticPopupDialogs.RAGEBORN_CONFIRM.button1 = accept
-    StaticPopup_Show("RAGEBORN_CONFIRM", text, nil, fn)
+-- Escape closes the frames on the game's list. The window stands before the question there,
+-- so the window hears of an Escape first (see its OnHide). A name whose frame isn't made
+-- yet is passed over by the game.
+local onEscapeList = false
+local function closeOnEscape()
+    if onEscapeList or not UISpecialFrames then return end
+    onEscapeList = true
+    UISpecialFrames[#UISpecialFrames + 1] = "RagebornOptions"
+    UISpecialFrames[#UISpecialFrames + 1] = "RagebornAsk"
+end
+
+-- The yes/no box: Rageborn's own frame, never the game's box (StaticPopup). Under the
+-- controller interface the game ties its boxes to the pad's keys, and a box an addon opened
+-- runs that code as the addon: closing it takes the pad's keys back from the box, the game's
+-- bar hears of it and sets its interact target, which only the game itself may do. The game
+-- blocks that and says "Rageborn has been blocked from an action only available to the
+-- Blizzard UI"; the box frame keeps what we wrote on it, so the game's own boxes do the same
+-- afterwards, until a reload (Blizzard_StaticPopup/StaticPopupGamepad.lua, build 1.60.1.71542).
+-- One question at a time: a new one takes the place of the last, which stays unanswered.
+-- Over the window it keeps clicks off the window until it is answered.
+local ASK_W, ASK_BUTTON = 420, 190
+local askBox
+local function BuildAsk()
+    local veil = CreateFrame("Frame", "RagebornAsk", UIParent)
+    veil:SetFrameStrata("DIALOG")
+    veil:EnableMouse(true)          -- the window under it takes no clicks
+    veil:Hide()
+    local dim = veil:CreateTexture(nil, "BACKGROUND")
+    dim:SetAllPoints(veil)
+    dim:SetColorTexture(0, 0, 0, 0.6)
+    local box = CreateFrame("Frame", nil, veil)
+    box:SetPoint("CENTER", veil, "CENTER", 0, 0)
+    box:EnableMouse(true)
+    Fill(box, C.body); Border(box, C.edge)
+    local strip = box:CreateTexture(nil, "ARTWORK")      -- the window's red, as on its title bar
+    strip:SetPoint("TOPLEFT", box, "TOPLEFT", 1, -1); strip:SetPoint("TOPRIGHT", box, "TOPRIGHT", -1, -1)
+    strip:SetHeight(3)
+    strip:SetColorTexture(C.bar[1], C.bar[2], C.bar[3], 1)
+    local text = Text(box, 13, C.ink)
+    text:SetPoint("TOP", box, "TOP", 0, -24)
+    text:SetWidth(ASK_W - 48); text:SetWordWrap(true); text:SetJustifyH("CENTER")
+    askBox = { veil = veil, box = box, text = text }
+    local function answer(yes)
+        local fn = askBox.fn
+        veil:Hide()                 -- forgets the question: an answer counts once
+        if yes and fn then fn() end
+    end
+    askBox.yes = Button(box, 0, 0, ASK_BUTTON, "", function() answer(true) end)
+    askBox.yes:ClearAllPoints(); askBox.yes:SetPoint("BOTTOMRIGHT", box, "BOTTOM", -6, 16)
+    askBox.no = Button(box, 0, 0, ASK_BUTTON, CANCEL or "Cancel", function() answer(false) end)
+    askBox.no:ClearAllPoints(); askBox.no:SetPoint("BOTTOMLEFT", box, "BOTTOM", 6, 16)
+    askBox.yes.answers, askBox.no.answers = true, true      -- the question's own two buttons
+    -- gone any other way (Escape): unanswered
+    veil:SetScript("OnHide", function() askBox.fn, askBox.over = nil, nil end)
+    closeOnEscape()
+end
+
+-- Asks text, with accept on the button that says yes; fn runs when that is pressed.
+function Options.Ask(text, accept, fn)
+    if not askBox then BuildAsk() end
+    local veil, box = askBox.veil, askBox.box
+    veil:Hide()                     -- a question still up is dropped
+    askBox.fn = fn
+    askBox.text:SetText(text)
+    askBox.yes.text:SetText(accept)
+    local h = askBox.text:GetStringHeight()
+    if type(h) ~= "number" or h <= 0 then h = 32 end
+    box:SetScale(windowScale())
+    box:SetSize(ASK_W, 24 + h + 22 + 26 + 16)
+    -- over the window when it is up, else a box of its own above the middle of the screen
+    askBox.over = win ~= nil and win:IsShown() == true
+    veil:ClearAllPoints()
+    if askBox.over then
+        veil:SetAllPoints(win)
+    else
+        veil:SetSize(1, 1)
+        veil:SetPoint("CENTER", UIParent, "CENTER", 0, 120)
+    end
+    veil:Show()
 end
 
 ----------------------------------------------------------------------
@@ -848,7 +919,7 @@ local function BuildGeneral()
     -- named as on Profiles: it resets the profile in use, nothing else
     p.Add(Button(p, 200, 511, 164, L.OPT_PROFILE_RESET, function()
         local name = ns.DB:Current()        -- the profile the question names; another in use by then: nothing
-        Confirm(L.OPT_RESET_ASK:format(name), L.OPT_RESET, function()
+        Options.Ask(L.OPT_RESET_ASK:format(name), L.OPT_RESET, function()
             if inCombat() then p.Say(L.ERR_IN_COMBAT, true) return end
             if ns.DB:Current() == name then ns.DB:Reset() end
         end)
@@ -1027,7 +1098,7 @@ local function BuildAlert()
     local function toAll(ask, copy)
         return function()
             local mine, profile = opt(), ns.DB:Profile()
-            Confirm(ask, L.OPT_GLOW_ALL_YES, function()
+            Options.Ask(ask, L.OPT_GLOW_ALL_YES, function()
                 -- asked about the profile that was open: answered after a switch, nothing is written
                 if ns.DB:Profile() ~= profile then return end
                 for _, d in ipairs(Data.ALERTS) do copy(ns.DB:Alert(d.key), mine) end
@@ -1863,7 +1934,7 @@ local function BuildProfiles()
         function(key) preset = key; p.Refresh() end))
     p.Add(Button(f, 376, 160, 212, L.OPT_PROFILE_APPLY, function()
         local key, name = preset, DB:Current()     -- the profile the question names; another in use by then: nothing
-        Confirm(L.OPT_PROFILE_APPLY_ASK:format(name, L["PRESET_" .. key]), L.OPT_PROFILE_APPLY, function()
+        Options.Ask(L.OPT_PROFILE_APPLY_ASK:format(name, L["PRESET_" .. key]), L.OPT_PROFILE_APPLY, function()
             if DB:Current() == name then run(L.OPT_PROFILE_APPLIED:format(L["PRESET_" .. key], name), DB.ApplyPreset, key) end
         end)
     end))
@@ -1883,7 +1954,7 @@ local function BuildProfiles()
     p.Add(Button(f, 428, 192, 80, L.OPT_PROFILE_DELETE, function()
         if target == DB:Current() then p.Say(L.ERR_PROFILE_IN_USE, true) return end
         local name = target
-        Confirm(L.OPT_PROFILE_DELETE_ASK:format(name), L.OPT_PROFILE_DELETE, function()
+        Options.Ask(L.OPT_PROFILE_DELETE_ASK:format(name), L.OPT_PROFILE_DELETE, function()
             if run(L.OPT_PROFILE_DELETED:format(name), DB.Delete, name) then target = DB:Current(); p.Refresh() end
         end)
     end))
@@ -1926,7 +1997,7 @@ local function BuildProfiles()
         p.Say(L.OPT_PROFILE_IMPORTED:format(name))
         -- made, never switched to by itself: asked, as someone handed a text wants to see it.
         -- Answered later, the name may be another profile's by then (renamed, a new one made).
-        Confirm(L.OPT_PROFILE_IMPORT_USE_ASK:format(name), L.OPT_PROFILE_IMPORT_USE, function()
+        Options.Ask(L.OPT_PROFILE_IMPORT_USE_ASK:format(name), L.OPT_PROFILE_IMPORT_USE, function()
             if DB:Named(name) ~= made then p.Say(L.ERR_NO_PROFILE, true) return end
             run(DB.Use, name)
         end)
@@ -1939,7 +2010,7 @@ local function BuildProfiles()
     Rule(p, 200, 499, 640)
     p.Add(Button(p, 200, 511, 164, L.OPT_PROFILE_RESET, function()
         local name = DB:Current()       -- the profile the question names; another in use by then: nothing
-        Confirm(L.OPT_RESET_ASK:format(name), L.OPT_RESET, function()
+        Options.Ask(L.OPT_RESET_ASK:format(name), L.OPT_RESET, function()
             if DB:Current() == name then run(L.OPT_PROFILE_WAS_RESET:format(name), DB.Reset) end
         end)
     end))
@@ -2036,7 +2107,7 @@ end
 -- The size the window is drawn at: the one asked for, or smaller when the
 -- screen can't hold it (a low resolution or a large UI scale), so the title bar
 -- and the footer can always be reached.
-local function windowScale()
+function windowScale()
     local s = ns.DB:Profile().window.scale or 1
     local w, h = UIParent:GetWidth(), UIParent:GetHeight()
     if type(w) == "number" and type(h) == "number" and w > 0 and h > 0 then
@@ -2080,8 +2151,15 @@ local function BuildWindow()
     win:EnableMouse(true)
     win:Hide()
     Fill(win, C.body); Border(win, C.rule)
-    if UISpecialFrames then UISpecialFrames[#UISpecialFrames + 1] = "RagebornOptions" end   -- Escape closes it
-    win:SetScript("OnHide", function() if popup then popup:Hide() end end)
+    closeOnEscape()       -- Escape closes it
+    win:SetScript("OnHide", function()
+        if popup then popup:Hide() end
+        -- Escape with a question up over the window: the question goes, the window stays
+        if askBox and askBox.over and askBox.veil:IsShown() then
+            askBox.veil:Hide()
+            win:Show()
+        end
+    end)
 
     local bar = CreateFrame("Frame", nil, win)
     At(bar, win, 1, 1, W - 2, 39)
@@ -2201,10 +2279,14 @@ end
 
 function Options:IsOpen() return win ~= nil and win:IsShown() end
 
-function Options:Close() if win then win:Hide() end end
+-- Closes the window, and with it a question still up.
+function Options:Close()
+    if askBox then askBox.veil:Hide() end
+    if win then win:Hide() end
+end
 
 function Options:Toggle()
-    if win and win:IsShown() then win:Hide() else self:Open() end
+    if win and win:IsShown() then self:Close() else self:Open() end
 end
 
 -- A page in the game's own AddOns settings with one button that opens the window.
