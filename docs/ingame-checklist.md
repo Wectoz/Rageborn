@@ -121,7 +121,12 @@ Colour no longer opens the game's wheel but a box of Rageborn's, built on the sa
 
 ## Controller bars (unseen in the client)
 
-- [ ] With the game's controller interface: the alerts show; no glow on the controller's bars is expected yet.
+- [ ] With the game's controller interface: an alert lights the controller bar button that casts the spell, on the bar of each trigger (none held, LT, RT, LT + RT).
+- [ ] Turn the controller bars' page: the glow moves to the button that now has the spell, within a moment, also in a fight.
+- [ ] The glow's look on the controller's round buttons: centred, and not cut off or oddly square. (The glow is drawn square; say if it looks wrong on a round button.)
+- [ ] With Controller Forever (compact layout, its own eight buttons in the middle): an alert lights its button that shows the spell. Hold a trigger: the glow follows the spell to the set now shown, and goes off when the button shows another spell. Let go: it comes back.
+- [ ] With Controller Forever's cross layout (all four sets on screen): the button in the set that has the spell lights.
+- [ ] With Controller Forever's own Proc Glow on as well: both glows show and nothing flickers. No "Rageborn has been blocked" at any point.
 
 - [ ] With ConsolePort and its action bar: an alert lights the button on the controller bar that casts the spell, and only that one.
 - [ ] Bartender4 or ElvUI still glow once per button, not twice.

@@ -1,7 +1,8 @@
 local ADDON, ns = ...
 
 -- Rageborn: which action buttons cast which spell. Buttons are found by name (one pattern
--- per bar addon) and read when the bars change, never per frame.
+-- per bar addon) and read when the bars change, never per frame. The controller buttons are
+-- also looked at a few times a second (Bars.WATCH): they change with no event of the game's.
 local U = ns.U
 
 local Bars = {}
@@ -23,6 +24,14 @@ Bars.PATTERNS = {
     { "Bartender4", "BT4Button%d", 180 },
     { "ElvUI", "ElvUI_Bar%dButton%d", 12, 15 },
 }
+-- The game's own controller bars (its Gamepad UI, Blizzard_GamepadActionBars): four bars of eight,
+-- one per trigger, in .action like the other bars of the game.
+Bars.PAD = "GamepadMainActionBarFramePageUnit"
+Bars.PAD_BARS = { "TopCenteredAnchorTopBar", "LeftCenteredAnchorLeftBar", "RightCenteredAnchorRightBar",
+                  "BottomCenteredAnchorBottomBar" }
+for _, bar in ipairs(Bars.PAD_BARS) do
+    table.insert(Bars.PATTERNS, { "Blizzard", Bars.PAD .. bar .. "ActionButton%d", 8 })
+end
 -- Bars whose buttons have no fixed names (ConsolePort's controller bar names them after the
 -- binding) are found through LibActionButton, which keeps a list of every button it made.
 -- That also covers Bartender4 and ElvUI (its own copy), and any other bar built on it.
@@ -30,6 +39,8 @@ Bars.LIBRARIES = { "LibActionButton-1.0", "LibActionButton-1.0-ElvUI" }
 
 local found = {}            -- { button, spell = name shown, macro = { [name] = true } }
 local allButtons = {}       -- every bar button there is, whatever it holds
+local standing = {}         -- found's entries for Controller Forever's own buttons (below)
+local standingSign = ""
 local listeners = {}
 local pending, queued = false, false
 
@@ -152,21 +163,109 @@ local function scan()
     end
 end
 
+----------------------------------------------------------------------
+-- Controller Forever
+----------------------------------------------------------------------
+-- Controller Forever draws buttons of its own over the game's controller bars and leaves the
+-- game's there but invisible, so a glow on those shows nothing. PadDisplay.frameFor(gameButton)
+-- names its button standing in for one of the game's (nil while the game's own are on screen).
+-- In its compact layout one button shows whichever trigger's set is held, so its buttons are read
+-- by what they show (its .action: { actionType = "spell", spellID } or { actionType = "macro",
+-- macroName, macroText }), not by the game's button under them, and read again a few times a
+-- second: holding a trigger changes them with no event of the game's.
+local function padDisplay()
+    local cf = type(ControllerForever) == "table" and ControllerForever or nil
+    local pd = cf and cf.PadDisplay
+    if type(pd) == "table" and type(pd.frameFor) == "function" then return pd end
+end
+
+-- What one of its buttons shows now: the spell's name, and a macro's spells; nil for nothing.
+local function shows(own)
+    if not U.Call(own.IsVisible, own) then return nil end
+    local action = own.action
+    if type(action) ~= "table" then return nil end
+    local id, text = U.Clean(action.spellID), U.Clean(action.macroText)
+    if action.actionType == "spell" and id then return spellName(id) end
+    if action.actionType ~= "macro" or type(text) ~= "string" then return nil end
+    local names = {}
+    for _, name in ipairs(Bars.MacroSpells(text)) do names[name] = true end
+    local shown = U.Clean(action.macroName)
+    shown = type(shown) == "string" and U.Call(GetMacroSpell, shown)
+    return shown and spellName(shown), names
+end
+
+-- Reads Controller Forever's buttons; true when what they show has changed since the last read.
+local function readStanding()
+    local list, parts, seen = {}, {}, {}
+    local pd = padDisplay()
+    if pd then
+        for _, bar in ipairs(Bars.PAD_BARS) do
+            for i = 1, 8 do
+                local native = _G[Bars.PAD .. bar .. "ActionButton" .. i]
+                local ok, own = false, nil
+                if native then ok, own = pcall(pd.frameFor, native) end
+                if ok and type(own) == "table" and not seen[own] then
+                    seen[own] = true
+                    local spell, macro = shows(own)
+                    list[#list + 1] = { button = own, spell = spell, macro = macro }
+                    local names = {}
+                    for name in pairs(macro or {}) do names[#names + 1] = name end
+                    table.sort(names)
+                    parts[#parts + 1] = tostring(own) .. "=" .. tostring(spell) .. ":" .. table.concat(names, ",")
+                end
+            end
+        end
+    end
+    standing = list
+    local sign = table.concat(parts, ";")
+    local changed = sign ~= standingSign
+    standingSign = sign
+    return changed
+end
+
 -- The buttons that cast the spell: matched by name, so any rank on the bar counts.
 function Bars:ButtonsFor(spellID)
     local list, name = {}, spellName(spellID)
     if not name then return list end
     local every = ns.DB:Profile().glowEveryMacroSpell
-    for _, e in ipairs(found) do
-        if e.spell == name or (every and e.macro and e.macro[name]) then list[#list + 1] = e.button end
+    for _, entries in ipairs({ found, standing }) do
+        for _, e in ipairs(entries) do
+            if e.spell == name or (every and e.macro and e.macro[name]) then list[#list + 1] = e.button end
+        end
     end
     return list
 end
 
 -- Every bar button, with a spell on it or not: a stance swap in a fight can put one there.
-function Bars:Buttons() return allButtons end
+-- Controller Forever's own buttons are listed too, so their glows are made ahead.
+function Bars:Buttons()
+    if #standing == 0 then return allButtons end
+    local list = {}
+    for _, b in ipairs(allButtons) do list[#list + 1] = b end
+    for _, e in ipairs(standing) do list[#list + 1] = e.button end
+    return list
+end
 
 function Bars:OnRescan(fn) listeners[#listeners + 1] = fn end
+
+-- How often the controller buttons are read again (seconds).
+Bars.WATCH = 0.1
+
+-- The slots the game's controller bars show: their pages turn with no event we hear.
+local padSign = ""
+local function padChanged()
+    local parts = {}
+    for _, bar in ipairs(Bars.PAD_BARS) do
+        for i = 1, 8 do
+            local native = _G[Bars.PAD .. bar .. "ActionButton" .. i]
+            if native then parts[#parts + 1] = tostring(slotOf(native)) end
+        end
+    end
+    local sign = table.concat(parts, ",")
+    local changed = sign ~= padSign
+    padSign = sign
+    return changed and sign ~= ""
+end
 
 -- In a fight too (a stance swap turns the bar's page), and once more after it. Should the game
 -- refuse the reads there, the scan comes back empty and the map from before the fight stands.
@@ -174,7 +273,9 @@ function Bars:Rescan()
     local was, wasAll = found, allButtons
     pending = InCombatLockdown() and true or false
     scan()
-    if pending and #found == 0 then found, allButtons = was, wasAll return end
+    readStanding()
+    padChanged()
+    if pending and #found == 0 and #standing == 0 then found, allButtons = was, wasAll return end
     for _, fn in ipairs(listeners) do fn() end
 end
 
@@ -190,6 +291,20 @@ function Bars:Start()
         elseif not queued then          -- these come in bursts: one scan for all of them
             queued = true
             C_Timer.After(0.2, function() queued = false; Bars:Rescan() end)
+        end
+    end)
+    -- The controller buttons, a few reads a second: a page turned on the game's controller bars
+    -- is a rescan; a change on Controller Forever's tells the listeners as a rescan does. In a
+    -- fight too: nothing of the game's is changed for it, only read.
+    local since = 0
+    frame:SetScript("OnUpdate", function(_, elapsed)
+        since = since + (elapsed or 0)
+        if since < Bars.WATCH then return end
+        since = 0
+        if padChanged() then
+            Bars:Rescan()
+        elseif (padDisplay() or #standing > 0) and readStanding() then
+            for _, fn in ipairs(listeners) do fn() end
         end
     end)
     Bars:Rescan()
