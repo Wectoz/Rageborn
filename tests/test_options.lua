@@ -14,14 +14,24 @@ ColorPickerFrame = { SetupColorPickerAndShow = function(_, info) wheel = info en
 
 local ns = Stub.load("Util.lua", {})
 for _, f in ipairs({"Locale.lua", "Data.lua", "Database.lua", "ArtList.lua", "PaintedList.lua", "SigilList.lua", "Styles.lua",
-                    "Sounds.lua", "Engine.lua", "Alerts.lua", "Glow.lua", "Mover.lua", "Macros.lua", "Consumables.lua", "Options.lua"}) do Stub.load(f, ns) end
+                    "Sounds.lua", "Engine.lua", "Alerts.lua", "Glow.lua", "Mover.lua", "Macros.lua", "Consumables.lua", "Trinkets.lua", "ReadyData.lua", "Ready.lua", "Options.lua"}) do Stub.load(f, ns) end
 ns.Say = function() end
+ns.Ready.Line = function() end
 local combat = false
-ns.Detect = setmetatable({ IsKnown = function(id) return id ~= 871 end, InCombat = function() return combat end },
+ns.Detect = setmetatable({ IsKnown = function(id) return id ~= 871 end, InCombat = function() return combat end,
+                           BuffsLeft = function() return {}, false end },
   { __index = function() return function() end end })
 local O, DB = ns.Options, ns.DB
 RagebornDB = nil; DB:Init("Bob-Realm")
 
+-- the status line under a page's controls ("Info: ..." / "Error: ..."): hush() forgets what the
+-- pages said, said() is what one has said since
+local function isStatus(r)
+  local t = r.calls.SetText and r.calls.SetText[1]
+  return type(t) == "string" and (t:find(ns.L.OPT_INFO, 1, true) == 1 or t:find(ns.L.OPT_ERROR, 1, true) == 1) and t or nil
+end
+local function hush() for _, r in ipairs(Stub.regions) do if isStatus(r) then r.calls.SetText = nil end end end
+local function said() for _, r in ipairs(Stub.regions) do if isStatus(r) then return isStatus(r) end end end
 -- opens dropdowns until one offers a row with this label, and picks it; returns the dropdown
 local function pick(label)
   for _, d in ipairs(made) do
@@ -85,12 +95,93 @@ return {
   for _, d in ipairs(ns.Data.ALERTS) do
     O:Select("alert", d.key); O:Select("gallery", d.key)
   end
-  O:Select("macros"); O:Select("consumables"); O:Select("enchanting"); O:Select("profiles"); O:Select("nonsense"); O:Select("general") end},
-{"the macros page lists what the character knows and Create reports instead of failing", function()
-  O:Select("macros")
-  assert(press(ns.L.MACRO_CREATE) == #ns.Macros.Available(ns.Detect.IsKnown) and press(ns.L.MACRO_CREATE) > 0) end},
-{"an alert the character doesn't know can't be selected", function()
+  O:Select("ready"); O:Select("macros"); O:Select("consumables"); O:Select("enchanting"); O:Select("profiles"); O:Select("nonsense"); O:Select("general") end},
+{"the Raid ready page: its boxes write the profile, what belongs to an unticked box is greyed, and it says what is on you now", function()
+  RagebornDB = nil; DB:Init("Bob-Realm"); O:Open(); O:Select("ready")
+  local r, L = DB:Profile().ready, ns.L
+  local function says(text)
+    for _, w in ipairs(Stub.regions) do if w.calls.SetText and w.calls.SetText[1] == text then return true end end
+  end
+  assert(r.enabled == false and not ticked(L.READY_ENABLE) and box(L.READY_PARTY).on == false)
+  assert(press(L.READY_ENABLE) == 1 and r.enabled == true and ticked(L.READY_ENABLE) and box(L.READY_PARTY).on == true)
+  assert(press(L.READY_PARTY) == 1 and r.party == true)
+  assert(says("Flask missing") and says("Elixirs missing") and says("Food: can't tell right now"))  -- this client has no name for Well Fed
+  local named = ns.U.SpellName; ns.U.SpellName = function(id) return id == ns.ReadyData.WELL_FED and "Well Fed" or named(id) end
+  press(L.READY_PARTY); press(L.READY_PARTY); assert(says("Food missing")); ns.U.SpellName = named
+  assert(press(L.READY_KIND_flask) == 1 and r.flask == false and says(L.READY_OFF:format(L.READY_KIND_flask)))
+  assert(box(L.READY_MAIN_HAND).on == true and press(L.READY_KIND_weapon) == 1 and r.weapon == false and box(L.READY_MAIN_HAND).on == false)
+  press(L.READY_MAIN_HAND); assert(r.mainHand == true)          -- greyed: a click changes nothing
+  -- the lines follow you: on an event, and a second later with no event at all; not in a fight
+  local watch
+  for _, w in ipairs(made) do if w.scripts.OnEvent and w.scripts.OnUpdate and w.calls.RegisterUnitEvent then watch = w end end
+  assert(watch, "the page's watcher")
+  local buffs = {}
+  ns.Detect.BuffsLeft = function(ids) local t = {}; for _, id in ipairs(ids) do t[id] = buffs[id] end; return t, false end
+  buffs[17626] = 400; watch.scripts.OnEvent(watch, "UNIT_AURA", "player"); assert(says("Flask: 6 min left") or r.flask == false)
+  r.flask = true; watch.scripts.OnEvent(watch, "BAG_UPDATE_DELAYED"); assert(says("Flask: 6 min left"))
+  buffs[17626] = 200; Stub.now = Stub.now + 2; watch.scripts.OnUpdate(watch); assert(says("Flask: 3 min left"))
+  buffs[17626] = 100; watch.scripts.OnUpdate(watch); assert(says("Flask: 3 min left"))       -- once a second, not every frame
+  combat = true; Stub.now = Stub.now + 2; watch.scripts.OnUpdate(watch); assert(says("Flask: 3 min left"))
+  combat = false; watch.scripts.OnEvent(watch, "PLAYER_REGEN_ENABLED"); assert(says("Flask: 1 min left"))
+  r.flask = false; ns.Detect.BuffsLeft = function() return {}, false end
+  local told = 0
+  local changed = ns.Ready.Changed; ns.Ready.Changed = function() told = told + 1 end
+  assert(pick("3") and r.elixirs == 3 and told == 1)            -- a warning that stands hears of a changed setting
+  press(L.READY_KIND_food); assert(told == 2); ns.Ready.Changed = changed
+  local shown = 0
+  local was = ns.Ready.Test; ns.Ready.Test = function() shown = shown + 1 end
+  assert(press(L.READY_TEST) == 1 and shown == 1); ns.Ready.Test = was end},
+{"the macros page lists every macro, names the spells not learned, and Create reports instead of failing", function()
+  O:Select("macros"); press(ns.L.MACRO_ALL)
+  local M = ns.Macros
+  assert(#M.Available(ns.Detect.IsKnown, nil, true) > #M.Available(ns.Detect.IsKnown))     -- spell 871 is unknown in this test
+  local named = 0
+  for _, w in ipairs(Stub.regions) do
+    local said = w.calls.SetText and w.calls.SetText[1]
+    if type(said) == "string" and said:find(ns.L.MACRO_UNLEARNED:format(M.SpellName("shieldWall")), 1, true) then named = named + 1 end
+  end
+  assert(named == 3, named)             -- RB Shield Wall, RB Big Cooldown, RB Last Stand
+  assert(press(ns.L.MACRO_CREATE) == #M.Available(ns.Detect.IsKnown, nil, true)) end},
+{"Only spells I know, on the macros page: just the macros the character can use; the same tick box as the rail's", function()
+  O:Select("macros"); press(ns.L.MACRO_ALL)
+  assert(not ticked(ns.L.OPT_KNOWN_ONLY))
+  local boxes = 0
+  for _, w in ipairs(made) do
+    if rawget(w, "tick") and w.text.calls.SetText[1] == ns.L.OPT_KNOWN_ONLY then boxes = boxes + 1 end
+  end
+  assert(boxes == 2, boxes)
+  local told, refresh = 0, ns.Mover.Refresh        -- the mover hears of it, for its handles
+  ns.Mover.Refresh = function(...) told = told + 1; return refresh(...) end
+  box(ns.L.OPT_KNOWN_ONLY).scripts.OnClick()
+  ns.Mover.Refresh = refresh
+  assert(DB:Profile().knownOnly == true and ticked(ns.L.OPT_KNOWN_ONLY) and told == 1)
+  local shown = 0
+  for _, w in ipairs(made) do
+    if w.kind == "Button" and w.shown and rawget(w, "text") and w.text.calls.SetText and w.text.calls.SetText[1] == ns.L.MACRO_CREATE
+       and rawget(w.parent, "box") and w.parent.shown then shown = shown + 1 end
+  end
+  assert(shown == #ns.Macros.Available(ns.Detect.IsKnown), shown)
+  box(ns.L.OPT_KNOWN_ONLY).scripts.OnClick(); assert(DB:Profile().knownOnly == false) end},
+{"an alert for a spell not learned is listed greyed and has its page, which says so; Only spells I know takes it away", function()
+  local function row(key)
+    for _, w in ipairs(made) do if rawget(w, "page") == "alert" and w.key == key then return w end end
+  end
+  local function kicker()
+    for _, w in ipairs(Stub.regions) do
+      local said = w.calls.SetText and w.calls.SetText[1]
+      if type(said) == "string" and said:find("  /  " .. ns.L.OPT_ALERT:upper(), 1, true) then return said end
+    end
+  end
   O:Select("alert", "shieldWall")     -- spell 871 is unknown in this test
+  local wall, over = row("shieldWall"), row("overpower")
+  assert(wall.shown and wall.icon.calls.SetDesaturated[1] == true and over.icon.calls.SetDesaturated[1] == false)
+  assert(wall.name.calls.SetTextColor[1] ~= over.name.calls.SetTextColor[1])
+  assert(kicker():find(ns.L.OPT_UNLEARNED:upper(), 1, true), kicker())
+  press(ns.L.OPT_ENABLED)
+  box(ns.L.OPT_KNOWN_ONLY).scripts.OnClick()        -- on the alert's own page: the list moves to its first alert
+  assert(not wall.shown and over.shown and not kicker():find(ns.L.OPT_UNLEARNED:upper(), 1, true), kicker())
+  O:Select("alert", "shieldWall"); assert(not kicker():find(ns.L.OPT_UNLEARNED:upper(), 1, true))    -- can't be selected now
+  box(ns.L.OPT_KNOWN_ONLY).scripts.OnClick(); assert(wall.shown)
   O:Select("alert", "overpower"); press(ns.L.OPT_ENABLED) end},
 {"every control on every page survives being used", function()
   for _, d in ipairs({"overpower", "battleShout", "lowHealth", "sunder"}) do
@@ -112,15 +203,16 @@ return {
   assert(DB:Alert("overpower").size == 1.5 and DB:Alert("overpower").opacity == 1.5, DB:Alert("overpower").size)
   assert(DB:Profile().scale == 1.5) end},
 {"picking a colour on the wheel tints painted art; cancelling puts it back", function()
-  RagebornDB = nil; DB:Init("Bob-Realm")
-  local o = DB:Alert("overpower"); o.style, o.recolor = "paint:legacy_overpower_side1", false; O:Select("alert", "overpower")
-  assert(ns.Styles.Get(o.style).family == "painted" and o.recolor == false)
+  RagebornDB = nil; DB:Init("Bob-Realm"); O:Open()
+  local o = DB:Alert("overpower"); o.style = "paint:legacy_overpower_side1"; O:Select("alert", "overpower")
+  assert(ns.Styles.Get(o.style).family == "painted" and o.tintPainted == false and o.recolor == true)
   for _, w in ipairs(made) do                   -- the first colour swatch made is the alert's colour
     local size = w.calls.SetSize
     if w.kind == "Button" and size and size[1] == 80 and size[2] == 26 then w.scripts.OnClick(w); break end
   end
-  wheel.swatchFunc(); assert(o.recolor == true and o.color.r == 0.2 and o.color.b == 0.6)
-  wheel.cancelFunc(); assert(o.recolor == false and o.color.g == 0.75) end},
+  wheel.swatchFunc(); assert(o.tintPainted == true and o.colors.painted.r == 0.2 and o.colors.painted.b == 0.6)
+  assert(o.recolor == true and o.colors.game.g == 0.75 and o.colors.sigil.g == 0.66)      -- the game piece and the sigil: as they were
+  wheel.cancelFunc(); assert(o.tintPainted == false and o.colors.painted.g == 0.66) end},
 {"the window keeps its place on screen at any size, and takes its fonts from the profile", function()
   RagebornDB = nil; DB:Init("Bob-Realm"); O:Open()
   local win, bar
@@ -173,6 +265,67 @@ return {
   assert(RagebornDB.profiles.Pasted == nil)
   assert(press(ns.L.OPT_PROFILE_IMPORT) == 1 and RagebornDB.profiles.Pasted.alerts.overpower.enabled == true)
   assert(DB:Current() == "Bob-Realm"); name.GetText, paste.GetText = nil, nil end},
+{"profiles: Import names the profile, clears the box, makes it the one to manage and asks whether to use it", function()
+  RagebornDB = nil; DB:Init("Bob-Realm"); DB:ApplyPreset("prot"); DB:Alert("revenge").size = 1.5
+  local text = DB:Export(); O:Select("profiles")
+  local name, out, paste
+  for _, w in ipairs(made) do
+    if w.kind == "EditBox" and w.calls.SetMaxLetters and not w.calls.SetMultiLine then
+      if w.calls.SetMaxLetters[1] == 40 then name = w elseif w.scripts.OnTextChanged then out = w else paste = w end
+    end
+  end
+  -- the boxes as the player has them: the paste box keeps its text until the page clears it
+  local typed, pasted = "  ", "hello"
+  name.GetText = function() return typed end; paste.GetText = function() return pasted end
+  paste.SetText = function(_, t) pasted = t end
+  local function import() hush(); asked = nil; assert(press(ns.L.OPT_PROFILE_IMPORT) == 1) end
+  import(); assert(#DB:List() == 1 and asked == nil and pasted == "hello")      -- not a profile: nothing made, asked or cleared
+  assert(said() == ns.L.OPT_ERROR .. " " .. ns.L.ERR_IMPORT)
+  -- no name typed: "Imported"
+  pasted = text; import(); assert(RagebornDB.profiles.Imported.alerts.revenge.size == 1.5 and pasted == "")
+  assert(said() == ns.L.OPT_INFO .. " " .. ns.L.OPT_PROFILE_IMPORTED:format("Imported"))
+  assert(asked and asked.text == ns.L.OPT_PROFILE_IMPORT_USE_ASK:format("Imported") and DB:Current() == "Bob-Realm")     -- asked, not answered
+  assert(StaticPopupDialogs.RAGEBORN_CONFIRM.button1 == ns.L.OPT_PROFILE_IMPORT_USE)
+  -- it is the profile to manage now: Export writes it, and says how long the text is
+  hush(); assert(press(ns.L.OPT_PROFILE_EXPORT) == 1 and out.calls.SetText[1] == DB:Export("Imported"))
+  assert(said() == ns.L.OPT_INFO .. " " .. ns.L.OPT_PROFILE_EXPORTED:format(#DB:Export("Imported")))
+  -- again: numbered. A name left in the Name box from before (it is out of sight) and already used: numbered too
+  pasted = text; import(); assert(RagebornDB.profiles["Imported 2"] ~= nil and asked.text:find("'Imported 2'", 1, true))
+  typed = " Bob-Realm "; pasted = text; import()
+  assert(RagebornDB.profiles["Bob-Realm 2"] ~= nil and asked.text:find("'Bob-Realm 2'", 1, true) and #DB:List() == 4)
+  -- a free name typed is the name; the question comes all the same
+  typed = "Friend"; pasted = text; import(); assert(RagebornDB.profiles.Friend ~= nil and asked.text:find("'Friend'", 1, true))
+  -- answered in combat: nothing changes (the game closes the box; a later import asks again)
+  combat = true; hush(); asked.fn(); combat = false
+  assert(DB:Current() == "Bob-Realm" and said() == ns.L.OPT_ERROR .. " " .. ns.L.ERR_IN_COMBAT)
+  typed = ""; pasted = text; import(); assert(asked.text:find("'Imported 3'", 1, true))
+  asked.fn(); assert(DB:Current() == "Imported 3" and DB:Alert("revenge").size == 1.5)
+  -- answered after the name went to another profile: not that one
+  DB:Use("Bob-Realm"); pasted = text; import(); local question = asked; assert(question.text:find("'Imported 4'", 1, true))
+  assert(DB:Rename("Imported 4", "Kept") == true and DB:Create("Imported 4") == true)
+  hush(); question.fn(); assert(DB:Current() == "Bob-Realm" and said() == ns.L.OPT_ERROR .. " " .. ns.L.ERR_NO_PROFILE)
+  -- answered after it was deleted: nothing
+  pasted = text; import(); question = asked; assert(DB:Delete("Imported 5") == true)
+  hush(); question.fn(); assert(DB:Current() == "Bob-Realm" and said() == ns.L.OPT_ERROR .. " " .. ns.L.ERR_NO_PROFILE)
+  name.GetText, paste.GetText, paste.SetText = nil, nil, nil; asked = nil end},
+{"profiles: Export warns when the text is longer than a Discord message, and says so when the profile is gone", function()
+  RagebornDB = nil; DB:Init("Bob-Realm"); O:Select("profiles")
+  local out, paste
+  for _, w in ipairs(made) do
+    if w.kind == "EditBox" and w.calls.SetMaxLetters and not w.calls.SetMultiLine and w.calls.SetMaxLetters[1] ~= 40 then
+      if w.scripts.OnTextChanged then out = w else paste = w end
+    end
+  end
+  local function export() hush(); assert(press(ns.L.OPT_PROFILE_EXPORT) == 1) end
+  for _, a in pairs(DB:Profile().alerts) do a.glowColor, a.glowOpacity, a.x = { r = 0.25, g = 0.5, b = 0.75 }, 0.5, a.x + 3 end
+  local text = DB:Export(); assert(#text > 2000)
+  export(); assert(out.calls.SetText[1] == text and said() == ns.L.OPT_INFO .. " " .. ns.L.OPT_PROFILE_EXPORTED_LONG:format(#text))
+  assert(said():find(tostring(#text), 1, true) and said():find("Discord", 1, true))
+  -- the profile to manage went away behind the page's back (it is the one last imported)
+  paste.GetText = function() return "RB1:()" end; assert(press(ns.L.OPT_PROFILE_IMPORT) == 1 and RagebornDB.profiles.Imported)
+  RagebornDB.profiles.Imported = nil
+  export(); assert(out.calls.SetText[1] == "" and said() == ns.L.OPT_ERROR .. " " .. ns.L.ERR_NO_PROFILE)
+  paste.GetText = nil; asked = nil; RagebornDB = nil; DB:Init("Bob-Realm") end},
 {"the wheel over anything in a scrolled list moves the list", function()
   RagebornDB = nil; DB:Init("Bob-Realm"); O:Open()
   O:Select("gallery", "overpower"); O:Select("macros"); O:Select("consumables"); O:Select("enchanting"); O:Select("profiles")
@@ -338,4 +491,83 @@ return {
 {"the Rend macro leaves Berserker Stance only, and its text says it stays in Defensive Stance", function()
   assert(ns.Macros.BY_KEY.rendAny.body:find("/cast [stance:3] Battle Stance; Rend", 1, true))
   assert(ns.L.MACRO_rendAny:find("Defensive Stance", 1, true) and not ns.L.MACRO_rendAny:find("any stance", 1, true)) end},
+{"the alert page says so when a setting can't be seen or heard: sounds off, a tint the same as the design's own", function()
+  RagebornDB = nil; DB:Init("Bob-Realm")
+  local function says(text)
+    for _, r in ipairs(Stub.regions) do
+      local t = r.calls.SetText
+      if t and type(t[1]) == "string" and t[1]:find(text, 1, true) then return true end
+    end
+    return false
+  end
+  local L = ns.L
+  -- the tick box with this label that is on the page now (Tint has one per kind of art)
+  local function shownBox(label)
+    for _, w in ipairs(made) do
+      if rawget(w, "tick") and w.shown and w.text.calls.SetText[1] == label then return w end
+    end
+  end
+  local o = DB:Alert("overpower"); O:Open(); O:Select("alert", "overpower")
+  assert(DB:Profile().sounds == false and not says(L.OPT_SOUND_MUTED))
+  o.sound = "bell"; O:Select("alert", "overpower"); assert(says(L.OPT_SOUND_MUTED))       -- picked, but every sound is off
+  DB:Profile().sounds = true; O:Select("alert", "overpower"); assert(not says(L.OPT_SOUND_MUTED))
+  -- low health in a fight: the game hides your health, so its sound can't play there
+  DB:Alert("lowHealth").sound = "bell"; O:Select("alert", "lowHealth"); assert(says(L.OPT_SOUND_LOW_HEALTH))
+  DB:Alert("lowHealth").sound = "none"; O:Select("alert", "lowHealth"); assert(not says(L.OPT_SOUND_LOW_HEALTH))
+  -- Tint on a sigil: Revenge's sigil is amber and so is the alert's colour, so ticking it changes nothing to see
+  local r = DB:Alert("revenge"); r.style = "sigil:revenge"; O:Select("alert", "revenge")
+  assert(ns.Styles.Get(r.style).family == "sigil" and r.tintSigil == false and not says(L.OPT_TINT_SAME))
+  local tint = shownBox(L.OPT_TINT); tint.scripts.OnClick(tint)
+  assert(r.tintSigil == true and r.recolor == true and says(L.OPT_TINT_SAME))              -- the sigil's own switch (the game piece's grey is left alone), and the hint
+  r.colors.sigil.r, r.colors.sigil.g, r.colors.sigil.b = 0.2, 0.4, 0.9; O:Select("alert", "revenge"); assert(not says(L.OPT_TINT_SAME))
+  -- every sigil starts with its own colour as its tint, so the note shows until one is picked: a near amber is another colour
+  local ov = DB:Alert("overpower"); ov.style, ov.tintSigil = "sigil:overpower", true; O:Select("alert", "overpower")
+  assert(says(L.OPT_TINT_SAME)); ov.colors.sigil.g = 0.62; O:Select("alert", "overpower"); assert(not says(L.OPT_TINT_SAME))
+  ov.tintSigil = false; ov.style = "gameArt"; O:Select("alert", "revenge")
+  tint.scripts.OnClick(tint); assert(r.tintSigil == false)
+  -- Tint on painted art is the other switch
+  r.style = "paint:legacy_overpower_side1"; O:Select("alert", "revenge")
+  tint = shownBox(L.OPT_TINT); tint.scripts.OnClick(tint); assert(r.tintPainted == true and r.recolor == true and r.tintSigil == false)
+  -- and Grey is the game piece's alone
+  r.style = "gameArt"; O:Select("alert", "revenge")
+  local grey = shownBox(L.OPT_GREY); grey.scripts.OnClick(grey); assert(r.recolor == false and r.tintPainted == true)
+  RagebornDB = nil; DB:Init("Bob-Realm") end},
+{"the Timer box is greyed for an alert that has no time to count", function()
+  RagebornDB = nil; DB:Init("Bob-Realm"); O:Open()
+  O:Select("alert", "execute"); assert(rawget(box(ns.L.OPT_TIMER), "on") == false)
+  O:Select("alert", "overpower"); assert(rawget(box(ns.L.OPT_TIMER), "on") == true)
+  O:Select("alert", "lowHealth"); assert(rawget(box(ns.L.OPT_TIMER), "on") == false and rawget(box(ns.L.OPT_ICON), "on") == true) end},
+{"no box that does nothing: Timer unticked where there is no time even with timers everywhere, Stance hint only where a proc window can open", function()
+  RagebornDB = nil; DB:Init("Bob-Realm"); O:Open(); DB:Profile().timerAll = true
+  O:Select("alert", "execute"); assert(not ticked(ns.L.OPT_TIMER) and box(ns.L.OPT_STANCE_HINT).shown == false)
+  O:Select("alert", "overpower"); assert(ticked(ns.L.OPT_TIMER) and box(ns.L.OPT_STANCE_HINT).shown == true)
+  O:Select("alert", "revenge"); assert(box(ns.L.OPT_STANCE_HINT).shown == true)
+  RagebornDB = nil; DB:Init("Bob-Realm") end},
+{"the colour wheel changes the alert it was opened on, also when another alert's page is opened meanwhile", function()
+  RagebornDB = nil; DB:Init("Bob-Realm"); O:Open()
+  local e, r = DB:Alert("execute"), DB:Alert("revenge")
+  e.style, r.style = "sigil:execute", "sigil:revenge"; O:Select("alert", "execute")
+  local eg, rr = e.colors.sigil.g, r.colors.sigil.r
+  for _, w in ipairs(made) do                   -- the first colour swatch made is the alert's colour
+    local size = w.calls.SetSize
+    if w.kind == "Button" and size and size[1] == 80 and size[2] == 26 then w.scripts.OnClick(w); break end
+  end
+  O:Select("alert", "revenge")
+  wheel.swatchFunc(); assert(e.colors.sigil.r == 0.2 and e.tintSigil == true and r.colors.sigil.r == rr and r.tintSigil == false)
+  assert(e.colors.game.g == 0.49)                                                -- Execute's game piece keeps its own tint
+  wheel.cancelFunc(); assert(e.colors.sigil.g == eg and e.tintSigil == false and r.colors.sigil.r == rr and r.tintSigil == false)
+  RagebornDB = nil; DB:Init("Bob-Realm") end},
+{"cancelling the colour wheel leaves Grey alone: only a Tint the wheel ticked is put back", function()
+  RagebornDB = nil; DB:Init("Bob-Realm"); O:Open()
+  local o = DB:Alert("overpower"); o.style = "ring"; O:Select("alert", "overpower")
+  assert(ns.Styles.Get(o.style).family == "shape" and o.recolor == true)
+  for _, w in ipairs(made) do                   -- the first colour swatch made is the alert's colour
+    local size = w.calls.SetSize
+    if w.kind == "Button" and size and size[1] == 80 and size[2] == 26 then w.scripts.OnClick(w); break end
+  end
+  local was = o.colors.shape.g
+  wheel.swatchFunc(); assert(o.colors.shape.r == 0.2 and o.recolor == true)
+  o.style, o.recolor = "gameArt", false                       -- meanwhile: back on the game piece, Grey unticked
+  wheel.cancelFunc(); assert(o.colors.shape.g == was and o.recolor == false)
+  RagebornDB = nil; DB:Init("Bob-Realm") end},
 }

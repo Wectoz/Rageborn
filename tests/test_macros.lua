@@ -63,6 +63,27 @@ return {
   unknown = 20252; local low = {}                 -- Intercept not learned yet: the plain Charge is offered instead
   for _, m in ipairs(Macros.Available(function(id) return id ~= 20252 and id ~= 20616 and id ~= 20617 end)) do low[m.key] = true end
   assert(low.chargeOnly and not low.chargeIntercept and not low.interceptAny) end},
+{"with unlearned, Available lists the macros for spells not learned too, and Missing names those spells", function()
+  fresh(); unknown = 355                          -- Taunt
+  local seen = {}
+  for _, m in ipairs(Macros.Available(ns.Detect.IsKnown, nil, true)) do seen[m.key] = true end
+  assert(seen.tauntMouseover and seen.tauntAll and not seen.chargeOnly)
+  local missing = Macros.Missing(Macros.BY_KEY.tauntAll, ns.Detect.IsKnown)
+  assert(#missing == 1 and missing[1] == "taunt" and Macros.SpellName("taunt") == "Taunt")
+  assert(#Macros.Missing(Macros.BY_KEY.chargeIntercept, ns.Detect.IsKnown) == 0)
+  -- nothing learned: every macro, each naming its spells in its own order
+  local none = function() return false end
+  assert(#Macros.Available(none, nil, true) == #Macros.LIST and #Macros.Available(none) == 0)
+  missing = Macros.Missing(Macros.BY_KEY.rageShout, none)
+  assert(missing[1] == "bloodrage" and missing[2] == "battleShout" and #missing == 2)
+  -- the macro for before Intercept goes once Intercept is known, here too
+  local low = {}
+  for _, m in ipairs(Macros.Available(function(id) return id == 20252 end, nil, true)) do low[m.key] = true end
+  assert(not low.chargeOnly and low.chargeIntercept and low.shieldSlam)
+  -- a spec tab still narrows the list
+  assert(#Macros.Available(none, "prot", true) < #Macros.LIST)
+  C_Spell = { GetSpellName = function(id) return id == 355 and "Spott" or nil end }
+  assert(Macros.SpellName("taunt") == "Spott" and Macros.SpellName("charge") == "Charge"); C_Spell = nil end},
 {"a spec tab lists that spec's macros and the ones for every spec", function()
   fresh(); local all, prot = Macros.Available(ns.Detect.IsKnown), Macros.Available(ns.Detect.IsKnown, "prot")
   local seen = {}; for _, m in ipairs(prot) do seen[m.key] = true end

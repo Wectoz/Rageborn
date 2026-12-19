@@ -9,6 +9,7 @@ local DB = {}
 ns.DB = DB
 
 local listeners = {}
+local READY_RANGE = { minutes = { 1, 10 }, elixirs = { 1, 3 } }     -- the raid-ready check's numbers
 local current      -- name of the profile in use
 local charKey      -- "Name-Realm"
 local watcher, waiting   -- the frame that hears talent changes; a switch waiting for combat to end
@@ -16,7 +17,7 @@ local watcher, waiting   -- the frame that hears talent changes; a switch waitin
 -- Where the alerts drawn as buttons go: reminders in a row under the character; under them one
 -- row with the defensives filling leftwards from the middle and the offensives rightwards; the
 -- target's debuffs at the foot. PITCH apart; the rows leave room for the timer under an icon.
-local DEFAULTS_V = 16       -- the newest "once" step in repair
+local DEFAULTS_V = 17       -- the newest "once" step in repair
 local GROUP_Y = { procs = 0, reminders = -150, defensives = -240, offensives = -240, lowHealth = 0, target = -330 }
 local OLD_GROUP_Y = { reminders = -140, defensives = -200, offensives = -260, target = -320 }
 local PITCH = 70
@@ -76,6 +77,18 @@ local OLD15 = {
              bloodrage = { 0.9, 0.15, 0.15 }, sunder = { 0.9, 0.6, 0.3 }, rend = { 0.9, 0.2, 0.2 }, thunderClap = { 0.6, 0.8, 1 }, clapPull = { 0.6, 0.8, 1 } },
 }
 local GLOW_GOLD = { 1, 0.85, 0.3 }      -- what every glow once was (repair)
+-- The animated effect a spell's button wears by default (FxList.lua), as ASTRA assigned its
+-- set (docs/fx/NOTES.md): Execute is on fire, Overpower is cut by a riposte, Revenge and the
+-- shield are steel plate, Victory Rush and Rend bleed, Thunder Clap and the interrupt crackle,
+-- and what has no theme of its own wears the laurel. The shouts get Fable's war cry. An alert
+-- not named here, and every alert on a build without the effect, keeps the proc loop.
+local GLOW_FX = { execute = "flames", overpower = "riposte", fearBreak = "riposte",
+                  revenge = "steelGuard", shieldBlock = "steelGuard", sunder = "steelGuard",
+                  victoryRush = "bloodletting", rend = "bloodletting", lowHealth = "bloodletting",
+                  clapPull = "thunder", thunderClap = "thunder", interrupt = "thunder",
+                  battleShout = "warcry", demoPull = "warcry", demoShout = "warcry",
+                  rageDump = "laurel", taunt = "laurel", racial = "laurel" }
+local GLOW_FX_V = 1         -- the newest "once" step for the effects in repair
 -- game pieces greyed before the tint: their own colours would fight it
 local ART_GREY = { overpower = true, shieldWall = true, revenge = true, execute = true,
                    victoryRush = true, interrupt = true, battleShout = true }
@@ -86,6 +99,22 @@ local ICON_SHAPE = { ring = true, square = true, frame = true, bar = true }
 local function lasting(def) return (def.kind == "active" or def.kind == "buff") and def.proc ~= "queued" end
 
 local function defaultStyle(def) return ns.Styles and ns.Styles.DefaultFor(def) or def.defaultStyle end
+-- The kind of design a style is (Styles: family), told from its key: a saved profile is read
+-- before the styles are there to ask.
+local function familyOf(style)
+    if style == "gameArt" or style:find("^art%d") then return "game" end
+    if style:find("^paint:") then return "painted" end
+    if style:find("^sigil:") then return "sigil" end
+    return "shape"
+end
+DB.FamilyOf = familyOf
+-- The one colour an alert had for every design, and its Grey, as the defaults gave them before
+-- each kind of design had its own (repair: what a table that names neither had).
+local function oldLook(def)
+    local style = defaultStyle(def)
+    local art = style == "gameArt"
+    return art and (ART_COLOR[def.key] or { 1, 1, 1 }) or COLOR[style] or role(def), art and ART_GREY[def.key] or false
+end
 -- drawn as a button in its group's row: not art around the character, not the screen's edges,
 -- not glow-only
 local function inRow(def)
@@ -93,27 +122,41 @@ local function inRow(def)
     return style ~= "gameArt" and style ~= "vignette" and def.defaultOpacity ~= 0
 end
 
+-- (A build without the effects' list leaves the profile's marker unset: the step below then
+-- waits for a build that has them.)
+local function hasFx() return #(ns.FxList or {}) > 0 end
+local function glowStyle(key)
+    for _, fx in ipairs(ns.FxList or {}) do
+        if fx.key == GLOW_FX[key] then return fx.key end
+    end
+    return "procLoop"
+end
+
 -- x: its place in the row (profileDefaults); without one, the middle.
 local function alertDefaults(def, x)
     local style = defaultStyle(def)
     local art = style == "gameArt"
     local rc = role(def)
-    -- art takes its piece's own tint; everything else (borders, bars, the screen's edge) its role's colour
-    local c = art and (ART_COLOR[def.key] or { 1, 1, 1 }) or COLOR[style] or rc
+    -- One colour per kind of design (Styles: family), so a colour picked for one kind doesn't
+    -- follow the alert to another. Game art takes its piece's own tint; everything else
+    -- (borders, bars, the screen's edge, a tinted sigil or painted piece) its role's colour.
+    local function rgb(c) return { r = c[1], g = c[2], b = c[3] } end
+    local colors = { game = rgb(ART_COLOR[def.key] or rc), shape = rgb(COLOR[style] or rc), sigil = rgb(rc), painted = rgb(rc) }
     -- art overlays sit around the screen centre; the others line up in a row per group
     local centred = art or style == "vignette"
     local running = def.kind == "buff" or def.kind == "active"      -- nothing to press: no button glow
     x = not centred and x or 0
     return {
         enabled = def.defaultOn, style = style,
-        color = { r = c[1], g = c[2], b = c[3] }, size = art and ART_SIZE[def.key] or 1,
+        colors = colors, size = art and ART_SIZE[def.key] or 1,
         opacity = art and ART_OPACITY[def.key] or 1,
         boost = art and ART_BOOST[def.key] or 0,        -- game art: a second copy drawn as light, to lift a dark piece
         onScreen = def.defaultOpacity ~= 0,   -- false: sound and button glow only
         x = x, y = centred and 0 or GROUP_Y[def.group] or 0, spread = 1,
         gemX = 0, gemY = art and GEM_Y[def.key] or 0,   -- the stack gems' own place: an offset from where the design puts them
-        side = ART_SIDE[def.key] or "both", recolor = art and ART_GREY[def.key] or false,   -- two-sided art: which side; painted art: tint it
-        tintSigil = false,                -- sigil art: wear the alert's colour instead of the piece's own
+        side = ART_SIDE[def.key] or "both", recolor = art and ART_GREY[def.key] or false,   -- two-sided art: which side; game art: grey it before the tint
+        tintSigil = false,                -- sigil art: wear the alert's sigil colour instead of the piece's own
+        tintPainted = false,              -- painted art: greyed and tinted instead of its own colours
         place = "auto",                   -- painted art: "auto" (as designed) | "sides" | "top"
         -- only the effect; profile.iconAll / timerAll switch the icon / timer on everywhere
         showIcon = ICON_SHAPE[style] or false, showName = false,
@@ -121,14 +164,21 @@ local function alertDefaults(def, x)
         fadeOut = lasting(def) and not art,       -- and dims as its time runs out; art holds steady
         pulse = def.kind == "usable",             -- what you can press pulses; buffs, shields and reminders hold still
         sound = "none", combatOnly = def.combatOnly or false,
-        glow = not running, glowStyle = "procLoop", glowColor = { r = rc[1], g = rc[2], b = rc[3] },
+        glow = not running, glowStyle = glowStyle(def.key), glowColor = { r = rc[1], g = rc[2], b = rc[3] },
         glowOpacity = rc == SCARLET and 0.85 or 0.65,
+        glowTint = false,                 -- an effect: wear the glow colour instead of its own colours
         stanceHint = true, threshold = def.defaultThreshold or 0,
     }
 end
 
 local function profileDefaults()
-    local p = { preset = "standard", enabled = true, scale = 1, iconAll = false, timerAll = false, defaultsV = DEFAULTS_V, sounds = false, critSound = "none", critChannel = "Master", glowEveryMacroSpell = false, consPatch = "now", window = { x = 0, y = 0, scale = 1, headFont = "friz", textFont = "arial" }, minimap = { angle = 200, hide = false }, alerts = {} }
+    local p = { preset = "standard", enabled = true, scale = 1, iconAll = false, timerAll = false, defaultsV = DEFAULTS_V, sounds = false, critSound = "none", critChannel = "Master", glowEveryMacroSpell = false, knownOnly = false, consPatch = "now", window = { x = 0, y = 0, scale = 1, headFont = "friz", textFont = "arial" }, minimap = { angle = 200, hide = false }, alerts = {} }
+    -- The raid-ready check (Ready.lua): off until the player wants it, like every alert. What it
+    -- looks at, how many elixirs that count it asks for, under how many minutes a buff is "about
+    -- to run out", whether a 5-man group counts, whether the main hand needs a stone (not when a
+    -- shaman's totem puts Windfury on it), and where its warning stands.
+    p.ready = { enabled = false, flask = true, elixir = true, food = true, weapon = true, elixirs = 2,
+                minutes = 5, party = false, mainHand = true, x = 0, y = 230 }
     -- A row fills from the middle outwards, the alerts that start switched on first, so what
     -- most players see sits together. Reminders and the target's row go left and right in turn.
     local index, place = {}, {}
@@ -147,6 +197,7 @@ local function profileDefaults()
         end
     end
     for _, def in ipairs(Data.ALERTS) do p.alerts[def.key] = alertDefaults(def, place[def.key]) end
+    if hasFx() then p.glowFx = GLOW_FX_V end
     return p
 end
 DB.Defaults = profileDefaults
@@ -193,14 +244,17 @@ local function changed()
     for _, fn in ipairs(listeners) do fn() end
 end
 
--- A profile that can be used: a table, with everything the defaults have.
-local function repair(name)
-    local db = RagebornDB
+-- A profile that can be used: a table, with everything the defaults have. store: where the
+-- profile is kept when that is not the saved settings (Export works on a copy).
+local function repair(name, store)
+    local db = store or RagebornDB
     if type(db.profiles[name]) ~= "table" then db.profiles[name] = {} end
     -- a marker that is not a number (a file edited by hand) would stop everything below: such a
     -- profile counts as up to date, so nothing the player set is "brought up" a second time
     local marker = db.profiles[name].defaultsV
-    if marker ~= nil and type(marker) ~= "number" then db.profiles[name].defaultsV = DEFAULTS_V end
+    if marker ~= nil and (type(marker) ~= "number" or marker ~= marker or marker == math.huge or marker == -math.huge) then
+        db.profiles[name].defaultsV = DEFAULTS_V      -- 1e999 too: a text can't carry it, and its reader would start from the first step
+    end
     -- settings saved by an older version, before the defaults fill the gaps
     local saved = db.profiles[name].alerts
     if saved ~= nil and type(saved) ~= "table" then db.profiles[name].alerts, saved = nil, nil end
@@ -256,9 +310,9 @@ local function repair(name)
                 -- the game piece sits where the painted one did: the player's place and icon stay.
                 -- Only a shape (this client lacks the file) needs its own place in the row.
                 if fresh.style ~= "gameArt" then a.x, a.y, a.showIcon = fresh.x, fresh.y, fresh.showIcon end
-                a.style, a.color, a.recolor = fresh.style, fresh.color, fresh.recolor
+                a.style, a.color, a.recolor = fresh.style, nil, fresh.recolor       -- no colour: the default's
             elseif type(a) == "table" and def and a.style == "gameArt" and defaults[key].style == "gameArt" then
-                a.color, a.recolor = defaults[key].color, defaults[key].recolor
+                a.color, a.recolor = nil, defaults[key].recolor
             end
         end
     end
@@ -353,7 +407,73 @@ local function repair(name)
             end
         end
     end
+    -- An alert had one colour for every design; now each kind of design has its own. Once, the
+    -- saved colour goes to the kind the alert is drawn in, so nothing on screen changes. A sigil
+    -- or painted piece that wore its own colours never showed it: there it was the game piece's.
+    -- Painted art's Tint was the game piece's Grey too: it becomes Tint, and Grey its default.
+    -- A setting the table lacks (a shared text names only what was changed) is read as the
+    -- default it had then, and only what differs from today's default is written.
+    -- An alert that has the one colour and none per kind is carried over whatever the marker
+    -- says: a marker that was no number counts as up to date, and an older version keeps this
+    -- version's marker on a text it reads while it drops the colours per kind.
+    if type(saved) == "table" then
+        local behind = (db.profiles[name].defaultsV or 0) < 17
+        local defaults
+        local function channel(v, old) return math.max(0, math.min(1, type(v) == "number" and v or old)) end
+        for key, a in pairs(saved) do
+            local def = Data.BY_KEY[key]
+            if type(a) == "table" and def and (behind or (a.color ~= nil and a.colors == nil)) then
+                defaults = defaults or profileDefaults().alerts
+                local was, grey = oldLook(def)
+                local style = type(a.style) == "string" and a.style or defaultStyle(def)
+                local family = familyOf(style)
+                local c = type(a.color) == "table" and a.color or {}
+                local r, g, b = channel(c.r, was[1]), channel(c.g, was[2]), channel(c.b, was[3])
+                if type(a.recolor) == "boolean" then grey = a.recolor end
+                if type(a.colors) ~= "table" then a.colors = {} end
+                -- a kind that already has a colour (a profile carried over before) keeps it
+                local function put(f)
+                    local now = defaults[key].colors[f]
+                    if type(a.colors[f]) ~= "table" and math.abs(r - now.r) + math.abs(g - now.g) + math.abs(b - now.b) > 1e-9 then
+                        a.colors[f] = { r = r, g = g, b = b }
+                    end
+                end
+                put(family)
+                -- a design this client lacks is drawn as a ring (Styles.Resolve): a shape
+                if ns.Styles and not ns.Styles.Get(style) then put("shape") end
+                if family == "sigil" and a.tintSigil ~= true or family == "painted" and not grey then put("game") end
+                if family == "painted" and a.tintPainted == nil then a.tintPainted, a.recolor = grey, nil end
+            end
+        end
+    end
+    -- the one colour itself is gone, also one an older version wrote back in the meantime
+    for _, a in pairs(type(saved) == "table" and saved or {}) do
+        if type(a) == "table" then a.color = nil end
+    end
     db.profiles[name].defaultsV = math.max(DEFAULTS_V, db.profiles[name].defaultsV or 0)    -- a newer version's marker stays
+    -- The effects are new. Once, a button glow still on the proc loop every alert began with
+    -- (or with no style saved at all) takes its spell's effect; a style the player picked
+    -- stays. (A marker of its own: the effects came after version 16's look and have nothing
+    -- to do with it.)
+    local fxV = db.profiles[name].glowFx
+    if hasFx() and type(saved) == "table" and (type(fxV) ~= "number" or fxV < GLOW_FX_V) then
+        for key, a in pairs(saved) do
+            local def = Data.BY_KEY[key]
+            if type(a) == "table" and def and (a.glowStyle == "procLoop" or a.glowStyle == nil) then
+                a.glowStyle = nil       -- the merge below fills in the new default
+                -- A colour the player gave the glow must still show: the effect wears it (Tint;
+                -- a profile that has not met the effects holds no Tint the player chose).
+                -- A glow still in its spell's own colour gets the effect in the effect's colours.
+                local c, rc = a.glowColor, role(def)
+                if glowStyle(key) ~= "procLoop" and type(c) == "table"
+                    and type(c.r) == "number" and type(c.g) == "number" and type(c.b) == "number"
+                    and math.abs(c.r - rc[1]) + math.abs(c.g - rc[2]) + math.abs(c.b - rc[3]) > 0.01 then
+                    a.glowTint = true
+                end
+            end
+        end
+    end
+    if hasFx() then db.profiles[name].glowFx = math.max(GLOW_FX_V, type(fxV) == "number" and fxV or 0) end
     for key, a in pairs(type(saved) == "table" and saved or {}) do
         local def = Data.BY_KEY[key]
         if type(a) == "table" and def then
@@ -364,6 +484,13 @@ local function repair(name)
         end
     end
     U.DeepMerge(db.profiles[name], profileDefaults())
+    -- the raid-ready check counts in whole minutes and whole elixirs, within what its page offers
+    local ready = db.profiles[name].ready
+    for key, range in pairs(READY_RANGE) do
+        local v = ready[key]
+        if type(v) ~= "number" or v ~= v then v = profileDefaults().ready[key] end
+        ready[key] = math.max(range[1], math.min(range[2], math.floor(v + 0.5)))
+    end
     if lost then
         for _, def in ipairs(Data.ALERTS) do db.profiles[name].alerts[def.key].enabled = lost[def.key] == true end
     end
@@ -537,11 +664,16 @@ end
 -- A profile as text: "RB1:" and the table written as (key=value,...), with 'text', numbers,
 -- t and f. Printable ASCII only. Reading it never runs anything: the text is walked letter
 -- by letter, and only what the defaults also have, with the same type, is kept.
+-- The text holds what differs from the defaults (the profile's preset deciding which alerts
+-- are on), so it is short enough to paste into a chat message; reading it fills in the rest,
+-- as it does for a profile saved by an older version. A text with everything in it, as
+-- versions up to 0.4.2 wrote, reads the same way.
 ----------------------------------------------------------------------
 local MAX_IMPORT, MAX_DEPTH = 65536, 8
 local RANGE = { size = { 0.5, 2 }, spread = { 0.5, 2 }, scale = { 0.5, 2 }, opacity = { 0, 1 }, threshold = { 0, 100 },
                 r = { 0, 1 }, g = { 0, 1 }, b = { 0, 1 }, x = { -5000, 5000 }, y = { -5000, 5000 },
-                gemX = { -5000, 5000 }, gemY = { -5000, 5000 }, boost = { 0, 1 }, glowOpacity = { 0, 1 } }
+                gemX = { -5000, 5000 }, gemY = { -5000, 5000 }, boost = { 0, 1 }, glowOpacity = { 0, 1 },
+                minutes = READY_RANGE.minutes, elixirs = READY_RANGE.elixirs }      -- the raid-ready check
 
 local function pack(v)
     local t = type(v)
@@ -623,13 +755,86 @@ local function fit(src, defaults)
     return out
 end
 
+-- What of v its default doesn't already say; nil when that is nothing. A colour goes whole
+-- when any of it differs: half a colour laid over another version's default would be a
+-- third colour. What the defaults don't have at all (an alert or a setting this version
+-- dropped) is left out: no reader of this version would keep it.
+local function changes(v, default)
+    if type(v) ~= "table" then
+        if v == default then return nil end
+        return v
+    end
+    local out, whole, plain, any = {}, {}, true, false
+    for k, d in pairs(default) do
+        local x = v[k]
+        whole[k] = x
+        if type(x) == "table" or type(d) == "table" then plain = false end
+        local c
+        if type(d) == "table" and type(x) == "table" then c = changes(x, d) elseif x ~= d then c = x end
+        if c ~= nil then out[k], any = c, true end
+    end
+    if not any then return nil end
+    return plain and default.r ~= nil and whole or out
+end
+
+-- A colour to three decimals: finer than the screen's 255 steps, and a third the length of
+-- what the colour picker hands over (0.81230002641677856).
+local function round(c)
+    for _, k in ipairs({ "r", "g", "b" }) do
+        if type(c[k]) == "number" then c[k] = math.floor(c[k] * 1000 + 0.5) / 1000 end
+    end
+end
+
 -- The profile as text. The settings window's place, size and fonts are not included.
+-- What the text leaves out, its reader fills in from its own defaults: an alert the sender
+-- never touched looks as that reader's version and client draw it (a client without a piece
+-- of game art has another default design for it), as it would after an update.
 function DB:Export(name)
-    local profile = RagebornDB.profiles[name or current]
-    if type(profile) ~= "table" then return nil, "ERR_NO_PROFILE" end
-    local shared = {}
-    for k, v in pairs(profile) do if k ~= "window" and k ~= "minimap" then shared[k] = v end end
+    local saved = RagebornDB.profiles[name or current]
+    if type(saved) ~= "table" then return nil, "ERR_NO_PROFILE" end
+    -- a copy, brought up to date first: a profile no character has used since an update still
+    -- has the older version's settings, which the defaults of this one can't be compared with
+    local store = { profiles = { copy = U.DeepCopy(saved) } }
+    repair("copy", store)
+    local profile = store.profiles.copy
+    for _, a in pairs(profile.alerts) do
+        if type(a) == "table" then
+            if type(a.glowColor) == "table" then round(a.glowColor) end
+            for _, c in pairs(type(a.colors) == "table" and a.colors or {}) do     -- one per kind of design
+                if type(c) == "table" then round(c) end
+            end
+        end
+    end
+    local defaults = profileDefaults()
+    if isPreset(profile.preset) then applyPreset(defaults, profile.preset) end
+    local shared = changes(profile, defaults) or {}
+    shared.window, shared.minimap = nil, nil
+    -- always said: the preset fills in the alerts the text leaves out, and the markers tell
+    -- the reader that nothing here needs bringing up to date (repair): without the effects'
+    -- one, a glow the sender put back on the proc loop would take its effect again. The
+    -- alerts too, if only as "()": the text is then read the way a saved profile is, step by step.
+    shared.preset, shared.defaultsV, shared.glowFx = profile.preset, profile.defaultsV, profile.glowFx
+    shared.alerts = shared.alerts or {}
+    for key, a in pairs(shared.alerts) do
+        local whole = profile.alerts[key]
+        a.enabled = whole.enabled       -- an alert the text names says whether it is on: repair fills in only the ones it doesn't name
+        if a.opacity ~= nil then a.onScreen = whole.onScreen end    -- repair takes an opacity without it for the old "Show on screen"
+    end
     return "RB1:" .. pack(shared)
+end
+
+-- The saved profile of that name, or nil: to tell whether a name still means the same profile.
+function DB:Named(name) return RagebornDB.profiles[name] end
+
+-- A name no profile has: base, else "base 2", "base 3" ...
+function DB:FreeName(base)
+    base = trim(base) or "Profile"
+    local name, n = base, 1
+    while RagebornDB.profiles[name] ~= nil do
+        n = n + 1
+        name = base .. " " .. n
+    end
+    return name
 end
 
 -- Creates a new profile from text made by Export. Never overwrites one.
@@ -646,8 +851,20 @@ function DB:Import(name, text)
     local t, stop = parse(body, 1, 1)
     if type(t) ~= "table" or stop ~= #body + 1 then return false, "ERR_IMPORT" end
     t.window, t.minimap = nil, nil       -- where the window and minimap button are is the reader's own
+    -- A text from before each kind of design had its own colour names one colour per alert: kept
+    -- aside (fit knows only today's settings) and handed to repair, which puts it where it belongs.
+    local legacy = {}
+    for key, a in pairs(type(t.alerts) == "table" and t.alerts or {}) do
+        if type(a) == "table" and a.color ~= nil and Data.BY_KEY[key] then      -- an alert this version lacks is left out anyway
+            legacy[key] = type(a.color) == "table" and fit(a.color, { r = 1, g = 1, b = 1 })
+            if not legacy[key] then return false, "ERR_IMPORT" end
+        end
+    end
     local profile = fit(t, profileDefaults())
     if not profile then return false, "ERR_IMPORT" end
+    for key, c in pairs(legacy) do
+        if type(profile.alerts) == "table" and profile.alerts[key] then profile.alerts[key].color = c end
+    end
     profiles[name] = profile
     repair(name)
     changed()

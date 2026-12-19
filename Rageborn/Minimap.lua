@@ -78,6 +78,7 @@ function Button:Start()
     button:RegisterForDrag("LeftButton")
     button:SetScript("OnClick", function(_, which)
         if which == "RightButton" then
+            if ns.Mover and ns.Mover:IsOn() then return end     -- move mode shows the alerts itself
             ns.Engine:Test(not ns.Engine:IsTesting())
         else
             ns.Options:Toggle()
