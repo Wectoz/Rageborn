@@ -800,8 +800,10 @@ local function BuildAlert()
     -- asked first: it overwrites what every other alert had
     local function toAll(ask, copy)
         return function()
-            local mine = opt()
+            local mine, profile = opt(), ns.DB:Profile()
             Confirm(ask, L.OPT_GLOW_ALL_YES, function()
+                -- asked about the profile that was open: answered after a switch, nothing is written
+                if ns.DB:Profile() ~= profile then return end
                 for _, d in ipairs(Data.ALERTS) do copy(ns.DB:Alert(d.key), mine) end
                 ns.Engine:Refresh(); p.Refresh(); p.Say(L.OPT_GLOW_ALL_DONE)
             end)
@@ -809,6 +811,8 @@ local function BuildAlert()
     end
     local colourAll = when(Button(p, 636, 380, 98, L.OPT_GLOW_COLOUR_ALL, toAll(L.OPT_GLOW_COLOUR_ASK, function(a, mine)
         a.glowColor.r, a.glowColor.g, a.glowColor.b = mine.glowColor.r, mine.glowColor.g, mine.glowColor.b
+        -- an effect shows the colour only with Tint: asked for on every button, it is ticked on each
+        if ns.Glow and ns.Glow.IsEffect(a.glowStyle) then a.glowTint = true end
     end)), hasButton)
     local opacityAll = when(Button(p, 742, 380, 98, L.OPT_GLOW_OPACITY_ALL, toAll(L.OPT_GLOW_OPACITY_ASK, function(a, mine)
         a.glowOpacity = mine.glowOpacity
@@ -829,8 +833,23 @@ local function BuildAlert()
     sampleIcon:SetPoint("TOPLEFT", sample, "TOPLEFT", 1, -1); sampleIcon:SetPoint("BOTTOMRIGHT", sample, "BOTTOMRIGHT", -1, 1)
     sampleIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     only[sample] = hasButton
-    local glowColour = when(Swatch(p, 748, 416, L.OPT_COLOUR, colour("glowColor")), hasButton)
-    local glowOpacity = when(Slider(p, 530, 444, 310, L.OPT_OPACITY, 10, 100, 5, "%d%%", percent("glowOpacity")), hasButton)
+    -- An effect (flames, ...) keeps its own colours until one is picked on the wheel: picking
+    -- turns Tint on, cancelling the wheel puts Tint back as it was. A plain glow always takes
+    -- the colour and has no Tint box.
+    local isEffect = function() return hasButton() and ns.Glow ~= nil and ns.Glow.IsEffect(opt().glowStyle) end
+    -- The wheel stays open while another alert or profile is chosen: what it picks goes to
+    -- the alert it was opened for.
+    local glowOf, glowTintBefore
+    local glowColour = when(Swatch(p, 748, 416, L.OPT_COLOUR, function() return opt().glowColor end, function(r, g, b, cancelled)
+        local o = glowOf or opt()
+        if cancelled then o.glowTint = glowTintBefore
+        elseif ns.Glow and ns.Glow.IsEffect(o.glowStyle) then o.glowTint = true end
+        o.glowColor.r, o.glowColor.g, o.glowColor.b = r, g, b
+        changed()
+    end), hasButton)
+    function glowColour.onOpen() glowOf, glowTintBefore = opt(), opt().glowTint end
+    local glowOpacity = when(Slider(p, 530, 444, 236, L.OPT_OPACITY, 10, 100, 5, "%d%%", percent("glowOpacity")), hasButton)
+    local glowTint = when(Check(p, 776, 446, 64, L.OPT_TINT, field("glowTint")), isEffect)
     p:SetScript("OnHide", function() if ns.Glow then ns.Glow:Hide(sample) end end)     -- nothing animates unseen
 
     p.statusY = 478
@@ -856,6 +875,7 @@ local function BuildAlert()
         for control, test in pairs(only) do control:SetShown(test() and true or false) end
         refreshControls()
         kind.Able(o.glow); glowColour.Able(o.glow); glowOpacity.Able(o.glow); colourAll.Able(o.glow); opacityAll.Able(o.glow)
+        glowTint.Able(o.glow)
         for i = firstLook, lastLook do p.controls[i].Able(o.onScreen) end
         icon.Able(o.onScreen and not everywhere("iconAll"))
         -- no time to count (Execute, low health): no timer to show
@@ -892,7 +912,7 @@ local function BuildAlert()
         sampleIcon:SetAlpha(lit and 1 or 0.45)
         if ns.Glow then
             local c = o.glowColor
-            if lit and p:IsVisible() then ns.Glow:Show(sample, o.glowStyle, c.r, c.g, c.b, o.glowOpacity) else ns.Glow:Hide(sample) end
+            if lit and p:IsVisible() then ns.Glow:Show(sample, o.glowStyle, c.r, c.g, c.b, o.glowOpacity, o.glowTint) else ns.Glow:Hide(sample) end
         end
     end
     return p

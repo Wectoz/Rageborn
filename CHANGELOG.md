@@ -40,6 +40,10 @@ The release workflow takes the section for the version it builds as the release 
 - Whatever you left at its default looks, for the friend who imports it, the way their own Rageborn draws it. Everything you set arrives as you set it.
 - Texts exported by older versions still import, and the new short ones import in 0.4.0 and later. Anyone on a version before 0.4.0 should update first.
 - Import no longer needs a name first: without one the new profile is called "Imported", and a name that is already used gets a number. Rageborn then asks whether to use the profile right away.
+- Animated effects on your action buttons. While a proc is up, its button can now burn, bleed or crackle instead of only glowing. Twelve effects join the four glow styles in each alert's Button glow list, in two hands: Flames, Riposte, Steel Guard, Bloodletting, Thunder and Laurel are drawn solid, and Blaze, Embers, Storm, Blood, War cry and Slash are made of light.
+- Execute's button is on fire in execute range. A riposte cuts across Overpower, Revenge, Shield Block and Sunder Armor are plated in steel, Victory Rush and Rend bleed, Thunder Clap and the interrupt crackle with lightning, the shouts send out a war cry, and the rage dump, Taunt and your racial wear a laurel. A button glow you already changed stays as you set it, and a glow colour you picked is kept: the effect comes tinted with it.
+- An effect comes in its own colours. Tick Tint next to the glow colour, or pick a colour, to have it in yours.
+- If the game can't play an effect, the button pulses instead.
 
 ## 0.4.2
 
