@@ -1113,9 +1113,9 @@ local function BuildReady()
     Label(p, 200, 312, 12, C.secondary, L.READY_ELIXIR_HELP .. " " .. L.READY_MAIN_HAND_HELP, 640)
 
     -- what the check finds now: a line per thing it looks at, two for two weapons
-    Heading(p, 200, 362, 640, L.READY_NOW)
+    Heading(p, 200, 378, 640, L.READY_NOW)
     local lines = {}
-    for i = 1, 5 do lines[i] = Label(p, 200, 366 + i * 20, 13, C.ink, "", 300) end
+    for i = 1, 5 do lines[i] = Label(p, 200, 382 + i * 20, 13, C.ink, "", 300) end
     local now = p.Add({ Refresh = function()
         local rows, n = Ready.Check(), 0
         local function say(text, state)
@@ -1132,9 +1132,9 @@ local function BuildReady()
         end
         for i = n + 1, #lines do lines[i]:SetText("") end
     end })
-    p.Add(Button(p, 520, 384, 120, L.READY_CHECK_NOW, function() Ready:Run(true) end))
-    p.Add(Button(p, 648, 384, 120, L.READY_TEST, function() Ready:Test() end))
-    Label(p, 520, 418, 12, C.secondary, L.READY_TEST_HELP, 320)
+    p.Add(Button(p, 520, 400, 120, L.READY_CHECK_NOW, function() Ready:Run(true) end))
+    p.Add(Button(p, 648, 400, 120, L.READY_TEST, function() Ready:Test() end))
+    Label(p, 520, 434, 12, C.secondary, L.READY_TEST_HELP, 320)
     -- a drink, a meal, a stone, another weapon, the end of a fight: the lines follow; and once a
     -- second anyway, since the times move with nothing else happening. Not in a fight: buffs
     -- change all the time there and the game hides them anyway.
