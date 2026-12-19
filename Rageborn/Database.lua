@@ -76,13 +76,17 @@ local OLD15 = {
              bloodrage = { 0.9, 0.15, 0.15 }, sunder = { 0.9, 0.6, 0.3 }, rend = { 0.9, 0.2, 0.2 }, thunderClap = { 0.6, 0.8, 1 }, clapPull = { 0.6, 0.8, 1 } },
 }
 local GLOW_GOLD = { 1, 0.85, 0.3 }      -- what every glow once was (repair)
--- The animated effect a spell's button wears by default (FxList.lua): Execute is on fire,
--- Overpower is two cuts, Thunder Clap crackles, Revenge and Shield Block are steel, Victory
--- Rush and Rend bleed, the shouts shout, and rage about to spill smoulders. An alert not named
--- here, and every alert on a build without the effect, keeps the proc loop.
-local GLOW_FX = { execute = "flames", overpower = "slash", clapPull = "storm", thunderClap = "storm",
-                  revenge = "steel", shieldBlock = "steel", victoryRush = "blood", rend = "blood",
-                  battleShout = "warcry", demoPull = "warcry", demoShout = "warcry", rageDump = "embers" }
+-- The animated effect a spell's button wears by default (FxList.lua), as ASTRA assigned its
+-- set (docs/fx/NOTES.md): Execute is on fire, Overpower is cut by a riposte, Revenge and the
+-- shield are steel plate, Victory Rush and Rend bleed, Thunder Clap and the interrupt crackle,
+-- and what has no theme of its own wears the laurel. The shouts get Fable's war cry. An alert
+-- not named here, and every alert on a build without the effect, keeps the proc loop.
+local GLOW_FX = { execute = "flames", overpower = "riposte", fearBreak = "riposte",
+                  revenge = "steelGuard", shieldBlock = "steelGuard", sunder = "steelGuard",
+                  victoryRush = "bloodletting", rend = "bloodletting", lowHealth = "bloodletting",
+                  clapPull = "thunder", thunderClap = "thunder", interrupt = "thunder",
+                  battleShout = "warcry", demoPull = "warcry", demoShout = "warcry",
+                  rageDump = "laurel", taunt = "laurel", racial = "laurel" }
 local GLOW_FX_V = 1         -- the newest "once" step for the effects in repair
 -- game pieces greyed before the tint: their own colours would fight it
 local ART_GREY = { overpower = true, shieldWall = true, revenge = true, execute = true,
@@ -101,6 +105,9 @@ local function inRow(def)
     return style ~= "gameArt" and style ~= "vignette" and def.defaultOpacity ~= 0
 end
 
+-- (A build without the effects' list leaves the profile's marker unset: the step below then
+-- waits for a build that has them.)
+local function hasFx() return #(ns.FxList or {}) > 0 end
 local function glowStyle(key)
     for _, fx in ipairs(ns.FxList or {}) do
         if fx.key == GLOW_FX[key] then return fx.key end
@@ -163,7 +170,7 @@ local function profileDefaults()
         end
     end
     for _, def in ipairs(Data.ALERTS) do p.alerts[def.key] = alertDefaults(def, place[def.key]) end
-    p.glowFx = GLOW_FX_V
+    if hasFx() then p.glowFx = GLOW_FX_V end
     return p
 end
 DB.Defaults = profileDefaults
@@ -372,18 +379,20 @@ local function repair(name)
     end
     db.profiles[name].defaultsV = math.max(DEFAULTS_V, db.profiles[name].defaultsV or 0)    -- a newer version's marker stays
     -- The effects are new. Once, a button glow still on the proc loop every alert began with
-    -- takes its spell's effect; a style the player picked stays. (A marker of its own: the
-    -- effects came after version 16's look and have nothing to do with it.)
+    -- (or with no style saved at all) takes its spell's effect; a style the player picked
+    -- stays. (A marker of its own: the effects came after version 16's look and have nothing
+    -- to do with it.)
     local fxV = db.profiles[name].glowFx
-    if type(saved) == "table" and (type(fxV) ~= "number" or fxV < GLOW_FX_V) then
+    if hasFx() and type(saved) == "table" and (type(fxV) ~= "number" or fxV < GLOW_FX_V) then
         for key, a in pairs(saved) do
             local def = Data.BY_KEY[key]
-            if type(a) == "table" and def and a.glowStyle == "procLoop" then
+            if type(a) == "table" and def and (a.glowStyle == "procLoop" or a.glowStyle == nil) then
                 a.glowStyle = nil       -- the merge below fills in the new default
-                -- A colour the player gave the glow must still show: the effect wears it (Tint).
+                -- A colour the player gave the glow must still show: the effect wears it (Tint;
+                -- a profile that has not met the effects holds no Tint the player chose).
                 -- A glow still in its spell's own colour gets the effect in the effect's colours.
                 local c, rc = a.glowColor, role(def)
-                if glowStyle(key) ~= "procLoop" and a.glowTint == nil and type(c) == "table"
+                if glowStyle(key) ~= "procLoop" and type(c) == "table"
                     and type(c.r) == "number" and type(c.g) == "number" and type(c.b) == "number"
                     and math.abs(c.r - rc[1]) + math.abs(c.g - rc[2]) + math.abs(c.b - rc[3]) > 0.01 then
                     a.glowTint = true
@@ -391,7 +400,7 @@ local function repair(name)
             end
         end
     end
-    db.profiles[name].glowFx = math.max(GLOW_FX_V, type(fxV) == "number" and fxV or 0)
+    if hasFx() then db.profiles[name].glowFx = math.max(GLOW_FX_V, type(fxV) == "number" and fxV or 0) end
     for key, a in pairs(type(saved) == "table" and saved or {}) do
         local def = Data.BY_KEY[key]
         if type(a) == "table" and def then

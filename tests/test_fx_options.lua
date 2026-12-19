@@ -71,7 +71,7 @@ return {
   chip.scripts.OnClick(chip); wheel.swatchFunc(); assert(e.glowTint == false and e.glowColor.g == 0.4)
   e.glowStyle = "flames" end},
 {"Colour to all puts the colour on every button: an effect is tinted with it, a plain glow just takes it", function()
-  local o, e, r = DB:Alert("overpower"), DB:Alert("execute"), DB:Alert("racial")
+  local o, e, r = DB:Alert("overpower"), DB:Alert("execute"), DB:Alert("shieldWall")
   e.glowTint, e.glowStyle, r.glowStyle = false, "flames", "procLoop"
   o.glowColor.r, o.glowColor.g, o.glowColor.b = 0.1, 0.2, 0.9
   O:Select("alert", "overpower")
@@ -82,6 +82,31 @@ return {
   assert(asked and e.glowTint == false); asked()
   assert(e.glowColor.b == 0.9 and e.glowTint == true and r.glowColor.b == 0.9 and r.glowTint == false)
   e.glowTint = false end},
+{"Colour to all answered after the profile was switched writes nothing", function()
+  local o = DB:Alert("overpower"); o.glowColor.r, o.glowColor.g, o.glowColor.b = 0.1, 0.2, 0.9
+  O:Select("alert", "overpower")
+  local asked; StaticPopup_Show = function(_, _, _, fn) asked = fn end
+  for _, w in ipairs(made) do
+    if w.kind == "Button" and w.scripts.OnClick and rawget(w, "text") and w.text.calls.SetText and w.text.calls.SetText[1] == ns.L.OPT_GLOW_COLOUR_ALL then w.scripts.OnClick(w) end
+  end
+  assert(asked and DB:Create("Other") and DB:Use("Other"))
+  local before = DB:Alert("execute").glowColor.b; assert(before ~= 0.9)
+  asked(); assert(DB:Alert("execute").glowColor.b == before and DB:Alert("execute").glowTint == false)
+  -- back on the profile it was asked about, the answer counts
+  DB:Use("Bob-Realm"); DB:Alert("execute").glowColor.b = 0.3; asked(); assert(DB:Alert("execute").glowColor.b == 0.9)
+  DB:Alert("execute").glowTint = false end},
+{"the colour wheel left open while another alert is chosen still colours the alert it was opened for", function()
+  local e, o = DB:Alert("execute"), DB:Alert("overpower")
+  e.glowStyle, e.glowTint, o.glowStyle, o.glowTint = "flames", false, "pulse", false
+  e.glowColor.g, o.glowColor.g = 0.9, 0.8
+  O:Select("alert", "execute"); local chip = glowSwatch()
+  chip.scripts.OnClick(chip); O:Select("alert", "overpower"); wheel.swatchFunc()
+  assert(e.glowColor.g == 0.4 and e.glowTint == true and o.glowColor.g == 0.8 and o.glowTint == false)
+  wheel.cancelFunc(); assert(e.glowColor.g == 0.9 and e.glowTint == false and o.glowColor.g == 0.8)
+  -- and after a switch of profile it does not reach into the new one
+  chip.scripts.OnClick(chip); DB:Use("Other"); wheel.swatchFunc()
+  assert(o.glowColor.g == 0.4 and DB:Alert("overpower").glowColor.g ~= 0.4)
+  DB:Use("Bob-Realm"); o.glowStyle = "riposte" end},
 {"the sample button plays the effect, in its own colours or tinted as the page says", function()
   local e = DB:Alert("execute"); e.glow, e.glowTint, e.glowStyle = true, false, "flames"
   O:Select("alert", "execute")

@@ -63,42 +63,95 @@ return {
   -- a plain glow is always in the colour, Tint or not
   G:Show(b, "pulse", 0.2, 0.4, 0.6, 1); local plain = glowOf(b).made[2]
   assert(plain.calls.SetVertexColor[1] == 0.2 and plain.calls.SetDesaturated == nil) end},
+{"a button that changed size since gets its glow sized and placed again", function()
+  local b = button(); local fx = Fx[1]
+  G:Show(b, fx.key, 1, 1, 1, 1); local f = glowOf(b); local tex = f.made[1]
+  assert(math.abs(f.calls.SetSize[1] - fx.size * 40) < 0.001)
+  b.GetWidth = function() return 60 end; b.GetHeight = function() return 50 end
+  G:Show(b, fx.key, 1, 1, 1, 1)
+  assert(math.abs(f.calls.SetSize[1] - fx.size * 60) < 0.001 and math.abs(f.calls.SetSize[2] - fx.size * 50) < 0.001)
+  assert(math.abs(tex.calls.SetPoint[4] - fx.x * 60) < 0.001 and math.abs(tex.calls.SetPoint[5] - fx.y * 50) < 0.001)
+  assert(math.abs(tex.calls.SetSize[1] - fx.size * 60) < 0.001)
+  -- a plain glow too
+  G:Show(b, "pulse", 1, 1, 1, 1); b.GetWidth = function() return 30 end; G:Show(b, "pulse", 1, 1, 1, 1)
+  assert(math.abs(f.calls.SetSize[1] - 1.25 * 30) < 0.001) end},
+{"a client that cannot play an effect shows the pulse instead, and never the sheet of pictures", function()
+  -- a second copy of Glow: what it gives up on, it gives up on for good
+  local other = Stub.load("Util.lua", {})
+  for _, f in ipairs({"Locale.lua", "Data.lua", "Database.lua", "FxList.lua"}) do Stub.load(f, other) end
+  other.Engine, other.Bars = ns.Engine, ns.Bars
+  Stub.load("Glow.lua", other)
+  local OG, key, refused = other.Glow, Fx[1].key, Fx[2].key
+  local b = button(); OG:Show(b, "pulse", 1, 1, 1, 1); local f = glowOf(b)
+  local pulse = f.made[1]; assert(pulse.shown == true)
+  -- this client has no FlipBook animation
+  local group = f.CreateAnimationGroup
+  f.CreateAnimationGroup = function(self) local g = group(self); local create = g.CreateAnimation
+    g.CreateAnimation = function(me, kind) if kind == "FlipBook" then error("no such animation") end; return create(me, kind) end
+    return g end
+  OG:Show(b, key, 1, 0.5, 0, 1)
+  local sheet = f.made[2]
+  assert(sheet.calls.SetTexture[1]:find(key, 1, true) and sheet.shown == false, "the sheet stays unseen")
+  assert(pulse.shown == true and f.shown and pulse.calls.SetVertexColor[2] == 0.5, "the pulse stands in, in the alert's colour")
+  OG:Show(b, key, 0, 1, 0, 1); assert(#f.made == 2, "not tried again")
+  OG:Hide(b); assert(pulse.shown == false); OG:Show(b, key, 0, 1, 0, 1); assert(pulse.shown == true)
+  -- on another button too, without a second attempt
+  local b2 = button(); OG:Show(b2, key, 1, 1, 1, 1); assert(#glowOf(b2).made == 1)
+  -- a file the client refuses
+  local b3 = button(); OG:Show(b3, "pulse", 1, 1, 1, 1); local f3 = glowOf(b3)
+  local texture = f3.CreateTexture
+  f3.CreateTexture = function(self, ...) local t = texture(self, ...); t.SetTexture = function() return false end; return t end
+  OG:Show(b3, refused, 1, 1, 1, 1)
+  assert(#f3.made == 2 and f3.made[2].shown == false and f3.made[1].shown == true) end},
 {"by default Execute's button is on fire, and every default names an effect there is", function()
   RagebornDB = nil; DB:Init("Bob-Realm")
   assert(DB:Alert("execute").glowStyle == "flames" and DB:Alert("execute").glowTint == false)
-  assert(DB:Alert("overpower").glowStyle == "slash" and DB:Alert("clapPull").glowStyle == "storm" and DB:Alert("revenge").glowStyle == "steel" and DB:Alert("victoryRush").glowStyle == "blood")
-  assert(DB:Alert("battleShout").glowStyle == "warcry" and DB:Alert("rageDump").glowStyle == "embers")
+  assert(DB:Alert("overpower").glowStyle == "riposte" and DB:Alert("clapPull").glowStyle == "thunder" and DB:Alert("revenge").glowStyle == "steelGuard" and DB:Alert("victoryRush").glowStyle == "bloodletting")
+  assert(DB:Alert("battleShout").glowStyle == "warcry" and DB:Alert("rageDump").glowStyle == "laurel")
   for _, def in ipairs(ns.Data.ALERTS) do
     local style = DB:Alert(def.key).glowStyle
     assert(style == "procLoop" or G.IsEffect(style), def.key .. " " .. tostring(style))
   end
-  assert(DB:Alert("racial").glowStyle == "procLoop" and DB:Profile().glowFx == 1) end},
+  assert(DB:Alert("shieldWall").glowStyle == "procLoop" and DB:Profile().glowFx == 1) end},
 {"an older profile: a glow still on the proc loop takes its effect once, a style the player picked stays", function()
   RagebornDB = { profiles = { ["Bob-Realm"] = { defaultsV = 16, alerts = {
-    execute = { glowStyle = "procLoop" }, overpower = { glowStyle = "ants" }, racial = { glowStyle = "procLoop" } } } } }
+    execute = { glowStyle = "procLoop" }, overpower = { glowStyle = "ants" }, shieldWall = { glowStyle = "procLoop" } } } } }
   DB:Init("Bob-Realm")
-  assert(DB:Alert("execute").glowStyle == "flames" and DB:Alert("overpower").glowStyle == "ants" and DB:Alert("racial").glowStyle == "procLoop")
+  assert(DB:Alert("execute").glowStyle == "flames" and DB:Alert("overpower").glowStyle == "ants" and DB:Alert("shieldWall").glowStyle == "procLoop")
   assert(DB:Profile().defaultsV == 16 and DB:Profile().glowFx == 1)
   -- a glow colour the player chose still shows on the effect (Tint); the spell's own colour leaves the effect in its colours
   local own = DB:Alert("revenge").glowColor
   RagebornDB = { profiles = { ["Bob-Realm"] = { defaultsV = 16, alerts = {
     execute = { glowStyle = "procLoop", glowColor = { r = 0, g = 0, b = 1 } },
     revenge = { glowStyle = "procLoop", glowColor = { r = own.r, g = own.g, b = own.b } },
-    racial = { glowStyle = "procLoop", glowColor = { r = 0, g = 0, b = 1 } },
+    shieldWall = { glowStyle = "procLoop", glowColor = { r = 0, g = 0, b = 1 } },
     overpower = { glowStyle = "ants", glowColor = { r = 0, g = 0, b = 1 } } } } } }
   DB:Init("Bob-Realm")
   assert(DB:Alert("execute").glowStyle == "flames" and DB:Alert("execute").glowTint == true and DB:Alert("execute").glowColor.b == 1)
-  assert(DB:Alert("revenge").glowStyle == "steel" and DB:Alert("revenge").glowTint == false)
-  assert(DB:Alert("racial").glowTint == false and DB:Alert("overpower").glowTint == false)        -- no effect there: nothing to tint
+  assert(DB:Alert("revenge").glowStyle == "steelGuard" and DB:Alert("revenge").glowTint == false)
+  assert(DB:Alert("shieldWall").glowTint == false and DB:Alert("overpower").glowTint == false)        -- no effect there: nothing to tint
   -- back on the proc loop by the player's hand: it stays there
   DB:Alert("execute").glowStyle = "procLoop"; DB:Init("Bob-Realm"); assert(DB:Alert("execute").glowStyle == "procLoop")
   -- a marker from a newer version, or one that is no number, is left alone or mended
   DB:Profile().glowFx = 9; DB:Init("Bob-Realm"); assert(DB:Profile().glowFx == 9)
   DB:Profile().glowFx = "x"; DB:Init("Bob-Realm"); assert(DB:Profile().glowFx == 1) end},
+{"an older profile that saved a glow colour and no style: the effect comes tinted with it", function()
+  RagebornDB = { profiles = { ["Bob-Realm"] = { defaultsV = 16, alerts = {
+    execute = { glowColor = { r = 0, g = 0, b = 1 } }, revenge = { glow = false }, shieldWall = { glowColor = { r = 0, g = 0, b = 1 } } } } } }
+  DB:Init("Bob-Realm")
+  assert(DB:Alert("execute").glowStyle == "flames" and DB:Alert("execute").glowTint == true and DB:Alert("execute").glowColor.b == 1)
+  assert(DB:Alert("revenge").glowStyle == "steelGuard" and DB:Alert("revenge").glowTint == false)
+  assert(DB:Alert("shieldWall").glowStyle == "procLoop" and DB:Alert("shieldWall").glowTint == false) end},
 {"a build without the effects keeps the proc loop everywhere", function()
   local bare = Stub.load("Util.lua", {})
   for _, f in ipairs({"Locale.lua", "Data.lua", "Database.lua"}) do Stub.load(f, bare) end
   RagebornDB = nil; bare.DB:Init("Bob-Realm"); assert(bare.DB:Alert("execute").glowStyle == "procLoop")
+  -- its profile is not marked as having met the effects: the build that has them brings them
+  assert(bare.DB:Profile().glowFx == nil)
+  bare.DB:Alert("execute").glowColor.r, bare.DB:Alert("overpower").glowStyle = 0.123, "ants"
+  DB:Init("Bob-Realm")
+  assert(DB:Alert("execute").glowStyle == "flames" and DB:Alert("execute").glowTint == true and DB:Alert("overpower").glowStyle == "ants")
+  assert(DB:Profile().glowFx == 1)
   bare.Engine, bare.Bars = ns.Engine, ns.Bars
   Stub.load("Glow.lua", bare); assert(#bare.Glow.STYLES == 4)
   -- and a saved effect that is gone draws the first style instead of failing

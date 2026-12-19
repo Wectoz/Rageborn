@@ -5,11 +5,11 @@ by numbers before they go into the addon.
   python3 -I tools/fx_sheet.py fetch CACHE                 download the spell icons for the mock bar (once)
   python3 -I tools/fx_sheet.py check MODULE                the numbers per effect; exit code 1 when one fails
   python3 -I tools/fx_sheet.py sheet MODULE CACHE OUT.png  every effect on a button: close up and at game size
-  python3 -I tools/fx_sheet.py gif MODULE CACHE OUT.gif    all of them playing on a mock action bar
+  python3 -I tools/fx_sheet.py gif MODULE CACHE OUT.gif [N]  all of them playing on a mock action bar, N to a row (3)
   python3 -I tools/fx_sheet.py pack MODULE [MODULE ...]    write Rageborn/Media/Fx/*.tga and Rageborn/FxList.lua
 
-MODULE is a Python file (the addon ships the sets in docs/fx; docs/fx/fx_example.py shows the
-form) with
+MODULE is a Python file, or several with commas between them (the addon ships
+docs/fx/fx_astra.py,docs/fx/fx_fable.py; docs/fx/fx_example.py shows the form), with
 
   EFFECTS = { "flames": {
       "label": "Flames",          the name in the settings
@@ -47,35 +47,43 @@ ICONS = {
     "taunt": 136080, "cleave": 132338,
 }
 NEIGHBOURS = ("heroicStrike", "bloodthirst")       # the buttons left and right of the lit one
+ROWS_NEAR = (("whirlwind", "mortalStrike", "cleave"), ("sunder", "shieldBlock", "berserkerRage"))   # the bars above and below
 
 # What an effect may do. Every number is measured over all 32 frames.
 LIMITS = {
     "edge": 0.02,       # most alpha on the cell's outer 2 pixels: more shows as a cut-off square
     "seam": 1.6,        # last frame -> first, against the usual step between frames: more is a visible jump
     "icon": 0.30,       # mean share of the icon's middle (its inner 70 %) that is covered: the spell must stay readable
-    "spill": 0.25,      # share of the effect that lands on the neighbouring buttons
+    "spill": 0.25,      # share of the effect that lands on the four neighbouring buttons (bars side by side and stacked)
     "weight": 0.04,     # least mean alpha over the cell: fainter is not seen at game size
 }
 
 
-def load(path):
-    spec = importlib.util.spec_from_file_location("fx_module", path)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
+def load(paths):
+    """The effects of one module, or of several named with commas between them, in that order."""
     effects = {}
-    for key, e in mod.EFFECTS.items():
-        assert key.isalnum() and key[0].islower(), "%s: the key is a camelCase word" % key
-        for field in ("label", "icon", "button", "centre", "seconds", "blend", "frames"):
-            assert field in e, "%s: %s is missing" % (key, field)
-        assert e["blend"] in ("ADD", "BLEND"), "%s: blend is ADD or BLEND" % key
-        assert e["icon"] in ICONS, "%s: no icon called %s" % (key, e["icon"])
-        assert 40 <= e["button"] <= 112, "%s: the button is 40 to 112 cell pixels" % key
-        assert 0.5 <= e["seconds"] <= 4, "%s: a loop takes 0.5 to 4 seconds" % key
-        frames = np.asarray(e["frames"](FRAMES), dtype=np.float32)
-        assert frames.shape == (FRAMES, CELL, CELL, 4), "%s: frames are %s, not (32, 128, 128, 4)" % (key, frames.shape)
-        assert np.isfinite(frames).all(), "%s: a frame holds a number that is not finite" % key
-        effects[key] = dict(e, key=key, frames=np.clip(frames, 0, 1))
+    for n, path in enumerate(paths.split(",")):
+        spec = importlib.util.spec_from_file_location("fx_module_%d" % n, path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        for key, e in mod.EFFECTS.items():
+            assert key not in effects, "two effects are called " + key
+            effects[key] = check_form(key, e)
     return effects
+
+
+def check_form(key, e):
+    assert key.isalnum() and key[0].islower(), "%s: the key is a camelCase word" % key
+    for field in ("label", "icon", "button", "centre", "seconds", "blend", "frames"):
+        assert field in e, "%s: %s is missing" % (key, field)
+    assert e["blend"] in ("ADD", "BLEND"), "%s: blend is ADD or BLEND" % key
+    assert e["icon"] in ICONS, "%s: no icon called %s" % (key, e["icon"])
+    assert 40 <= e["button"] <= 112, "%s: the button is 40 to 112 cell pixels" % key
+    assert 0.5 <= e["seconds"] <= 4, "%s: a loop takes 0.5 to 4 seconds" % key
+    frames = np.asarray(e["frames"](FRAMES), dtype=np.float32)
+    assert frames.shape == (FRAMES, CELL, CELL, 4), "%s: frames are %s, not (32, 128, 128, 4)" % (key, frames.shape)
+    assert np.isfinite(frames).all(), "%s: a frame holds a number that is not finite" % key
+    return dict(e, key=key, frames=np.clip(frames, 0, 1))
 
 
 # ---------------------------------------------------------------- the numbers
@@ -100,10 +108,14 @@ def measure(e):
     b, gap = e["button"], e["button"] * 6 / 45
     bx0, by0, bx1, by1 = icon_box(e)
     spill = 0.0
-    for nx0 in (bx0 - gap - b, bx1 + gap):
+    for nx0 in (bx0 - gap - b, bx1 + gap):                  # the buttons left and right
         l, r = int(round(max(0, nx0))), int(round(min(CELL, nx0 + b)))
         if r > l:
             spill += a[:, max(0, by0):min(CELL, by1), l:r].sum()
+    for ny0 in (by0 - gap - b, by1 + gap):                  # and, on stacked bars, above and below
+        u, d = int(round(max(0, ny0))), int(round(min(CELL, ny0 + b)))
+        if d > u:
+            spill += a[:, u:d, max(0, bx0):min(CELL, bx1)].sum()
     return {
         "edge": float(edge),
         "seam": float(step[-1] / usual) if usual > 0 else 0.0,
@@ -178,8 +190,10 @@ def scene(cache, name, px, w, h, cx, cy, bright=False):
     top, bottom = ((0.74, 0.78, 0.84), (0.56, 0.60, 0.66)) if bright else ((0.085, 0.09, 0.11), (0.045, 0.05, 0.06))
     img = np.ones((h, w, 3), dtype=np.float32) * (np.array(top, dtype=np.float32) * (1 - y) + np.array(bottom, dtype=np.float32) * y)
     gap = px * 6 / 45
-    for i, n in ((-1, NEIGHBOURS[0]), (0, name), (1, NEIGHBOURS[1])):
-        x0, y0 = int(round(cx + i * (px + gap) - px / 2)), int(round(cy - px / 2))
+    grid = [(i, 0, n) for i, n in ((-1, NEIGHBOURS[0]), (0, name), (1, NEIGHBOURS[1]))]
+    grid += [(i - 1, j, n) for j, row in ((-1, ROWS_NEAR[0]), (1, ROWS_NEAR[1])) for i, n in enumerate(row)]
+    for i, j, n in grid:
+        x0, y0 = int(round(cx + i * (px + gap) - px / 2)), int(round(cy + j * (px + gap) - px / 2))
         art = icon(cache, n, px)
         fx0, fy0, fx1, fy1 = max(0, x0 - 1), max(0, y0 - 1), min(w, x0 + px + 1), min(h, y0 + px + 1)
         if fx1 > fx0 and fy1 > fy0:
@@ -236,9 +250,9 @@ def sheet(effects, cache, out, only=None):
         s = big / e["button"]
         tile = int(round(CELL * s))
         zoom = 2
-        sw, sh = 150 * zoom, 75 * zoom
+        sw, sh = 150 * zoom, 104 * zoom
         w = max(pad + 8 * (tile + pad), pad + 6 * (sw + pad))
-        row = Image.new("RGB", (w, head + tile + pad + 150 + pad), (24, 24, 28))
+        row = Image.new("RGB", (w, head + tile + pad + sh + pad), (24, 24, 28))
         d = ImageDraw.Draw(row)
         d.text((pad, 4), "%s  (%s)   %s, %.1f s loop, on %s   icon %.2f  spill %.2f  seam %.2f  edge %.3f" % (
             e["label"], key, e["blend"], e["seconds"], e["icon"], m["icon"], m["spill"], m["seam"], m["edge"]), fill=(235, 225, 200), font=font(15))
@@ -254,7 +268,7 @@ def sheet(effects, cache, out, only=None):
                  ("over snow", 8, 1.0, None, True), ("Tint: cold blue", 8, 1.0, COLD, False), ("Tint: over snow", 24, 1.0, COLD, True))
         x = pad
         for label, fr, op, tint, bright in looks:
-            cx, cy = sw / 2, sh * 0.6
+            cx, cy = sw / 2, sh * 0.5
             img = scene(cache, e["icon"], small * zoom, sw, sh, cx, cy, bright)
             draw(img, e, e["frames"][fr], small * zoom, cx, cy, op, tint)
             row.paste(to_image(img), (x, y0))
@@ -272,10 +286,10 @@ def sheet(effects, cache, out, only=None):
 
 def gif(effects, cache, out, fps=20, seconds=4.0, px=72, per_row=3):
     keys = list(effects)
-    tw, th, label = int(px * 4.2), int(px * 2.3), 24
+    tw, th, label = int(px * 4.0), int(px * 2.5), 24
     cols = min(per_row, len(keys))
     rows = (len(keys) + cols - 1) // cols
-    backs = {k: scene(cache, effects[k]["icon"], px, tw, th, tw / 2, th * 0.64) for k in keys}
+    backs = {k: scene(cache, effects[k]["icon"], px, tw, th, tw / 2, th * 0.5) for k in keys}
     frames = []
     for n in range(int(fps * seconds)):
         t = n / fps
@@ -284,12 +298,20 @@ def gif(effects, cache, out, fps=20, seconds=4.0, px=72, per_row=3):
         for i, k in enumerate(keys):
             e = effects[k]
             img = backs[k].copy()
-            draw(img, e, e["frames"][int(t / e["seconds"] * FRAMES) % FRAMES], px, tw / 2, th * 0.64)
+            draw(img, e, e["frames"][int(t / e["seconds"] * FRAMES) % FRAMES], px, tw / 2, th * 0.5)
             x, y = (i % cols) * tw, (i // cols) * (th + label)
             full.paste(to_image(img), (x, y))
             d.text((x + 8, y + th + 3), e["label"], fill=(235, 225, 200), font=font(14))
-        frames.append(full.quantize(colors=255, method=Image.MEDIANCUT, dither=Image.NONE))
-    frames[0].save(out, save_all=True, append_images=frames[1:], duration=int(1000 / fps), loop=0, optimize=False)
+        frames.append(full)
+    # one palette for the whole film, from a strip of its frames: what does not move between two
+    # frames then costs nothing in the file
+    some = frames[::max(1, len(frames) // 10)]
+    strip = Image.new("RGB", (some[0].width, some[0].height * len(some)))
+    for i, f in enumerate(some):
+        strip.paste(f, (0, i * f.height))
+    palette = strip.quantize(colors=255, method=Image.MEDIANCUT, dither=Image.NONE)
+    frames = [f.quantize(palette=palette, dither=Image.NONE) for f in frames]
+    frames[0].save(out, save_all=True, append_images=frames[1:], duration=int(1000 / fps), loop=0, optimize=True, disposal=1)
     print("wrote %s  %d frames" % (out, len(frames)))
 
 
@@ -336,6 +358,10 @@ def pack(effects):
         lines.append('    { key = "%s", label = "%s", size = %.4f, x = %.4f, y = %.4f, seconds = %.2f, blend = "%s" },' % (
             key, e["label"], CELL / b, (CELL / 2 - e["centre"][0]) / b, (e["centre"][1] - CELL / 2) / b, e["seconds"], e["blend"]))
         print("packed " + key)
+    for name in sorted(os.listdir(media)):      # an effect no module draws any more leaves no file behind
+        if name.endswith(".tga") and name[:-4] not in effects:
+            os.remove(os.path.join(media, name))
+            print("removed " + name)
     lines += ["}", "ns.FxList.COLS, ns.FxList.ROWS, ns.FxList.FRAMES = %d, %d, %d" % (COLS, ROWS, FRAMES), ""]
     with open(os.path.join(ROOT, "Rageborn", "FxList.lua"), "w") as fh:
         fh.write("\n".join(lines))
@@ -350,14 +376,9 @@ if __name__ == "__main__":
     elif cmd == "sheet":
         sheet(load(args[0]), args[1], args[2], args[3:] or None)
     elif cmd == "gif":
-        gif(load(args[0]), args[1], args[2])
+        gif(load(args[0]), args[1], args[2], per_row=int(args[3]) if len(args) > 3 else 3)
     elif cmd == "pack":
-        effects = {}
-        for path in args:                               # several modules: one list, in the order given
-            for key, e in load(path).items():
-                assert key not in effects, "two effects are called " + key
-                effects[key] = e
-        pack(effects)
+        pack(load(",".join(args)))
     else:
         print(__doc__)
         sys.exit(2)

@@ -10,10 +10,14 @@ fighting; do them first, because an error at load makes the rest pointless.
 Drawn and checked outside the game only (`tools/fx_sheet.py`). The first thing to find out is whether the client plays a flipbook from an addon's own file at all.
 
 - [ ] `/rb`, the Execute page: the sample button under Button glow burns, the flames move, and nothing shows as a square or as the whole sheet of frames at once.
-- [ ] Each of Flames, Embers, Storm, Blood, War cry, Steel and Slash in the list plays on the sample button. The four plain glows still do.
+- [ ] Each of the twelve in the list plays on the sample button: Flames, Riposte, Steel Guard, Bloodletting, Thunder, Laurel (ASTRA's, drawn solid), Blaze, Embers, Storm, Blood, War cry, Slash (Fable's, mostly light). The four plain glows still do.
+- [ ] First frame: right after `/reload`, on the first proc of an effect, when a glow goes out and comes back, and when switching styles in the list, the whole sheet of frames never flashes over the button for a moment.
+- [ ] `/rb status` and the chat show no error, and no button falls back to the pulse (that is what a client that can't play an effect does).
 - [ ] Tint ticked: the effect turns grey and takes the glow colour. Picking a colour ticks Tint by itself; Cancel on the wheel puts it back.
-- [ ] A target under 20 % health: the Execute button on the bar is on fire, the icon still readable, the flames not over the buttons beside it.
-- [ ] A profile from before this version: buttons you never restyled now wear their effect; one you had set to Marching ants still has it.
+- [ ] A target under 20 % health: the Execute button on the bar is on fire, the icon still readable, the flames not over the buttons beside it or over the bar above.
+- [ ] Thunder and Laurel with Tint ticked in the same colour can still be told apart (ASTRA's note: these two come closest).
+- [ ] A bar whose buttons change size (Edit Mode's icon size, a bar addon's scale): the effect follows the new size the next time it lights.
+- [ ] A profile from before this version: buttons you never restyled now wear their effect; one you had set to Marching ants still has it; one whose glow colour you had changed wears its effect in that colour (Tint ticked).
 - [ ] `/rb status` shows no error after an effect has played in a fight.
 
 ## Controller bars (unseen in the client)
