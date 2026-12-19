@@ -5,6 +5,29 @@ written, but no line was ticked as it went, so the whole list is still open. Wha
 lets an addon read in a fight is in `docs/probe-results.md`. Tick a line when it works; write what you saw next to one that doesn't. Parts 1 and 2 need no
 fighting; do them first, because an error at load makes the rest pointless.
 
+## Move mode (unseen in the client)
+
+Drawn outside the game in `docs/ui/mock_move_mode.png` (`tools/move_mock.py`). Turn on `/console taintLog 1` for this part.
+
+- [ ] Open the settings, press **Move**: the window goes away, a small bar appears at the top of the screen, and every enabled alert shows with a label. No label lies on another or under the bar, and each is about as wide as its name.
+- [ ] A one-sided alert (Overpower, Revenge) has its label on its piece beside the character; the alerts above the head have theirs up there.
+- [ ] **Done** on the bar ends it and the settings window comes back where it was. So does **Escape** (the window returns a moment later).
+- [ ] `/rb move` with the window closed: the bar and labels appear; `/rb move` again or Done ends it and the window stays closed.
+- [ ] Drag a label: its alert follows and the other labels fade. Near the middle of the screen, or in line with another alert, it lands on the line and a thin red line shows; with Shift held it doesn't.
+- [ ] Press and let go of a label without moving the mouse, a few times, at the middle and at the screen's edge: the alert doesn't creep.
+- [ ] Click a label: its edge turns red and the bar shows its name and position. Arrow keys move it one step, with Shift ten. With nothing picked the arrow keys still turn and move your character. Every other key works as always (walk, chat, bars), and typing in chat with a label picked works too.
+- [ ] **Undo** puts everything back to where it was when you pressed Move. **Reset** puts the picked alert back to its default place, **Reset all** every alert on show. Undo after Reset all brings your places back.
+- [ ] On an alert's page, **Move** starts with that alert already picked.
+- [ ] "Gore Drinker: charges" still drags the gems on their own; Reset with it picked moves only the gems. With Gore Drinker set to the Bar design there is no charges label.
+- [ ] Get attacked while moving, also in the middle of a drag: move mode ends, chat says why, the settings window does not pop up in the fight. No "interface action failed" message and nothing in the taint log.
+- [ ] Open the settings (`/rb` or the minimap button) while moving: move mode ends and the window opens. `/rb test` and a right click on the minimap button do nothing while moving.
+- [ ] On a new profile with nothing switched on, Move says there is nothing to move yet and the window stays.
+- [ ] Move on the page of an alert that is switched off says to switch it on first.
+- [ ] Alt-Z while moving and Alt-Z again: move mode is still there. Escape, then get attacked at once: the settings window does not open in the fight.
+- [ ] Hold an arrow key down with a label picked and get attacked: you can still walk, turn and type afterwards.
+- [ ] Drag a label to the very bottom of the screen and the bar over it: the label steps above the bar and can still be grabbed.
+- [ ] The bar itself can be dragged by its red strip; labels it lands on step out from under it.
+
 ## Controller bars (unseen in the client)
 
 - [ ] With ConsolePort and its action bar: an alert lights the button on the controller bar that casts the spell, and only that one.

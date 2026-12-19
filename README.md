@@ -62,7 +62,7 @@ You only see alerts for abilities your character actually has.
 |---|---|
 | `/rb` | Open or close the settings |
 | `/rb test` | Show all your alerts so you can see how they look |
-| `/rb move` | Drag alerts where you want them. Type it again to lock them |
+| `/rb move` | Drag alerts where you want them. The settings window steps aside; click Done or press Escape to lock them |
 | `/rb reset` | Put the current profile back to its defaults |
 | `/rb sounds` | Turn all sounds on or off |
 | `/rb status` | Show what the game lets the addon read right now, and any errors. Useful in a bug report |

@@ -414,16 +414,37 @@ function Alerts:Name(key)
     return U.SpellName(ownSpell(key)) or key
 end
 
+-- Where the alert is drawn, as an offset from the screen centre, for move mode: its own place,
+-- and the room it makes while it shares the spot above the head (arrange).
+function Alerts:At(key)
+    local opt = ns.DB:Alert(key)
+    if not opt then return nil end
+    return opt.x or 0, (opt.y or 0) + (alerts[key] and alerts[key].lift or 0)
+end
+
+-- How far from there its piece stands, for a design drawn beside or above the character (a
+-- pair around it: 0, 0, as for a design drawn around its own middle). Move mode's label for
+-- the alert goes on the piece, so the labels of alerts that share a place don't pile up.
+function Alerts:Anchor(key)
+    local opt = ns.DB:Alert(key)
+    if not opt then return 0, 0 end
+    self:Frame(key)
+    local x, y = Styles.Call(alerts[key].style, "Anchor")
+    local scale = math.max(0.1, (opt.size or 1) * (ns.DB:Profile().scale or 1))
+    return (x or 0) * scale, (y or 0) * scale
+end
+
 -- Where the alert's stack gems are, as an offset from the screen centre, for move mode; nil
--- for an alert without charges to count or a design that draws no gems.
+-- for an alert without charges to count or a design that draws no gems (the bar: one number).
 function Alerts:GemsAt(key)
     local def, opt = Data.BY_KEY[key], ns.DB:Alert(key)
     if not (def and def.maxStacks and opt) then return nil end
     self:Frame(key)
     local gems = alerts[key].style.gems
-    if not gems then return nil end
+    if not gems or alerts[key].style.noGems then return nil end
     local scale = math.max(0.1, (opt.size or 1) * (ns.DB:Profile().scale or 1))
-    return (opt.x or 0) + gems.x * scale + (opt.gemX or 0), (opt.y or 0) + gems.y * scale + (opt.gemY or 0)
+    local x, y = self:At(key)
+    return x + gems.x * scale + (opt.gemX or 0), y + gems.y * scale + (opt.gemY or 0)
 end
 
 -- The spellbook changed (a rank learned, a talent swapped): what is on screen and every settings

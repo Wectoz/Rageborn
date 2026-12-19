@@ -470,8 +470,13 @@ local function BuildArcs(f, ctx)
     local left = Tex(f, TEX .. "arc", 64, 128, "ARTWORK", -70, 0)
     local right = Tex(f, TEX .. "arc", 64, 128, "ARTWORK", 70, 0)
     right:SetTexCoord(1, 0, 0, 1)
-    local spread = 1
+    local spread, side = 1, "both"
     Sides(s, left, right)
+    local setSides = s.SetSides
+    function s.SetSides(v) side = v or "both"; setSides(side) end
+    function s.Anchor()             -- one arc alone: move mode's label goes on it
+        return side == "left" and -70 * spread or side == "right" and 70 * spread or 0, 0
+    end
     function s.SetColor(r, g, b) left:SetVertexColor(r, g, b, 0.75); right:SetVertexColor(r, g, b, 0.75) end
     function s.SetSpread(k)
         spread = k or 1
@@ -506,6 +511,7 @@ local function BuildBar(f, ctx)
     local count = Font(f, 26, -80, 0)           -- over the icon's middle, as large as the icon allows
     count:SetDrawLayer("OVERLAY", 7)
     s.count = count
+    s.noGems = true                             -- the gems every design starts with are never lit here: nothing to move
     local colour, gold = { 1, 1, 1 }, false
     function s.SetColor(r, g, b) colour = { r, g, b }; bar:SetStatusBarColor(unpack(gold and GOLD or colour)) end
     function s.SetTime(rem, dur)
@@ -694,6 +700,12 @@ local function BuildArt(file)
         function s.SetSides(v) side = v or "both"; layout() end
         function s.SetSpread(k) spread = k or 1; layout() end
         function s.SetBoost(k) boost = math.max(0, math.min(1, k or 0)) end
+        -- Where the piece stands, from the alert's middle: above the character, at one side of
+        -- it, or (a pair) around it. Move mode puts the alert's label there.
+        function s.Anchor()
+            if top then return 0, 110 end
+            return side == "left" and -150 * spread or side == "right" and 150 * spread or 0, 0
+        end
         s.twins = twins
         -- Brings a texture's twin in line with it (drawn every frame from Animate): same place,
         -- size, mirror and colour, at the boost's share of its strength.
@@ -832,6 +844,10 @@ local function BuildPainted(entry)
         end
         function s.SetSides(v) side = v or "both"; layout() end
         function s.SetSpread(k) spread = k or 1; layout() end
+        function s.Anchor()           -- as the game pieces have it: where a label for the alert belongs
+            if place ~= "sides" then return 0, TOP_Y * spread end
+            return side == "left" and -SIDE_X * spread or side == "right" and SIDE_X * spread or 0, 0
+        end
         function s.Animate(_, t)      -- steady light, breathing in size like the game's overlays
             local grow = 1 + 0.08 * breathe(t - pi / 2 / (2 * pi), 2 * pi)
             for _, tex in ipairs(art) do tex:SetSize(pw * grow, ph * grow); tex:SetAlpha(strength) end

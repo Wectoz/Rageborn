@@ -11,6 +11,9 @@ local STRATA = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULL
 local TAKES_MOUSE = { Button = true, CheckButton = true, Slider = true, EditBox = true }
 local MOUSE_SCRIPTS = { "OnClick", "OnMouseDown", "OnMouseUp", "OnEnter", "OnLeave", "OnDragStart" }
 
+-- The size of the screen in the game's units (a test that wants another, and puts it back).
+function Layout.screen(w, h) SCREEN_W, SCREEN_H = w or 1920, h or 1080 end
+
 function Layout.widget(kind, parent)
     local w = Stub.widget()
     w.kind, w.parent, w.points, w.scale = kind, parent, {}, 1
@@ -94,6 +97,13 @@ local function rect(w, seen)
     if not (T and B) then
         if not height then return nil end
         if T then B = T - height elseif B then T = B + height elseif CY then B, T = CY - height / 2, CY + height / 2 else return nil end
+    end
+    -- a frame told to stay on the screen is held in by the client, wherever it was put
+    local clamped = w.calls.SetClampedToScreen
+    if clamped and clamped[1] then
+        local dx = math.max(-L, math.min(0, SCREEN_W - R))
+        local dy = math.max(-B, math.min(0, SCREEN_H - T))
+        L, R, B, T = L + dx, R + dx, B + dy, T + dy
     end
     return L, B, R, T
 end

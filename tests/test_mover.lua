@@ -1,30 +1,127 @@
+-- Move mode, laid out (tests/layout.lua): the handles, the bar that stands in for the settings
+-- window, and whether the mouse can reach them.
+local Layout = dofile("tests/layout.lua")
 local made = {}
-CreateFrame = function() local w = Stub.widget(); made[#made + 1] = w; return w end
-UIParent, GameFontNormal = Stub.widget(), Stub.widget()
-UIParent.GetWidth = function() return 1000 end
-UIParent.GetHeight = function() return 800 end
+Stub.regions = nil
+local newFrame = function(kind, name, parent) local w = Layout.widget(kind, parent); w.name = name; made[#made + 1] = w; return w end
+CreateFrame = newFrame
+local combat = false
+InCombatLockdown = function() return combat end
+UIParent, GameFontNormal, ChatFontNormal = Stub.widget(), Stub.widget(), Stub.widget()
+local SW, SH = 1920, 1080       -- the screen, in the game's units
+UIParent.GetCenter = function() return SW / 2, SH / 2 end
+UIParent.GetEffectiveScale = function() return 1 end
+UIParent.GetWidth = function() return SW end
+UIParent.GetHeight = function() return SH end
+GetCursorPosition = function() return 900, 500 end
+IsMouseButtonDown = function() return false end
+StaticPopupDialogs = {}
+StaticPopup_Show = function() end
+ACCEPT, CANCEL = "Accept", "Cancel"
+ColorPickerFrame = { SetupColorPickerAndShow = function() end, GetColorRGB = function() return 1, 1, 1 end }
+UISpecialFrames = {}
+local shiftDown, typingIn = false, nil
+IsShiftKeyDown = function() return shiftDown end
+GetCurrentKeyBoardFocus = function() return typingIn end
+C_Timer = nil
 
-local ns = Stub.load("Util.lua", {})
-for _, f in ipairs({"Locale.lua", "Data.lua", "Database.lua", "ArtList.lua", "PaintedList.lua", "SigilList.lua", "Styles.lua",
-                    "Sounds.lua", "Engine.lua", "Alerts.lua", "Mover.lua"}) do Stub.load(f, ns) end
-ns.Say = function() end
-local knows = {}      -- spell IDs the character lacks
-ns.Detect = { IsKnown = function(id) return not knows[id] end, Spec = function() end }
-local M, DB, E = ns.Mover, ns.DB, ns.Engine
+local FILES = {"Locale.lua", "Data.lua", "Database.lua", "ArtList.lua", "PaintedList.lua", "SigilList.lua", "Styles.lua",
+               "Sounds.lua", "Engine.lua", "Alerts.lua", "Glow.lua", "Mover.lua", "Macros.lua", "Consumables.lua", "Options.lua"}
+local knows, said = {}, nil      -- knows: spell IDs the character lacks
+local function load()
+  local ns = Stub.load("Util.lua", {})
+  for _, f in ipairs(FILES) do Stub.load(f, ns) end
+  ns.Say = function(text) said = text end
+  ns.Detect = setmetatable({ IsKnown = function(id) return not knows[id] end, InCombat = function() return combat end },
+    { __index = function() return function() end end })
+  return ns
+end
+local ns = load()
+local M, DB, E, O, L = ns.Mover, ns.DB, ns.Engine, ns.Options, ns.L
+ns.Alerts:Start()       -- the alerts hear the engine, as in the game: test mode puts them up
+
 local function handles()
   local t = {}
-  for _, w in ipairs(made) do if type(rawget(w, "key")) == "string" then t[w.key .. (w.gems == true and "#gems" or "")] = w end end
+  for _, w in ipairs(made) do if type(rawget(w, "key")) == "string" and type(rawget(w, "dy")) == "number" then t[w.key .. (w.gems == true and "#gems" or "")] = w end end
   return t
 end
-local function reset() M:Toggle(false); RagebornDB = nil; DB:Init("Bob-Realm"); DB:ApplyPreset("standard"); E:Reset() end
+local function bar()
+  for _, w in ipairs(made) do if w.name == "RagebornMoveBar" then return w end end
+end
+-- the button with this label that is on show (under the bar, or anywhere)
+local function button(label, under)
+  for _, w in ipairs(made) do
+    if w.kind == "Button" and rawget(w, "text") and w.text.calls.SetText and w.text.calls.SetText[1] == label
+       and (not under or w.parent == under) then
+      local up, seen = w, true
+      while up and up ~= UIParent do seen = seen and up.shown; up = rawget(up, "parent") end
+      if seen then return w end
+    end
+  end
+end
+local function click(label) local b = assert(button(label, bar()), label); b.scripts.OnClick(b) end
+-- what the bar's strip says about the picked alert
+local function where()
+  for _, w in ipairs(made) do
+    if w.parent == bar() and w.kind == "Frame" then
+      for _, fs in ipairs(w.texts or {}) do if fs.calls.SetJustifyH and fs.calls.SetJustifyH[1] == "RIGHT" then return fs.calls.SetText[1] end end
+    end
+  end
+end
+-- a drag: the mouse takes the handle to where it sits when its alert is at x, y from the screen
+-- centre (a handle that makes room for another sits h.dy lower), and lets go there. For a gems
+-- handle x, y is where the handle itself goes.
+local function hold(h, x, y)
+  h.scripts.OnDragStart(h)
+  local ax, ay = 0, 0
+  if not h.gems then ax, ay = h.ax, h.ay end      -- on its piece, beside or above the alert's own place
+  h:ClearAllPoints(); h:SetPoint("CENTER", UIParent, "CENTER", x + ax, y + ay - h.dy)
+  h.scripts.OnUpdate(h)
+end
+local function drag(h, x, y) hold(h, x, y); h.scripts.OnDragStop(h) end
+local function centre(h) local x, y = h:GetCenter(); return x - SW / 2, y - SH / 2 end
+-- the two lines a drag lands on: where each is (from the screen centre), or nil while it is hidden
+local function guides()
+  for _, w in ipairs(made) do
+    if w.all == UIParent and rawget(w, "level") == 10 then
+      local v, h = w.textures[1], w.textures[2]
+      return v.shown and v.calls.SetPoint[4] or nil, h.shown and h.calls.SetPoint[5] or nil
+    end
+  end
+end
+-- the frame that listens for keys while the bar is up
+local function ears(of)
+  for _, w in ipairs(made) do if w.parent == (of or bar()) and w.scripts.OnKeyDown then return w end end
+end
+-- a key goes down: true when it went on to the game
+local function key(k) local e = ears(); e.scripts.OnKeyDown(e, k); return e.passes end
+local function reset()
+  M:Finish(); O:Close(); combat, shiftDown, typingIn, knows, said = false, false, nil, {}, nil
+  RagebornDB = nil; DB:Init("Bob-Realm"); DB:ApplyPreset("standard"); E:Reset(); E:Refresh()
+end
+
+-- font strings a frame made, so a test can read what the bar says
+do
+  local plain = Layout.widget
+  Layout.widget = function(kind, parent)
+    local w = plain(kind, parent)
+    w.texts, w.textures = {}, {}
+    -- whether the frame passes keys on to the game, as the client remembers and tells it
+    function w.SetPropagateKeyboardInput(self, pass) self.calls.SetPropagateKeyboardInput = { pass }; self.passes = pass end
+    function w.GetPropagateKeyboardInput(self) return self.passes end
+    function w.CreateFontString(self) local fs = Stub.widget(); self.texts[#self.texts + 1] = fs; return fs end
+    function w.CreateTexture(self) local t = Stub.widget(); self.textures[#self.textures + 1] = t; return t end
+    return w
+  end
+end
 
 return {
-{"move mode shows a handle for enabled, placeable alerts only, and test mode with it", function()
+{"move mode shows a handle for enabled, placeable alerts only, the bar, and test mode with them", function()
   reset(); DB:Alert("revenge").enabled = false; DB:Alert("lowHealth").style = "vignette"
   M:Toggle(true); local h = handles()
-  assert(M:IsOn() and E:IsTesting())
+  assert(M:IsOn() and E:IsTesting() and bar().shown == true and said == L.MOVE_ON)
   assert(h.overpower.shown == true and h.revenge.shown == false and h.lowHealth.shown == false)
-  M:Toggle(false); assert(not M:IsOn() and not E:IsTesting() and h.overpower.shown == false) end},
+  M:Toggle(false); assert(not M:IsOn() and not E:IsTesting() and h.overpower.shown == false and bar().shown == false and said == L.MOVE_OFF) end},
 {"with Only spells I know, an alert whose spell the character lacks gets no handle", function()
   reset(); DB:Profile().knownOnly = true; knows[871] = true; M:Toggle(true); local h = handles()
   assert(h.shieldWall.shown == false and h.lastStand.shown == true)
@@ -41,27 +138,372 @@ return {
   M:Toggle(false); M:Refresh(); assert(h.shieldWall.shown == false and not M:IsOn())
   knows[871] = nil end},
 {"move mode leaves test mode on when the player had it on", function()
-  reset(); E:Test(true); M:Toggle(true); M:Toggle(false); assert(E:IsTesting()) end},
-{"handles of alerts at one position are stacked, and dropping saves the alert's own position", function()
+  reset(); E:Test(true); M:Toggle(true); M:Toggle(false); assert(E:IsTesting()); E:Test(false) end},
+
+{"the settings window steps aside for move mode and comes back when it is done: nothing covers a handle or the bar", function()
+  reset(); O:Open(); O:Select("general"); assert(O:IsOpen())
+  local move = assert(button(L.OPT_MOVE)); move.scripts.OnClick(move)
+  assert(M:IsOn() and not O:IsOpen())
+  local lines, looked = Layout.blocked(made)
+  local n = 0; for _, h in pairs(handles()) do if h.shown then n = n + 1 end end
+  assert(n > 5 and looked >= n + 4, looked .. " looked at, " .. n .. " handles")       -- every handle and the bar's four buttons
+  assert(#lines == 0, table.concat(lines, "\n"))
+  click(L.MOVE_DONE); assert(not M:IsOn() and O:IsOpen() and button(L.OPT_MOVE)) end},
+{"with the window over them (what the player reported) the handles could not be reached", function()
+  reset(); M:Toggle(true)
+  local win; for _, w in ipairs(made) do if w.name == "RagebornOptions" then win = w end end
+  win.shown = true                                            -- shown behind move mode's back, as it used to stay
+  local levels = {}
+  for _, h in pairs(handles()) do levels[h] = h.level; h.level = nil end      -- and no level of their own, as they used to be
+  local lines = Layout.blocked(made); win.shown = false
+  for h, level in pairs(levels) do h.level = level end
+  local covered = 0; for _, line in ipairs(lines) do if line:find(ns.Alerts:Name("overpower"), 1, true) then covered = covered + 1 end end
+  assert(covered > 0, "the layout model no longer sees the window cover a handle") end},
+{"move mode begun with the window closed leaves it closed; opening the window ends move mode", function()
+  reset(); M:Toggle(true); M:Finish(); assert(not O:IsOpen())
+  M:Toggle(true); O:Open(); assert(not M:IsOn() and O:IsOpen() and bar().shown == false)
+  M:Toggle(true); assert(not O:IsOpen()); O:Toggle(); assert(not M:IsOn() and O:IsOpen()) end},       -- the minimap button, /rb
+{"Escape (the game hides the bar) ends move mode; the window comes back a moment later, once the game is done closing windows", function()
+  reset(); O:Open(); M:Toggle(true)
+  local named = false; for _, n in ipairs(UISpecialFrames) do named = named or n == "RagebornMoveBar" end
+  assert(named)
+  local later = {}; C_Timer = { After = function(_, fn) later[#later + 1] = fn end }
+  bar():Hide(); assert(not M:IsOn() and not E:IsTesting() and not O:IsOpen() and #later == 1)
+  later[1](); assert(O:IsOpen())
+  M:Toggle(true); bar():Hide(); M:Toggle(true); later[2](); assert(M:IsOn() and not O:IsOpen())    -- move mode again meanwhile: the window stays away
+  C_Timer = nil; M:Finish(); O:Open(); M:Toggle(true); bar():Hide(); assert(O:IsOpen()) end},         -- a client without the timer: at once
+{"entering combat ends move mode, says why, and the window stays away", function()
+  reset(); O:Open(); M:Toggle(true)
+  local h, e = handles(), ears()
+  h.execute.scripts.OnMouseDown(h.execute); key("LEFT"); assert(e.passes == false)         -- an arrow is down as the fight begins
+  local calls = e.calls.SetPropagateKeyboardInput
+  combat = true
+  for _, w in ipairs(made) do if w.calls.RegisterEvent and w.calls.RegisterEvent[1] == "PLAYER_REGEN_DISABLED" then w.scripts.OnEvent() end end
+  assert(not M:IsOn() and not O:IsOpen() and bar().shown == false and said == L.MOVE_OFF_COMBAT)
+  assert(e.calls.SetPropagateKeyboardInput == calls)                                       -- nothing protected is touched in the fight
+  combat = false
+  combat = true; M:Toggle(true); assert(not M:IsOn()); combat = false end},                  -- and none begins in one
+{"Escape just before a fight: the window does not open in the fight; nor twice, nor over a new round of move mode", function()
+  reset(); O:Open(); M:Toggle(true)
+  local later = {}; C_Timer = { After = function(_, fn) later[#later + 1] = fn end }
+  bar():Hide(); combat = true; later[1](); assert(not O:IsOpen()); combat = false
+  O:Open(); M:Toggle(true); bar():Hide(); O:Open(); O:Select("profiles"); later[2](); assert(O:IsOpen())
+  C_Timer = nil end},
+{"the whole interface hidden (Alt-Z) is not Escape: move mode is still there when it comes back, a handle in the hand let go", function()
+  reset(); O:Open(); M:Toggle(true); local h, b = handles().execute, bar()
+  hold(h, 300, 200)
+  b.scripts.OnHide(b)                                     -- out of sight with its parent, but still shown itself
+  assert(M:IsOn() and b.shown == true and not h.dragging and DB:Alert("execute").x == 300 and not O:IsOpen()) end},
+{"Move on the page of an alert that is switched off says so, and the window stays", function()
+  reset(); DB:Alert("revenge").enabled = false; O:Open(); O:Select("alert", "revenge")
+  assert(M:Toggle(true, "revenge") == L.MOVE_UNAVAILABLE and not M:IsOn())
+  local move = assert(button(L.OPT_MOVE)); move.scripts.OnClick(move); assert(not M:IsOn() and O:IsOpen())
+  assert(M:Toggle(true, "overpower") == nil and M:Picked() == "overpower") end},
+{"one arc of the Side arcs design: its label is on the arc", function()
+  reset(); local o = DB:Alert("execute"); o.style, o.side, o.spread, o.size = "arcs", "left", 1.5, 1
+  ns.Alerts:Apply("execute"); M:Toggle(true); local h = handles().execute
+  assert(h.ax == -105 and h.ay == 0, tostring(h.ax) .. " " .. tostring(DB:Alert("execute").style) .. " " .. tostring(h.shown))
+  o.side = "both"; ns.Alerts:Apply("execute"); h.scripts.OnMouseDown(h); M:Nudge(0, 0); assert(h.ax == 0) end},
+{"a fight that begins in the middle of a drag lets go of the handle where it is", function()
+  reset(); M:Toggle(true); local h = handles().execute
+  hold(h, 300, -200); M:Finish("combat")
+  local o = DB:Alert("execute"); assert(o.x == 300 and o.y == -200 and h.calls.StopMovingOrSizing and h.scripts.OnUpdate == nil and not h.dragging) end},
+
+{"handles of alerts at one place are stacked, and dropping saves the alert's own position", function()
   reset(); M:Toggle(true); local h = handles()
   assert(h.overpower.dy == 0 and h.execute.dy > 0)       -- both start at the screen centre
-  h.execute.GetCenter = function() return 700, 300 - h.execute.dy end
-  h.execute.scripts.OnDragStart(h.execute); h.execute.scripts.OnDragStop(h.execute)
+  local _, y = centre(h.execute); assert(y == -h.execute.dy)
+  drag(h.execute, 200, -100)
   local o = DB:Alert("execute"); assert(o.x == 200 and o.y == -100, o.x .. " " .. o.y)
   assert(h.execute.dy == 0)                              -- alone at its new place
+  local x2, y2 = centre(h.execute); assert(x2 == 200 and y2 == -100)
   M:ResetPosition("execute"); assert(o.x == 0 and o.y == 0) end},
+{"a handle sits where its alert is drawn: the alerts above the head make room, and close up when one is dragged away", function()
+  reset(); M:Toggle(true); local h = handles()
+  -- these three are drawn above the head, 110 over the alert's own place at the alert's size
+  local function lift(k) local _, y = centre(h[k]); return y + h[k].dy - h[k].ay - DB:Alert(k).y end
+  assert(h.interrupt.ay == math.floor(110 * DB:Alert("interrupt").size + 0.5) and h.interrupt.ax == 0)
+  assert(lift("interrupt") == 0 and lift("victoryRush") == 96 and lift("battleShout") == 192)
+  assert(h.interrupt.dy == 0 and h.victoryRush.dy == 0 and h.battleShout.dy == 0)          -- up there each has room for its handle
+  drag(h.interrupt, -400, 50)
+  assert(lift("interrupt") == 0 and lift("victoryRush") == 0 and lift("battleShout") == 96) end},
+{"a handle is on its alert's piece: beside the character for a one-sided design, between the two of a pair", function()
+  reset(); M:Toggle(true); local h = handles()
+  local o, r = DB:Alert("overpower"), DB:Alert("revenge")
+  assert(o.side == "left" and r.side == "right" and DB:Alert("execute").side == "both")
+  local x, y = centre(h.overpower); assert(x == o.x - 150 * o.spread * o.size and y == o.y and h.overpower.dy == 0, x)
+  local x2 = centre(h.revenge); assert(x2 == r.x + 150 * r.spread * r.size)
+  local g = DB:Alert("goreDrinker"); assert(centre(h.goreDrinker) == g.x - 97 and 150 * g.spread * g.size == 97.5)    -- on a whole step
+  for _ = 1, 3 do drag(h.goreDrinker, g.x, g.y) end; assert(g.x == 0 and g.y == 0)             -- grabbed and let go: it stays
+  assert(centre(h.execute) == 0 and h.execute.ax == 0)
+  drag(h.overpower, 300, 120); assert(o.x == 300 and o.y == 120, o.x .. " " .. o.y)     -- what is saved is the alert's own place
+  local x3, y3 = centre(h.overpower); assert(x3 == 300 - 150 * o.spread * o.size and y3 == 120)
+  o.side = "right"; ns.Alerts:Apply("overpower"); M:Nudge(0, 0); h.overpower.scripts.OnMouseDown(h.overpower); M:Nudge(0, 0)
+  assert(centre(h.overpower) == 300 + 150 * o.spread * o.size)                             -- the piece changed sides: so did the handle
+  DB:Alert("execute").style = "ring"; ns.Alerts:Apply("execute"); M:Nudge(0, 0); assert(h.execute.ax == 0 and h.execute.ay == 0) end},
+{"a handle is as wide as its name where the client can measure it, and narrow ones stand side by side", function()
+  reset(); M:Toggle(true); local h = handles()
+  assert(h.demoPull.w == 150 and h.clapPull.dy > 0)                -- unmeasured: full width, and the neighbour makes room
+  M:Finish()
+  for _, w in pairs(h) do w.text.GetStringWidth = function() return 40 end end
+  h.overpower.text.GetStringWidth = function() return 91.4 end
+  M:Toggle(true)
+  assert(h.demoPull.w == 70 and h.demoPull.width == 70 and h.overpower.w == 108)
+  assert(h.demoPull.dy == 0 and h.clapPull.dy == 0)                -- 70 apart, 70 wide
+  M:Finish()
+  h.overpower.text.GetUnboundedStringWidth = function() return 191.4 end       -- the whole name's width, where the client tells it
+  h.overpower.text.GetStringWidth = function() return 40 end
+  M:Toggle(true); assert(h.overpower.w == 208)
+  h.overpower.text.GetUnboundedStringWidth = nil
+  for _, w in pairs(h) do w.text.GetStringWidth = nil end end},
+{"on a screen of the game's 768 units the bar stands where the alerts above the head are: their handles step out from under it", function()
+  reset(); SW, SH = 1366, 768; Layout.screen(SW, SH)
+  local ok, err = pcall(function()
+    M:Toggle(true); local h, b = handles(), bar()
+    local _, by = centre(b); local foot = by - 50                      -- the bar: 100 tall, 12 under the top
+    assert(by == 384 - 12 - 50 and h.battleShout.ay + 192 > foot - 11)  -- the piece itself is behind the bar
+    local _, y = centre(h.battleShout); assert(y == foot - 11 - 2 and h.battleShout.dy > 0, y)
+    local lines, looked = Layout.blocked(made); assert(#lines == 0 and looked > 10, table.concat(lines, "\n"))
+    drag(h.battleShout, 0, 150); assert(DB:Alert("battleShout").y == 150)      -- and it moves its alert as any other
+    local strip; for _, w in ipairs(made) do if w.parent == b and w.scripts.OnDragStop then strip = w end end
+    strip.scripts.OnDragStart(strip); b:ClearAllPoints(); b:SetPoint("TOP", UIParent, "TOP", 0, -400); strip.scripts.OnDragStop(strip)
+    lines = Layout.blocked(made); assert(#lines == 0, table.concat(lines, "\n"))         -- the bar dragged onto other handles: they step out
+    b:ClearAllPoints(); b:SetPoint("TOP", UIParent, "TOP", 0, -12)
+  end)
+  M:Finish(); SW, SH = 1920, 1080; Layout.screen(SW, SH); assert(ok, err) end},
+{"the bar is as tall as its help text needs in the player's font", function()
+  reset(); M:Toggle(true); local b = bar(); assert(b.h == 100 and b.height == 100)
+  M:Finish()
+  local help; for _, fs in ipairs(b.texts) do if fs.calls.SetText and fs.calls.SetText[1] == L.MOVE_HELP then help = fs end end
+  help.GetStringHeight = function() return 39.2 end
+  M:Toggle(true); assert(b.h == 115 and b.height == 115); help.GetStringHeight = nil end},
+{"no handle lies on another, however the alerts stand: each can be grabbed", function()
+  reset(); M:Toggle(true); local h = handles()
+  local function apart()
+    local list = {}
+    for name, w in pairs(h) do if w.shown then local x, y = centre(w); list[#list + 1] = { name, x, y, w.w } end end
+    for i, a in ipairs(list) do
+      for j = i + 1, #list do
+        local b = list[j]
+        assert(math.abs(a[2] - b[2]) >= (a[4] + b[4]) / 2 or math.abs(a[3] - b[3]) >= 24, a[1] .. " on " .. b[1])
+      end
+    end
+    return #list
+  end
+  assert(apart() > 10)
+  drag(h.execute, 60, 10); drag(h.overpower, -70, -15); drag(h["goreDrinker#gems"], 20, 30); apart()
+  M:ResetAll(); apart() end},
 {"Gore Drinker's gems have a handle of their own: dropping it saves their offset, the alert stays; reset puts both back", function()
   reset(); M:Toggle(true); local h = handles()["goreDrinker#gems"]; assert(h and h.shown == true and handles()["overpower#gems"] == nil)
   local o = DB:Alert("goreDrinker"); local gx, gy = ns.Alerts:GemsAt("goreDrinker")
   assert(o.gemY == -37 and gx == o.x and math.abs(gy - (o.y - 88 * o.size - 37)) < 0.001, gy)    -- under the feet at its small size
-  h.GetCenter = function() return 500 + gx + 120, 400 + gy - 28 + 50 end      -- 120 right, 50 up (the handle hangs 28 under)
   local x, y = o.x, o.y
-  h.scripts.OnDragStart(h); h.scripts.OnDragStop(h)
+  drag(h, gx + 120, gy - 28 + 50)                      -- 120 right, 50 up (the handle hangs 28 under)
   assert(o.gemX == 120 and o.gemY == 13 and o.x == x and o.y == y, o.gemX .. " " .. o.gemY)
   local gx2, gy2 = ns.Alerts:GemsAt("goreDrinker"); assert(gx2 == gx + 120 and math.abs(gy2 - (gy + 50)) < 0.001)
+  drag(h, gx + 5, gy - 28 + 50); assert(o.gemX == 0 and o.gemY == 13)       -- near the alert's middle: on it
   M:ResetPosition("goreDrinker"); assert(o.gemX == 0 and o.gemY == -37) end},
-{"entering combat ends move mode", function()
-  reset(); M:Toggle(true)
-  for _, w in ipairs(made) do if w.calls.RegisterEvent then w.scripts.OnEvent() end end
-  assert(not M:IsOn()) end},
+
+{"a drag near a centre line of the screen lands on it and shows the line; Shift places freely", function()
+  reset(); M:Toggle(true); local h = handles().execute; local o = DB:Alert("execute")
+  assert(guides() == nil and select(2, guides()) == nil)
+  hold(h, 5, -300); assert(o.x == 0 and o.y == -300)
+  local v, across = guides(); assert(v == 0 and across == nil)
+  h.scripts.OnDragStop(h); assert(o.x == 0 and o.y == -300); local x = centre(h); assert(x == 0)
+  v, across = guides(); assert(v == nil and across == nil)                             -- let go: the line goes
+  hold(h, 250, 4); v, across = guides(); assert(o.x == 250 and o.y == 0 and v == nil and across == 0)
+  h.scripts.OnDragStop(h)
+  drag(h, 250, 7); assert(o.y == 7)                                                    -- past the reach of the line
+  shiftDown = true; hold(h, 3, -4); assert(o.x == 3 and o.y == -4 and guides() == nil); h.scripts.OnDragStop(h) end},
+{"a drag lands in line with another alert too, on the nearest line; the gems land under their alert's middle", function()
+  reset(); M:Toggle(true); local h = handles()
+  local d, c, o = DB:Alert("demoPull"), DB:Alert("clapPull"), DB:Alert("execute")
+  assert(d.x == -35 and c.x == 35 and d.y == -150)
+  hold(h.execute, 38, -146); assert(o.x == 35 and o.y == -150, o.x .. " " .. o.y)
+  local v, across = guides(); assert(v == 35 and across == -150)
+  h.execute.scripts.OnDragStop(h.execute)
+  drag(h.execute, -4, -146); assert(o.x == 0)                    -- the middle of the screen is a line as any other
+  d.x = 3; drag(h.execute, 2, 50); assert(o.x == 3 and o.y == 50)                      -- two lines in reach: the nearer one
+  hold(h.execute, 250, 195); local _, across2 = guides(); assert(o.y == 192 and across2 == 192)   -- Battle Shout, where it is drawn above the head
+  h.execute.scripts.OnDragStop(h.execute); drag(h.execute, 250, 50)
+  drag(h.interrupt, -300, 40)                                    -- Interrupt leaves: the two above it close up, and so do their lines
+  hold(h.execute, 250, 195); assert(o.y == 195, o.y); h.execute.scripts.OnDragStop(h.execute)
+  hold(h.execute, 250, 93); assert(o.y == 96); h.execute.scripts.OnDragStop(h.execute)
+  drag(h.execute, 2, 50); assert(o.x == 3)
+  local g = h["goreDrinker#gems"]; local a = DB:Alert("goreDrinker")
+  drag(h.goreDrinker, 300, 100)
+  local gx, gy = centre(g); hold(g, gx + 4, gy + 40 + g.dy); assert(a.gemX == 0 and a.gemY == 3)
+  v, across = guides(); assert(v == 300 and across == nil)                             -- the line through its alert
+  g.scripts.OnDragStop(g) end},
+{"only how far a handle has gone counts: one held in by the screen's edge, grabbed and let go, moves nothing", function()
+  reset(); M:Toggle(true); local h = handles().execute; local o = DB:Alert("execute")
+  o.x, o.y = 955, -530; ns.Alerts:Apply("execute"); M:Nudge(0, 0)
+  h:ClearAllPoints(); h:SetPoint("CENTER", UIParent, "CENTER", 955, -535)             -- on its alert, off the screen: the client holds it in
+  local x, y = centre(h); assert(x == 960 - 75 and y == -540 + 11)
+  h.scripts.OnDragStart(h); h.scripts.OnUpdate(h); h.scripts.OnDragStop(h); assert(o.x == 955 and o.y == -530)
+  h:ClearAllPoints(); h:SetPoint("CENTER", UIParent, "CENTER", 955, -535)
+  h.scripts.OnDragStart(h); h:ClearAllPoints(); h:SetPoint("CENTER", UIParent, "CENTER", 800, -500); h.scripts.OnUpdate(h)
+  assert(o.x == 955 - 85 and o.y == -530 + 29, o.x .. " " .. o.y); h.scripts.OnDragStop(h)
+  local hv0 = handles().victoryRush; local v0 = DB:Alert("victoryRush")              -- a tremble of the hand is no move: its lift stays a lift
+  local tx, ty = centre(hv0); hv0.scripts.OnDragStart(hv0); hv0:ClearAllPoints(); hv0:SetPoint("CENTER", UIParent, "CENTER", tx + 0.3, ty - 0.2)
+  hv0.scripts.OnUpdate(hv0); hv0.scripts.OnDragStop(hv0); assert(v0.x == 0 and v0.y == 0)
+  local v = DB:Alert("victoryRush"); local _, at = ns.Alerts:At("victoryRush"); assert(at == v.y + 96)    -- lifted while it stands at home
+  local hv = handles().victoryRush
+  hv.scripts.OnDragStart(hv); hv.scripts.OnUpdate(hv); hv.scripts.OnDragStop(hv); assert(v.y == 0 and select(2, ns.Alerts:At("victoryRush")) == 96)
+  local vx, vy = centre(hv)
+  hv.scripts.OnDragStart(hv); hv:ClearAllPoints(); hv:SetPoint("CENTER", UIParent, "CENTER", vx + 200, vy + 10); hv.scripts.OnUpdate(hv)
+  assert(v.x == 200 and v.y == 106)                                                    -- it stays under the mouse: no jump as the lift goes
+  hv.scripts.OnDragStop(hv) end},
+{"while a handle is dragged the others fade so the alerts show, the alert is redrawn only when it moves, and the keys do nothing", function()
+  reset(); M:Toggle(true); local h = handles(); local o = DB:Alert("execute")
+  local applied, apply = 0, ns.Alerts.Apply
+  ns.Alerts.Apply = function(...) applied = applied + 1; return apply(...) end
+  hold(h.execute, 200, 60); assert(applied == 1)
+  assert(h.execute.calls.SetAlpha[1] == 1 and h.overpower.calls.SetAlpha[1] == 0.3 and h["goreDrinker#gems"].calls.SetAlpha[1] == 0.3)
+  h.execute.scripts.OnUpdate(h.execute); h.execute.scripts.OnUpdate(h.execute); assert(applied == 1)
+  assert(key("LEFT") == true and o.x == 200)
+  M:Nudge(5, 5); M:ResetAll(); M:Undo(); M:ResetPicked(); assert(o.x == 200 and o.y == 60)
+  h.overpower.scripts.OnDragStart(h.overpower); h.overpower.scripts.OnMouseDown(h.overpower)
+  assert(not h.overpower.dragging and M:Picked() == "execute" and h.execute.level == 30 and h.overpower.level == 20)   -- one at a time, and it stays the picked one
+  h.execute.scripts.OnDragStop(h.execute); ns.Alerts.Apply = apply
+  assert(h.overpower.calls.SetAlpha[1] == 1 and applied == 1) end},
+{"another profile in the middle of a drag: the handle is let go and nothing of the drag goes into it", function()
+  reset(); M:Toggle(true); local h = handles().execute
+  hold(h, 300, 200); DB:Reset(); DB:ApplyPreset("standard")
+  assert(not h.dragging and h.scripts.OnUpdate == nil and DB:Alert("execute").x == 0 and guides() == nil)
+  h.scripts.OnDragStop(h); assert(DB:Alert("execute").x == 0) end},
+{"nothing to move: move mode says so and doesn't begin, and the window stays", function()
+  reset(); DB:ApplyPreset("empty"); O:Open(); O:Select("general")
+  assert(M:Toggle(true) == L.MOVE_EMPTY and not M:IsOn() and O:IsOpen() and not E:IsTesting())
+  local move = assert(button(L.OPT_MOVE)); move.scripts.OnClick(move); assert(not M:IsOn() and O:IsOpen())
+  DB:ApplyPreset("standard"); DB:Profile().enabled = false                 -- the addon switched off draws nothing
+  assert(M:Toggle(true) == L.MOVE_EMPTY and O:IsOpen())
+  DB:Profile().enabled = true; combat = true; assert(M:Toggle(true) == L.ERR_IN_COMBAT); combat = false
+  assert(M:Toggle(true) == nil and M:IsOn()) end},
+{"a design that shows its charges as one number has no gems to move: no handle for them", function()
+  reset(); DB:Alert("goreDrinker").style = "bar"; ns.Alerts:Apply("goreDrinker")
+  M:Toggle(true); local h = handles()
+  assert(ns.Alerts:GemsAt("goreDrinker") == nil and h.goreDrinker.shown == true and h["goreDrinker#gems"].shown == false) end},
+{"a click picks a handle: it is marked, the bar names it and says where it is; the alert page's Move picks its alert", function()
+  reset(); M:Toggle(true); local h = handles()
+  assert(M:Picked() == nil and where() == L.MOVE_PICK and button(L.MOVE_RESET, bar()).on == false)
+  h.execute.scripts.OnMouseDown(h.execute); assert(M:Picked() == "execute" and button(L.MOVE_RESET, bar()).on == true)
+  assert(h.execute.level == 30 and h.overpower.level == 20)                 -- the picked one is drawn over its neighbours
+  assert(where() == L.MOVE_AT:format(ns.Alerts:Name("execute"), 0, 0), where())
+  drag(h.execute, 120, 40); assert(where() == L.MOVE_AT:format(ns.Alerts:Name("execute"), 120, 40), where())
+  local g = h["goreDrinker#gems"]; g.scripts.OnMouseDown(g)
+  local k, gems = M:Picked(); assert(k == "goreDrinker" and gems == true and where() == L.MOVE_AT:format(g.name, 0, -37), where())
+  DB:ApplyPreset("prot"); assert(not DB:Alert("goreDrinker").enabled)      -- its alert is switched off meanwhile
+  assert(M:Picked() == nil and g.shown == false and where() == L.MOVE_PICK)
+  M:Finish()
+  O:Open(); O:Select("alert", "revenge"); local move = assert(button(L.OPT_MOVE)); move.scripts.OnClick(move)
+  assert(M:IsOn() and M:Picked() == "revenge") end},
+{"the arrow keys nudge the picked alert a step, ten with Shift, and it stays on the screen; other keys go on to the game", function()
+  reset(); M:Toggle(true); local h = handles(); local o = DB:Alert("execute")
+  assert(ears().calls.EnableKeyboard[1] == true and ears().shown == true and bar().calls.EnableKeyboard == nil)
+  assert(key("LEFT") == true and o.x == 0)                       -- nothing picked: the arrows are the game's
+  h.execute.scripts.OnMouseDown(h.execute)
+  assert(key("LEFT") == false and o.x == -1 and o.y == 0)
+  assert(key("UP") == false and o.y == 1); key("DOWN"); key("DOWN"); key("RIGHT"); key("RIGHT"); assert(o.x == 1 and o.y == -1)
+  shiftDown = true; key("RIGHT"); key("UP"); assert(o.x == 11 and o.y == 9); shiftDown = false
+  assert(key("W") == true and key("ESCAPE") == true and o.x == 11)
+  typingIn = {}; assert(key("LEFT") == true and o.x == 11); typingIn = nil       -- typing in chat: the arrows are the text box's
+  local x, y = centre(h.execute); assert(x == 11 and y == 9 - h.execute.dy)     -- the handle went with it
+  M:Nudge(5000, -5000); assert(o.x == 949 and o.y == -529)       -- half a label inside the screen's edge
+  local g = h["goreDrinker#gems"]; g.scripts.OnMouseDown(g); local a = DB:Alert("goreDrinker"); local ax = a.x
+  key("LEFT"); key("DOWN"); assert(a.gemX == -1 and a.gemY == -38 and a.x == ax)
+  key("LEFT"); assert(ears().passes == false); ears().scripts.OnKeyUp(ears()); assert(ears().passes == true)   -- the key let go: every key is the game's again
+  a.gemX = -1
+  local e = ears(); M:Finish(); assert(bar().shown == false and e.parent == bar())           -- with the bar goes its listener
+  M:Nudge(1, 1); assert(a.gemX == -1) end},
+{"the listener for keys takes itself away the moment the client won't do as asked: no key is ever left held back", function()
+  reset(); M:Toggle(true); local h, e = handles(), ears()
+  h.execute.scripts.OnMouseDown(h.execute)
+  assert(key("LEFT") == false and DB:Alert("execute").x == -1)
+  local set = e.SetPropagateKeyboardInput
+  e.SetPropagateKeyboardInput = function() error("not now") end           -- refused, with the arrow still held back
+  e.scripts.OnKeyUp(e); assert(e.shown == false)
+  e.SetPropagateKeyboardInput = function(self) self.calls.SetPropagateKeyboardInput = { "ignored" } end   -- or taken and not done
+  e.shown = true; e.scripts.OnKeyDown(e, "W"); assert(e.shown == false and DB:Alert("execute").x == -1)
+  e.SetPropagateKeyboardInput = set
+  M:Finish(); M:Toggle(true); assert(e.shown == true and e.passes == true)  -- a new round begins with every key the game's
+  combat = true; local calls = e.calls.SetPropagateKeyboardInput            -- in a fight no key is touched: it hides instead
+  e.scripts.OnKeyDown(e, "LEFT"); assert(e.calls.SetPropagateKeyboardInput == calls and e.shown == false)
+  combat = false end},
+{"a nudge starts from where the alert is drawn: one that makes room above the head keeps its height when nudged sideways", function()
+  reset(); M:Toggle(true); local h = handles().victoryRush; local v = DB:Alert("victoryRush")
+  local x0, y0 = centre(h); assert(select(2, ns.Alerts:At("victoryRush")) == v.y + 96)
+  h.scripts.OnMouseDown(h); key("RIGHT")
+  local x1, y1 = centre(h); assert(x1 == x0 + 1 and y1 == y0, x1 .. " " .. y1)
+  assert(v.x == 1 and v.y == 96 and select(2, ns.Alerts:At("victoryRush")) == 96)      -- the lift is now its own place
+  M:Nudge(0, 0); assert(v.x == 1 and v.y == 96) end},
+{"a nudge keeps the piece the label is on, and the gems, on the screen", function()
+  reset(); M:Toggle(true); local h = handles(); local r = DB:Alert("revenge")
+  h.revenge.scripts.OnMouseDown(h.revenge); assert(h.revenge.ax == 135)
+  M:Nudge(5000, 0); assert(r.x == 949 - 135 and centre(h.revenge) == 960 - 75, r.x)    -- the piece at the edge, not the alert's middle; the label whole on the screen
+  M:Nudge(-5000, 5000); assert(r.x == -949 - 135 and r.y == 529)
+  local g = h["goreDrinker#gems"]; g.scripts.OnMouseDown(g); local a = DB:Alert("goreDrinker")
+  M:Nudge(5000, -5000); local gx, gy = ns.Alerts:GemsAt("goreDrinker")
+  assert(math.abs(gx - 949) <= 0.5 and math.abs(gy + 529) <= 0.5 and a.x == 0, gx .. " " .. gy) end},
+{"a handle that has no room under the bar at the screen's foot is put above it, never off the screen", function()
+  reset(); M:Toggle(true); local h, b = handles(), bar()
+  drag(h.execute, 0, -500)                                       -- 40 above the foot of the screen
+  local strip; for _, w in ipairs(made) do if w.parent == b and w.scripts.OnDragStop then strip = w end end
+  strip.scripts.OnDragStart(strip); b:ClearAllPoints(); b:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 0); strip.scripts.OnDragStop(strip)
+  local _, y = centre(h.execute); assert(y >= -540 + 100 + 11 and DB:Alert("execute").y == -500, y)
+  local lines = Layout.blocked(made); assert(#lines == 0, table.concat(lines, "\n"))
+  for _, w in pairs(h) do if w.shown then local x2, y2 = centre(w); assert(math.abs(y2) <= 529 and math.abs(x2) <= 960 - w.w / 2) end end
+  b:ClearAllPoints(); b:SetPoint("TOP", UIParent, "TOP", 0, -12); strip.scripts.OnDragStop(strip) end},
+{"Undo puts back what move mode changed; Reset the picked alert or gems; Reset all everything", function()
+  reset(); local o, g = DB:Alert("execute"), DB:Alert("goreDrinker")
+  o.x, o.y = 40, 50                                    -- placed before this round of move mode
+  M:Toggle(true); local h = handles(); local undo = button(L.MOVE_UNDO, bar())
+  assert(undo.on == false)
+  drag(h.execute, 300, 200); drag(h.overpower, -300, 100); h["goreDrinker#gems"].scripts.OnMouseDown(h["goreDrinker#gems"]); M:Nudge(20, 0)
+  assert(undo.on == true and o.x == 300 and g.gemX == 20)
+  click(L.MOVE_UNDO); assert(o.x == 40 and o.y == 50 and DB:Alert("overpower").x == 0 and g.gemX == 0 and undo.on == false)
+  local x, y = centre(h.execute); assert(x == 40 and y == 50)
+  M:Nudge(0, 30); g.x = g.x + 15; click(L.MOVE_RESET); assert(g.gemY == -37 and g.gemX == 0 and g.x ~= ns.DB.Defaults().alerts.goreDrinker.x)   -- gems picked: only the gems
+  h.execute.scripts.OnMouseDown(h.execute); click(L.MOVE_RESET); assert(o.x == 0 and o.y == 0)
+  g.gemX = 9; h.goreDrinker.scripts.OnMouseDown(h.goreDrinker); click(L.MOVE_RESET); assert(g.x == 0 and g.gemX == 0)       -- the alert picked: its gems with it
+  drag(h.execute, 300, 200); g.gemX = 9
+  local off = DB:Alert("rend"); assert(not off.enabled); off.x = off.x + 7; local offX = off.x      -- switched off: no handle
+  click(L.MOVE_RESET_ALL)
+  for _, def in ipairs(ns.Data.ALERTS) do
+    local a, d = DB:Alert(def.key), ns.DB.Defaults().alerts[def.key]
+    assert(def.key == "rend" or a.x == d.x and a.y == d.y and a.gemX == d.gemX and a.gemY == d.gemY, def.key)
+  end
+  assert(off.x == offX)                                                                -- Reset all leaves what it doesn't show
+  click(L.MOVE_UNDO); assert(o.x == 40 and o.y == 50) end},                              -- Reset all can be undone too
+{"a switch to another profile in the middle of a drag: each profile keeps its own places, and Undo is the new one's", function()
+  reset(); assert(DB:Create("Other", nil, "standard")); M:Toggle(true)
+  hold(handles().execute, 300, 200); assert(DB:Use("Other"))
+  assert(not handles().execute.dragging and DB:Alert("execute").x == 0)
+  M:Undo(); assert(DB:Alert("execute").x == 0)
+  assert(DB:Use("Bob-Realm")); assert(DB:Alert("execute").x == 300 and DB:Alert("execute").y == 200)
+  M:Undo(); assert(DB:Alert("execute").x == 300)             -- that round's beginning is gone with the switch
+  M:Finish(); DB:Delete("Other") end},
+{"another profile, or the same one reset, starts its own Undo: nothing of the old one is put into it", function()
+  reset(); M:Toggle(true); local h = handles()
+  drag(h.execute, 300, 200); DB:Reset(); DB:ApplyPreset("standard")
+  assert(button(L.MOVE_UNDO, bar()).on == false)
+  M:Undo(); assert(DB:Alert("execute").x == 0)
+  drag(h.execute, 100, 100); M:Undo(); assert(DB:Alert("execute").x == 0 and DB:Alert("execute").y == 0) end},
+{"a client that can't pass keys on to the game gets none taken from it", function()
+  reset()
+  CreateFrame = function(kind, name, parent)
+    local w = newFrame(kind, name, parent)
+    w.SetPropagateKeyboardInput = function() error("no such thing") end
+    return w
+  end
+  local other = load(); RagebornDB = nil; other.DB:Init("Bob-Realm"); other.DB:ApplyPreset("standard")
+  local from = #made
+  other.Mover:Toggle(true)
+  local b; for i = from + 1, #made do if made[i].name == "RagebornMoveBar" then b = made[i] end end
+  assert(b and b.shown and b.calls.EnableKeyboard == nil and b.scripts.OnKeyDown == nil)
+  for i = from + 1, #made do
+    if made[i].parent == b then assert(made[i].calls.EnableKeyboard == nil and made[i].scripts.OnKeyDown == nil, "a listener was made") end
+  end
+  other.Mover:Finish(); CreateFrame = newFrame
+  RagebornDB = nil; DB:Init("Bob-Realm") end},
 }

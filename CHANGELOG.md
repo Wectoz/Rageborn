@@ -22,6 +22,12 @@ The release workflow takes the section for the version it builds as the release 
 - The colour wheel always changes the alert you opened it on, also if you click another alert while it is open. The Stance hint box is gone from alerts that never show a hint (Execute, Shield Block, Berserker Rage: fear, Taunt).
 - Each kind of design now keeps its own colour: Game art, Sigilism, Painted and Shapes. A colour you pick for a sigil no longer follows the alert back to its game piece, and Tint on painted art no longer shares its switch with Grey on game art. The colours you already chose stay on the design each alert uses now.
 - An alert's page now says so when its sound is silent because Play sounds is off, when Low health can't sound in a fight, and when Tint shows no change because the alert's colour is the design's own.
+- Moving alerts no longer fights the settings window: press Move and the window steps aside, then comes back when you are done.
+- A small bar takes its place while you move, with Done, Undo, Reset and Reset all. Escape also finishes.
+- Each label now sits on its own alert and is only as wide as its name, so labels no longer pile up or cover each other.
+- A dragged alert snaps to the middle of the screen and into line with your other alerts. Hold Shift to place it freely.
+- Click a label to pick an alert, then use the arrow keys to nudge it one step at a time, or ten with Shift. The bar shows its exact position.
+- With nothing switched on yet, Move tells you so instead of showing an empty screen.
 
 ## 0.4.2
 
