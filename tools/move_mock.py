@@ -110,8 +110,10 @@ def panel(d):
     check(12, 182, 'Icon', icon)
     check(86, 182, 'Name', named)
     check(160, 182, 'Timer', timer and timed, timed)
-    d.rectangle((*u(12, 214), *u(224, 240)), fill=C['control'], outline=C['rule'], width=2)
-    d.text(u(118, 227), 'All settings', font=font(13), fill=C['ink'], anchor='mm')
+    d.rectangle((*u(12, 214), *u(115, 240)), fill=C['cap'], outline=C['rule'], width=2)      # greyed: nothing changed yet
+    d.text(u(63.5, 227), 'Revert look', font=font(13), fill=C['quiet'], anchor='mm')
+    d.rectangle((*u(121, 214), *u(224, 240)), fill=C['control'], outline=C['rule'], width=2)
+    d.text(u(172.5, 227), 'All settings', font=font(13), fill=C['ink'], anchor='mm')
 
 def after(picked='overpower'):
     """Now: the window is away, the bar stands near the top, each label is on its own piece."""
