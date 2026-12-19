@@ -584,4 +584,26 @@ return {
   -- once only: a game piece picked afterwards stays, on or off
   DB:Alert("revenge").style = "gameArt"; DB:Init("Bob-Realm"); assert(style("revenge") == "gameArt")
   reset() end},
+{"a damaged profile from before the sigils is still that older profile: what comes back on is on its game piece", function()
+  -- the alerts are gone: the preset's set comes back, as the version that saved it drew it
+  RagebornDB = { profiles = { P = { preset = "fury", defaultsV = 17 } }, chars = { ["Bob-Realm"] = "P" } }
+  DB:Init("Bob-Realm")
+  local function style(key) return DB:Alert(key).style end
+  assert(DB:Alert("execute").enabled == true and style("execute") == "gameArt" and style("enrage") == "gameArt", style("execute"))
+  assert(DB:Alert("overpower").enabled == false and style("overpower") == "sigil:overpower" and DB:Profile().defaultsV == 18)
+  -- one alert is no table any more: it comes back at its defaults, on its game piece if those have it on
+  RagebornDB = { profiles = { P = { preset = "fury", defaultsV = 17, alerts = { execute = false, revenge = "x", enrage = { enabled = true } } } }, chars = { ["Bob-Realm"] = "P" } }
+  DB:Init("Bob-Realm")
+  for _, key in ipairs({ "execute", "revenge" }) do
+    local on = ns.Data.BY_KEY[key].defaultOn == true
+    assert(DB:Alert(key).enabled == on and style(key) == (on and "gameArt" or "sigil:" .. key), key .. " " .. style(key))
+  end
+  assert(style("enrage") == "gameArt")
+  -- a profile that was never saved (no marker, no alerts) is new: the sigils
+  RagebornDB = { profiles = { P = { preset = "fury" } }, chars = { ["Bob-Realm"] = "P" } }
+  DB:Init("Bob-Realm"); assert(DB:Alert("execute").enabled == true and style("execute") == "sigil:execute")
+  -- alerts without a marker: saved by the first betas, an older profile like any other
+  RagebornDB = { profiles = { P = { alerts = { execute = { enabled = true }, overpower = { enabled = false } } } }, chars = { ["Bob-Realm"] = "P" } }
+  DB:Init("Bob-Realm"); assert(style("execute") == "gameArt" and style("overpower") == "sigil:overpower")
+  reset() end},
 }
