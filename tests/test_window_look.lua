@@ -75,6 +75,16 @@ return {
   assert(window.scale == 1.3)                                        -- the setting is kept for a larger screen
   window.x, window.y = 100, -50; O:Open()
   local p = win.points[1]; assert(math.abs(p[4] - 100 / (500 / 560)) < 1e-9 and math.abs(p[5] + 50 / (500 / 560)) < 1e-9)
+  -- the screen grows while the window is open and still small: a drag saves the place at the
+  -- size the window has, not at the one it would get on its next opening
+  UIParent.GetWidth, UIParent.GetHeight = function() return 1366 end, function() return 768 end
+  local bar
+  for _, w in ipairs(made) do if not bar and w.scripts.OnDragStop then bar = w end end
+  local keep = win.GetCenter
+  win.GetCenter = function() return 625, 300 end
+  bar.scripts.OnDragStop()
+  win.GetCenter = keep
+  assert(window.x == math.floor(625 * (500 / 560) - 960 + 0.5), window.x)
   UIParent.GetWidth, UIParent.GetHeight = nil, nil
   window.scale, window.x, window.y = nil, nil, nil; O:Open() end},
 

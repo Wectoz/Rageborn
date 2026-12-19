@@ -1730,7 +1730,10 @@ local function savePosition()
     local cx, cy = UIParent:GetCenter()
     if not (x and cx) then return end
     local w = ns.DB:Profile().window
-    local s = windowScale()         -- stored in screen units, so it holds at any window size
+    -- stored in screen units, so it holds at any window size. The size the window has now, not
+    -- the one it would get: the screen may have grown since it was last fitted.
+    local s = win.GetScale and win:GetScale()
+    if type(s) ~= "number" or s <= 0 then s = windowScale() end
     w.x, w.y = math.floor(x * s - cx + 0.5), math.floor(y * s - cy + 0.5)
 end
 
