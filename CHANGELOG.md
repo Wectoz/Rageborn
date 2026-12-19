@@ -13,6 +13,15 @@ The release workflow takes the section for the version it builds as the release 
 - The Content list now reaches past today's game: pick Zul'Gurub, Ahn'Qiraj or Naxxramas to see what you'd pack for those raids going by Classic: the protection potions they call for (which you can already make), and what the raids themselves added, such as the Ahn'Qiraj glove and cloak enchants, Zul'Gurub's Presence of Might and the shoulder enchants. The Enchanting page has the same choice. None of these raids is announced for Forever yet.
 - The settings now list every alert and every macro, also the ones for spells you haven't learned yet. Those are greyed out, and a macro says which spells it is waiting for. You can set an alert up, look at it with `/rb test` and place it with `/rb move` before you have the spell; in a fight it only shows once you do.
 - New tick box "Only spells I know", above the list of alerts and on the Macros page, for the short list as it was before.
+- Every alert now has its icon and its name wherever it is drawn. Low health used to show a question mark and no text in test mode and in the settings: it now shows the defensive you would press: the one that is ready, or your first one if none is (a skull and "Low health" if you have neither). Enrage's preview was a question mark too, and previews now show your own racial and the interrupt you know.
+- The screen-edge design can show icon, name and timer as well, under your character.
+- Alerts with no time to count (Execute, Interrupt, Low health, a missing debuff) no longer show a made-up timer in test mode and in previews, and their Timer box is greyed.
+- Icon, timer, name, stack gems and the stance hint no longer land on each other in the arcs, game art, painted and sigil designs.
+- When several procs are up at once, their icons, times and names now stand side by side instead of on top of each other. Gore Drinker's gems no longer cover them on a sigil, painted art or Screen edges.
+- Low health now plays its sound when you leave a fight with your health still low. In a fight it can't: the game hides your health from addons there.
+- The colour wheel always changes the alert you opened it on, also if you click another alert while it is open. The Stance hint box is gone from alerts that never show a hint (Execute, Shield Block, Berserker Rage: fear, Taunt).
+- Each kind of design now keeps its own colour: Game art, Sigilism, Painted and Shapes. A colour you pick for a sigil no longer follows the alert back to its game piece, and Tint on painted art no longer shares its switch with Grey on game art. The colours you already chose stay on the design each alert uses now.
+- An alert's page now says so when its sound is silent because Play sounds is off, when Low health can't sound in a fight, and when Tint shows no change because the alert's colour is the design's own.
 
 ## 0.4.2
 

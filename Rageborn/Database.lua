@@ -16,7 +16,7 @@ local watcher, waiting   -- the frame that hears talent changes; a switch waitin
 -- Where the alerts drawn as buttons go: reminders in a row under the character; under them one
 -- row with the defensives filling leftwards from the middle and the offensives rightwards; the
 -- target's debuffs at the foot. PITCH apart; the rows leave room for the timer under an icon.
-local DEFAULTS_V = 16       -- the newest "once" step in repair
+local DEFAULTS_V = 17       -- the newest "once" step in repair
 local GROUP_Y = { procs = 0, reminders = -150, defensives = -240, offensives = -240, lowHealth = 0, target = -330 }
 local OLD_GROUP_Y = { reminders = -140, defensives = -200, offensives = -260, target = -320 }
 local PITCH = 70
@@ -86,6 +86,22 @@ local ICON_SHAPE = { ring = true, square = true, frame = true, bar = true }
 local function lasting(def) return (def.kind == "active" or def.kind == "buff") and def.proc ~= "queued" end
 
 local function defaultStyle(def) return ns.Styles and ns.Styles.DefaultFor(def) or def.defaultStyle end
+-- The kind of design a style is (Styles: family), told from its key: a saved profile is read
+-- before the styles are there to ask.
+local function familyOf(style)
+    if style == "gameArt" or style:find("^art%d") then return "game" end
+    if style:find("^paint:") then return "painted" end
+    if style:find("^sigil:") then return "sigil" end
+    return "shape"
+end
+DB.FamilyOf = familyOf
+-- The one colour an alert had for every design, and its Grey, as the defaults gave them before
+-- each kind of design had its own (repair: what a table that names neither had).
+local function oldLook(def)
+    local style = defaultStyle(def)
+    local art = style == "gameArt"
+    return art and (ART_COLOR[def.key] or { 1, 1, 1 }) or COLOR[style] or role(def), art and ART_GREY[def.key] or false
+end
 -- drawn as a button in its group's row: not art around the character, not the screen's edges,
 -- not glow-only
 local function inRow(def)
@@ -98,22 +114,26 @@ local function alertDefaults(def, x)
     local style = defaultStyle(def)
     local art = style == "gameArt"
     local rc = role(def)
-    -- art takes its piece's own tint; everything else (borders, bars, the screen's edge) its role's colour
-    local c = art and (ART_COLOR[def.key] or { 1, 1, 1 }) or COLOR[style] or rc
+    -- One colour per kind of design (Styles: family), so a colour picked for one kind doesn't
+    -- follow the alert to another. Game art takes its piece's own tint; everything else
+    -- (borders, bars, the screen's edge, a tinted sigil or painted piece) its role's colour.
+    local function rgb(c) return { r = c[1], g = c[2], b = c[3] } end
+    local colors = { game = rgb(ART_COLOR[def.key] or rc), shape = rgb(COLOR[style] or rc), sigil = rgb(rc), painted = rgb(rc) }
     -- art overlays sit around the screen centre; the others line up in a row per group
     local centred = art or style == "vignette"
     local running = def.kind == "buff" or def.kind == "active"      -- nothing to press: no button glow
     x = not centred and x or 0
     return {
         enabled = def.defaultOn, style = style,
-        color = { r = c[1], g = c[2], b = c[3] }, size = art and ART_SIZE[def.key] or 1,
+        colors = colors, size = art and ART_SIZE[def.key] or 1,
         opacity = art and ART_OPACITY[def.key] or 1,
         boost = art and ART_BOOST[def.key] or 0,        -- game art: a second copy drawn as light, to lift a dark piece
         onScreen = def.defaultOpacity ~= 0,   -- false: sound and button glow only
         x = x, y = centred and 0 or GROUP_Y[def.group] or 0, spread = 1,
         gemX = 0, gemY = art and GEM_Y[def.key] or 0,   -- the stack gems' own place: an offset from where the design puts them
-        side = ART_SIDE[def.key] or "both", recolor = art and ART_GREY[def.key] or false,   -- two-sided art: which side; painted art: tint it
-        tintSigil = false,                -- sigil art: wear the alert's colour instead of the piece's own
+        side = ART_SIDE[def.key] or "both", recolor = art and ART_GREY[def.key] or false,   -- two-sided art: which side; game art: grey it before the tint
+        tintSigil = false,                -- sigil art: wear the alert's sigil colour instead of the piece's own
+        tintPainted = false,              -- painted art: greyed and tinted instead of its own colours
         place = "auto",                   -- painted art: "auto" (as designed) | "sides" | "top"
         -- only the effect; profile.iconAll / timerAll switch the icon / timer on everywhere
         showIcon = ICON_SHAPE[style] or false, showName = false,
@@ -256,9 +276,9 @@ local function repair(name)
                 -- the game piece sits where the painted one did: the player's place and icon stay.
                 -- Only a shape (this client lacks the file) needs its own place in the row.
                 if fresh.style ~= "gameArt" then a.x, a.y, a.showIcon = fresh.x, fresh.y, fresh.showIcon end
-                a.style, a.color, a.recolor = fresh.style, fresh.color, fresh.recolor
+                a.style, a.color, a.recolor = fresh.style, nil, fresh.recolor       -- no colour: the default's
             elseif type(a) == "table" and def and a.style == "gameArt" and defaults[key].style == "gameArt" then
-                a.color, a.recolor = defaults[key].color, defaults[key].recolor
+                a.color, a.recolor = nil, defaults[key].recolor
             end
         end
     end
@@ -352,6 +372,49 @@ local function repair(name)
                 end
             end
         end
+    end
+    -- An alert had one colour for every design; now each kind of design has its own. Once, the
+    -- saved colour goes to the kind the alert is drawn in, so nothing on screen changes. A sigil
+    -- or painted piece that wore its own colours never showed it: there it was the game piece's.
+    -- Painted art's Tint was the game piece's Grey too: it becomes Tint, and Grey its default.
+    -- A setting the table lacks (a shared text names only what was changed) is read as the
+    -- default it had then, and only what differs from today's default is written.
+    -- An alert that has the one colour and none per kind is carried over whatever the marker
+    -- says: a marker that was no number counts as up to date, and an older version keeps this
+    -- version's marker on a text it reads while it drops the colours per kind.
+    if type(saved) == "table" then
+        local behind = (db.profiles[name].defaultsV or 0) < 17
+        local defaults
+        local function channel(v, old) return math.max(0, math.min(1, type(v) == "number" and v or old)) end
+        for key, a in pairs(saved) do
+            local def = Data.BY_KEY[key]
+            if type(a) == "table" and def and (behind or (a.color ~= nil and a.colors == nil)) then
+                defaults = defaults or profileDefaults().alerts
+                local was, grey = oldLook(def)
+                local style = type(a.style) == "string" and a.style or defaultStyle(def)
+                local family = familyOf(style)
+                local c = type(a.color) == "table" and a.color or {}
+                local r, g, b = channel(c.r, was[1]), channel(c.g, was[2]), channel(c.b, was[3])
+                if type(a.recolor) == "boolean" then grey = a.recolor end
+                if type(a.colors) ~= "table" then a.colors = {} end
+                -- a kind that already has a colour (a profile carried over before) keeps it
+                local function put(f)
+                    local now = defaults[key].colors[f]
+                    if type(a.colors[f]) ~= "table" and math.abs(r - now.r) + math.abs(g - now.g) + math.abs(b - now.b) > 1e-9 then
+                        a.colors[f] = { r = r, g = g, b = b }
+                    end
+                end
+                put(family)
+                -- a design this client lacks is drawn as a ring (Styles.Resolve): a shape
+                if ns.Styles and not ns.Styles.Get(style) then put("shape") end
+                if family == "sigil" and a.tintSigil ~= true or family == "painted" and not grey then put("game") end
+                if family == "painted" and a.tintPainted == nil then a.tintPainted, a.recolor = grey, nil end
+            end
+        end
+    end
+    -- the one colour itself is gone, also one an older version wrote back in the meantime
+    for _, a in pairs(type(saved) == "table" and saved or {}) do
+        if type(a) == "table" then a.color = nil end
     end
     db.profiles[name].defaultsV = math.max(DEFAULTS_V, db.profiles[name].defaultsV or 0)    -- a newer version's marker stays
     for key, a in pairs(type(saved) == "table" and saved or {}) do
@@ -646,8 +709,20 @@ function DB:Import(name, text)
     local t, stop = parse(body, 1, 1)
     if type(t) ~= "table" or stop ~= #body + 1 then return false, "ERR_IMPORT" end
     t.window, t.minimap = nil, nil       -- where the window and minimap button are is the reader's own
+    -- A text from before each kind of design had its own colour names one colour per alert: kept
+    -- aside (fit knows only today's settings) and handed to repair, which puts it where it belongs.
+    local legacy = {}
+    for key, a in pairs(type(t.alerts) == "table" and t.alerts or {}) do
+        if type(a) == "table" and a.color ~= nil and Data.BY_KEY[key] then      -- an alert this version lacks is left out anyway
+            legacy[key] = type(a.color) == "table" and fit(a.color, { r = 1, g = 1, b = 1 })
+            if not legacy[key] then return false, "ERR_IMPORT" end
+        end
+    end
     local profile = fit(t, profileDefaults())
     if not profile then return false, "ERR_IMPORT" end
+    for key, c in pairs(legacy) do
+        if type(profile.alerts) == "table" and profile.alerts[key] then profile.alerts[key].color = c end
+    end
     profiles[name] = profile
     repair(name)
     changed()

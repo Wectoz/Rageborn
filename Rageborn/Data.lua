@@ -75,7 +75,7 @@ Data.ALERTS = {
       spells = { 1323967 }, buffs = { 1323969 }, buffNames = { "gore drinker", "goredrinker" },
       maxStacks = 3, stackColor = { 0.68, 0.04, 0.06 } },      -- three charges, one used by each attack; gems in dark blood red   -- Forever talent
     { key = "enrage", kind = "buff", group = "procs", defaultOn = true,
-      spells = { 12317, 13045, 13046, 13047, 13048 }, buffs = { 12880 } },      -- one buff for every rank
+      spells = { 12317 }, buffs = { 12880 } },      -- Forever: one talent, one buff (Classic's other four ranks are not in the client)
 
     -- Reminders
     { key = "shieldBlock", kind = "usable", group = "reminders", defaultOn = false,
@@ -155,6 +155,16 @@ function Data.DemoStacks(def, left)
     local gone = math.floor((10 - left) / 2)            -- one step every two seconds
     if def.maxStacks then return math.max(1, most - gone) end
     return math.min(most, gone + 1)
+end
+
+-- Whether the alert ever has time to count down: a proc's window, an effect that lasts, a debuff
+-- that runs out. The others (Execute, an interrupt, low health, a missing debuff) are simply up
+-- until they aren't, so they show no timer: in a fight, in test mode or in a preview.
+function Data.Timed(def)
+    if def.kind == "usable" then return def.window ~= nil or def.procBuff ~= nil end
+    if def.kind == "active" then return def.proc ~= "queued" end
+    if def.kind == "debuff" then return not def.missing end
+    return def.kind == "buff" or def.kind == "reminder"
 end
 
 -- The highest rank of the alert's spell the character knows, or nil.

@@ -10,6 +10,33 @@ fighting; do them first, because an error at load makes the rest pointless.
 - [ ] With ConsolePort and its action bar: an alert lights the button on the controller bar that casts the spell, and only that one.
 - [ ] Bartender4 or ElvUI still glow once per button, not twice.
 
+## Icon, name, timer, sound and tint on every alert (unseen in the client)
+
+Checked outside the game on 2026-12-18: every spell, buff and sound the alerts use is in the client's tables (build 1.60.1.71542).
+
+- [ ] `/rb test` with Icon and Name ticked on **Low health**: the icon and name of your ready defensive (Shield Wall or Last Stand), not a question mark and an empty line. On a warrior with neither: a skull and "Low health".
+- [ ] Each alert's page, Icon and Name ticked: the preview shows the spell's icon and name. Enrage has its icon, Racial ability shows your own race's, Interrupt the one you know.
+- [ ] Low health on the **Screen edges** design: Icon and Name show under the character. Sunder Armor on Screen edges: icon, count, time and name stand under the character too, not down at the target row.
+- [ ] Open the colour wheel on Execute, click Revenge in the list, pick a colour: Execute changes, Revenge doesn't. Cancel puts Execute back.
+- [ ] **A colour per kind of design.** After updating, every alert looks as it did. Put Revenge on its sigil and pick green: the sigil is green. Back to its game piece: amber as before. To the sigil again: still green. The same between a painted piece and a shape; a Gallery tile shows each design in its own kind's colour.
+- [ ] On painted art, Tint no longer changes whether the game piece is greyed (the Grey box when you switch back).
+- [ ] Profiles: an export text made before this version still imports, with its colours on the designs it names.
+- [ ] Leave a fight with health under the threshold and a sound set on Low health: it sounds once as the fight ends.
+- [ ] Stance hint is offered on Overpower and Revenge only.
+- [ ] `/rb test` with "Show the icon on every alert" ticked: the icons of the procs around the character stand side by side in the middle, none on another. Move one proc away with `/rb move`: the others close up.
+- [ ] Gore Drinker on its sigil with Icon, Name and Timer ticked, in a fight: the three gems stand above the icon, not on it.
+- [ ] Execute, Interrupt, Low health, Rend missing: the Timer box is greyed, and `/rb test` shows no countdown on them. Overpower, Revenge, Shield Wall and Sunder Armor still count down.
+- [ ] Icon ticked on Low health and on Execute, in a fight at full health with Execute up: Execute's icon stands in the middle, not pushed aside. Health drops under the threshold: Low health's icon appears beside it, not on it.
+- [ ] In Berserker Stance with an Overpower and a Revenge proc open: the two stance icons stand side by side, not on each other.
+- [ ] Overpower, Revenge and Gore Drinker on their sigils with Icon ticked, all three up: no icon is drawn under Gore Drinker's gems.
+- [ ] Interrupt and Victory Rush up together with Icon ticked (game pieces, then Victory Rush on its sigil): the upper piece steps up, the icons stay side by side or one under the character, never on each other.
+- [ ] Execute and Overpower up with Icon ticked, Execute ends: its icon fades where it stood, Overpower's moves to the middle.
+- [ ] Low health with a sound: low before a pull, healed in the fight, low again when it ends: the sound plays again.
+- [ ] Gore Drinker on Arcs, on its game piece and on its sigil, with Icon, Name and Timer ticked: gems, icon, time and name each have their own line.
+- [ ] A painted or sigil design with Icon ticked, proc open in the wrong stance: the stance icon stands beside the spell icon, not on it.
+- [ ] Pick a sound on an alert with Play sounds unticked (General): the page says the sound is silent. On Low health with sounds on: it says the sound can't play in a fight.
+- [ ] Revenge on its sigil, tick **Tint**: nothing changes and the page says the colour is the design's own. Pick a colour: the sigil takes it. Untick Tint: amber again. The same on every sigil: its own colour is the colour Tint starts from.
+
 ## Everything off on install (unseen in the client)
 
 - [ ] A character that never ran Rageborn: no alert, glow or sound anywhere; one chat line on login says everything starts off and points to `/rb`. The next login doesn't say it again.
@@ -55,7 +82,7 @@ Written and tested outside the game only. Check these first; `/rb status` in a f
 
 - [ ] No Lua error at login.
 - [ ] `/rb` opens the settings window; `/rb` again closes it.
-- [ ] `/rb test` shows every enabled alert with a running timer; again hides them.
+- [ ] `/rb test` shows every enabled alert, with a running timer on those that have time to count (not Execute, Interrupt or Low health); again hides them.
 - [ ] The minimap button is there, with the ring centred on the icon. Left click opens the settings, right click toggles test mode, the tooltip shows.
 - [ ] Options > AddOns lists Rageborn with a button that opens the window.
 

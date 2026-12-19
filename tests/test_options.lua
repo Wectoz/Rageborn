@@ -158,15 +158,16 @@ return {
   assert(DB:Alert("overpower").size == 1.5 and DB:Alert("overpower").opacity == 1.5, DB:Alert("overpower").size)
   assert(DB:Profile().scale == 1.5) end},
 {"picking a colour on the wheel tints painted art; cancelling puts it back", function()
-  RagebornDB = nil; DB:Init("Bob-Realm")
-  local o = DB:Alert("overpower"); o.style, o.recolor = "paint:legacy_overpower_side1", false; O:Select("alert", "overpower")
-  assert(ns.Styles.Get(o.style).family == "painted" and o.recolor == false)
+  RagebornDB = nil; DB:Init("Bob-Realm"); O:Open()
+  local o = DB:Alert("overpower"); o.style = "paint:legacy_overpower_side1"; O:Select("alert", "overpower")
+  assert(ns.Styles.Get(o.style).family == "painted" and o.tintPainted == false and o.recolor == true)
   for _, w in ipairs(made) do                   -- the first colour swatch made is the alert's colour
     local size = w.calls.SetSize
     if w.kind == "Button" and size and size[1] == 80 and size[2] == 26 then w.scripts.OnClick(w); break end
   end
-  wheel.swatchFunc(); assert(o.recolor == true and o.color.r == 0.2 and o.color.b == 0.6)
-  wheel.cancelFunc(); assert(o.recolor == false and o.color.g == 0.75) end},
+  wheel.swatchFunc(); assert(o.tintPainted == true and o.colors.painted.r == 0.2 and o.colors.painted.b == 0.6)
+  assert(o.recolor == true and o.colors.game.g == 0.75 and o.colors.sigil.g == 0.66)      -- the game piece and the sigil: as they were
+  wheel.cancelFunc(); assert(o.tintPainted == false and o.colors.painted.g == 0.66) end},
 {"the window keeps its place on screen at any size, and takes its fonts from the profile", function()
   RagebornDB = nil; DB:Init("Bob-Realm"); O:Open()
   local win, bar
@@ -384,4 +385,83 @@ return {
 {"the Rend macro leaves Berserker Stance only, and its text says it stays in Defensive Stance", function()
   assert(ns.Macros.BY_KEY.rendAny.body:find("/cast [stance:3] Battle Stance; Rend", 1, true))
   assert(ns.L.MACRO_rendAny:find("Defensive Stance", 1, true) and not ns.L.MACRO_rendAny:find("any stance", 1, true)) end},
+{"the alert page says so when a setting can't be seen or heard: sounds off, a tint the same as the design's own", function()
+  RagebornDB = nil; DB:Init("Bob-Realm")
+  local function says(text)
+    for _, r in ipairs(Stub.regions) do
+      local t = r.calls.SetText
+      if t and type(t[1]) == "string" and t[1]:find(text, 1, true) then return true end
+    end
+    return false
+  end
+  local L = ns.L
+  -- the tick box with this label that is on the page now (Tint has one per kind of art)
+  local function shownBox(label)
+    for _, w in ipairs(made) do
+      if rawget(w, "tick") and w.shown and w.text.calls.SetText[1] == label then return w end
+    end
+  end
+  local o = DB:Alert("overpower"); O:Open(); O:Select("alert", "overpower")
+  assert(DB:Profile().sounds == false and not says(L.OPT_SOUND_MUTED))
+  o.sound = "bell"; O:Select("alert", "overpower"); assert(says(L.OPT_SOUND_MUTED))       -- picked, but every sound is off
+  DB:Profile().sounds = true; O:Select("alert", "overpower"); assert(not says(L.OPT_SOUND_MUTED))
+  -- low health in a fight: the game hides your health, so its sound can't play there
+  DB:Alert("lowHealth").sound = "bell"; O:Select("alert", "lowHealth"); assert(says(L.OPT_SOUND_LOW_HEALTH))
+  DB:Alert("lowHealth").sound = "none"; O:Select("alert", "lowHealth"); assert(not says(L.OPT_SOUND_LOW_HEALTH))
+  -- Tint on a sigil: Revenge's sigil is amber and so is the alert's colour, so ticking it changes nothing to see
+  local r = DB:Alert("revenge"); r.style = "sigil:revenge"; O:Select("alert", "revenge")
+  assert(ns.Styles.Get(r.style).family == "sigil" and r.tintSigil == false and not says(L.OPT_TINT_SAME))
+  local tint = shownBox(L.OPT_TINT); tint.scripts.OnClick(tint)
+  assert(r.tintSigil == true and r.recolor == true and says(L.OPT_TINT_SAME))              -- the sigil's own switch (the game piece's grey is left alone), and the hint
+  r.colors.sigil.r, r.colors.sigil.g, r.colors.sigil.b = 0.2, 0.4, 0.9; O:Select("alert", "revenge"); assert(not says(L.OPT_TINT_SAME))
+  -- every sigil starts with its own colour as its tint, so the note shows until one is picked: a near amber is another colour
+  local ov = DB:Alert("overpower"); ov.style, ov.tintSigil = "sigil:overpower", true; O:Select("alert", "overpower")
+  assert(says(L.OPT_TINT_SAME)); ov.colors.sigil.g = 0.62; O:Select("alert", "overpower"); assert(not says(L.OPT_TINT_SAME))
+  ov.tintSigil = false; ov.style = "gameArt"; O:Select("alert", "revenge")
+  tint.scripts.OnClick(tint); assert(r.tintSigil == false)
+  -- Tint on painted art is the other switch
+  r.style = "paint:legacy_overpower_side1"; O:Select("alert", "revenge")
+  tint = shownBox(L.OPT_TINT); tint.scripts.OnClick(tint); assert(r.tintPainted == true and r.recolor == true and r.tintSigil == false)
+  -- and Grey is the game piece's alone
+  r.style = "gameArt"; O:Select("alert", "revenge")
+  local grey = shownBox(L.OPT_GREY); grey.scripts.OnClick(grey); assert(r.recolor == false and r.tintPainted == true)
+  RagebornDB = nil; DB:Init("Bob-Realm") end},
+{"the Timer box is greyed for an alert that has no time to count", function()
+  RagebornDB = nil; DB:Init("Bob-Realm"); O:Open()
+  O:Select("alert", "execute"); assert(rawget(box(ns.L.OPT_TIMER), "on") == false)
+  O:Select("alert", "overpower"); assert(rawget(box(ns.L.OPT_TIMER), "on") == true)
+  O:Select("alert", "lowHealth"); assert(rawget(box(ns.L.OPT_TIMER), "on") == false and rawget(box(ns.L.OPT_ICON), "on") == true) end},
+{"no box that does nothing: Timer unticked where there is no time even with timers everywhere, Stance hint only where a proc window can open", function()
+  RagebornDB = nil; DB:Init("Bob-Realm"); O:Open(); DB:Profile().timerAll = true
+  O:Select("alert", "execute"); assert(not ticked(ns.L.OPT_TIMER) and box(ns.L.OPT_STANCE_HINT).shown == false)
+  O:Select("alert", "overpower"); assert(ticked(ns.L.OPT_TIMER) and box(ns.L.OPT_STANCE_HINT).shown == true)
+  O:Select("alert", "revenge"); assert(box(ns.L.OPT_STANCE_HINT).shown == true)
+  RagebornDB = nil; DB:Init("Bob-Realm") end},
+{"the colour wheel changes the alert it was opened on, also when another alert's page is opened meanwhile", function()
+  RagebornDB = nil; DB:Init("Bob-Realm"); O:Open()
+  local e, r = DB:Alert("execute"), DB:Alert("revenge")
+  e.style, r.style = "sigil:execute", "sigil:revenge"; O:Select("alert", "execute")
+  local eg, rr = e.colors.sigil.g, r.colors.sigil.r
+  for _, w in ipairs(made) do                   -- the first colour swatch made is the alert's colour
+    local size = w.calls.SetSize
+    if w.kind == "Button" and size and size[1] == 80 and size[2] == 26 then w.scripts.OnClick(w); break end
+  end
+  O:Select("alert", "revenge")
+  wheel.swatchFunc(); assert(e.colors.sigil.r == 0.2 and e.tintSigil == true and r.colors.sigil.r == rr and r.tintSigil == false)
+  assert(e.colors.game.g == 0.49)                                                -- Execute's game piece keeps its own tint
+  wheel.cancelFunc(); assert(e.colors.sigil.g == eg and e.tintSigil == false and r.colors.sigil.r == rr and r.tintSigil == false)
+  RagebornDB = nil; DB:Init("Bob-Realm") end},
+{"cancelling the colour wheel leaves Grey alone: only a Tint the wheel ticked is put back", function()
+  RagebornDB = nil; DB:Init("Bob-Realm"); O:Open()
+  local o = DB:Alert("overpower"); o.style = "ring"; O:Select("alert", "overpower")
+  assert(ns.Styles.Get(o.style).family == "shape" and o.recolor == true)
+  for _, w in ipairs(made) do                   -- the first colour swatch made is the alert's colour
+    local size = w.calls.SetSize
+    if w.kind == "Button" and size and size[1] == 80 and size[2] == 26 then w.scripts.OnClick(w); break end
+  end
+  local was = o.colors.shape.g
+  wheel.swatchFunc(); assert(o.colors.shape.r == 0.2 and o.recolor == true)
+  o.style, o.recolor = "gameArt", false                       -- meanwhile: back on the game piece, Grey unticked
+  wheel.cancelFunc(); assert(o.colors.shape.g == was and o.recolor == false)
+  RagebornDB = nil; DB:Init("Bob-Realm") end},
 }

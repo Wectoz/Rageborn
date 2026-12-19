@@ -122,7 +122,7 @@ end
 -- expirationTime, duration, stacks (nil when hidden or none) of the first of these buffs on the player.
 -- names (lower case, optional) find it by name when its ID isn't one of these.
 -- nil = you don't have it; false = the client hid the answer (can't tell).
-function Detect.PlayerBuff(spellIDs, names)
+local function playerBuff(spellIDs, names)
     local get = C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID
     local hidden = false
     local function times(aura)
@@ -150,6 +150,13 @@ function Detect.PlayerBuff(spellIDs, names)
     end
     if hidden then return false end
     return nil
+end
+-- a field the client refuses outright (an error, not a hidden value) is "can't tell" too: the
+-- alert then keeps what it knew and runs out on its own time, instead of standing still
+function Detect.PlayerBuff(spellIDs, names)
+    local ok, expires, duration, stacks = pcall(playerBuff, spellIDs, names)
+    if not ok then return false end
+    return expires, duration, stacks
 end
 
 -- stacks, expirationTime of the first of these debuffs on the target.

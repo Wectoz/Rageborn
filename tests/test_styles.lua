@@ -412,5 +412,41 @@ return {
   s.Animate(0, 0.75); assert(math.abs(s.left.calls.SetAlpha[1] - 0.8) < 0.001 and s.left.calls.SetSize[1] == 128)
   local v = build("vignette", "lowHealth"); v.Animate(0, 0.25); assert(math.abs(v.host.calls.SetAlpha[1] - 0.28) < 0.001)
   v.Animate(0, 0.75); assert(math.abs(v.host.calls.SetAlpha[1] - 0.18) < 0.001) end},
+{"icon, timer, name, stacks and stance hint never land on each other, in any design", function()
+  -- the screen's edge has them too, under the character (it had no icon at all)
+  local v = build("vignette", "lowHealth")
+  assert(v.icon and #v.parts.icon == 1 and v.icon.calls.SetPoint[5] == -120 and v.timer.calls.SetPoint[5] == -150)
+  -- top and bottom of each part, as placed, in the design's own units (an alert's size scales
+  -- them together; what the gems' own size and place add on screen is not covered here)
+  local function span(region, h) local p = region.calls.SetPoint; return p[5] + h / 2, p[5] - h / 2, p[4] end
+  for _, key in ipairs({"ring", "square", "arcs", "frame", "bar", "vignette", "gameArt", "paint:legacy_overpower_side1", "sigil:goreDrinker"}) do
+    local s = build(key, "goreDrinker")
+    s.SetPart("icon", true); s.SetStacks(3, 3)
+    local parts = {}
+    local iconTop, iconFoot, iconX = span(s.icon, s.icon.calls.SetSize[2])
+    -- meant to be on the icon: the time in Ring, Square and Frame (written over it)
+    local onIcon = s.timer.calls.SetPoint[5] == s.icon.calls.SetPoint[5] and s.timer.calls.SetPoint[4] == iconX
+    if not onIcon then parts[#parts + 1] = { "timer", span(s.timer, s.timer.calls.SetFont[2]) } end
+    parts[#parts + 1] = { "icon", iconTop, iconFoot, iconX }
+    parts[#parts + 1] = { "name", span(s.name, 12) }
+    -- the lit gem (the socket's rim may touch). Not in Bar: its stacks are one count on the icon
+    if key ~= "bar" then parts[#parts + 1] = { "gems", s.gems.y + 11, s.gems.y - 11, s.gems.x } end
+    for i = 1, #parts do
+      for j = i + 1, #parts do
+        local a, b = parts[i], parts[j]
+        local beside = math.abs(a[4] - b[4]) >= 60                              -- Bar: icon left, name over the bar, time at its right end
+        assert(beside or a[3] >= b[2] or b[3] >= a[2], key .. ": " .. a[1] .. " over " .. b[1])
+      end
+    end
+    -- the stance hint stands beside the icon, never on it
+    s.SetHint("stance")
+    local hx, hy = s.hint.calls.SetPoint[4], s.hint.calls.SetPoint[5]
+    local ix = s.icon.calls.SetPoint[4]
+    local apart = math.abs(hx - ix) >= (s.icon.calls.SetSize[1] + 26) / 2 - 12 or hy - 13 >= iconTop - 12 or hy + 13 <= iconFoot
+    assert(apart, key .. ": the stance hint covers the icon")
+  end
+  -- painted art without its icon: the hint keeps the icon's place under the character
+  local s = build("paint:legacy_overpower_side1", "overpower"); s.SetPart("icon", false); s.SetHint("stance")
+  assert(s.hint.calls.SetPoint[4] == 0) end},
 
 }

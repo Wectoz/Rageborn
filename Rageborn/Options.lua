@@ -354,8 +354,10 @@ local function Swatch(parent, x, y, label, get, set)
         local r0, g0, b0 = c.r, c.g, c.b
         ColorPickerFrame:SetupColorPickerAndShow({
             r = r0, g = g0, b = b0, hasOpacity = false,
-            swatchFunc = function() set(ColorPickerFrame:GetColorRGB()) end,
-            cancelFunc = function() set(r0, g0, b0, true) end,
+            -- c: the colour the wheel was opened on, for a setter that would otherwise look it up
+            -- afresh (another alert's page may be open by then)
+            swatchFunc = function() local r, g, bl = ColorPickerFrame:GetColorRGB(); set(r, g, bl, false, c) end,
+            cancelFunc = function() set(r0, g0, b0, true, c) end,
         })
     end)
     function b.Refresh() local c = get(); colour:SetColorTexture(c.r, c.g, c.b, 1) end
@@ -676,7 +678,7 @@ local function BuildAlert()
     end
     local function colour(name)
         return function() return opt()[name] end,
-               function(r, g, b) local c = opt()[name]; c.r, c.g, c.b = r, g, b; changed() end
+               function(r, g, b, _, c) c = c or opt()[name]; c.r, c.g, c.b = r, g, b; changed() end
     end
     -- controls shown only when they apply: name -> test
     local only = {}
@@ -709,16 +711,27 @@ local function BuildAlert()
     -- on, cancelling the wheel puts Tint back as it was.
     -- (The sigil set has a Tint of its own, off until asked for: an alert's game piece is
     -- greyed and tinted by default, and a sigil must not inherit that.)
-    local getColour, setColour = colour("color")
-    local function tintField() return style().family == "sigil" and "tintSigil" or "recolor" end
-    local tintBefore
+    -- the colour and the Tint (game art: Grey) of the kind of design the alert is drawn in
+    local TINT = { sigil = "tintSigil", painted = "tintPainted" }
+    local function getColour() return opt().colors[style().family] or opt().colors.shape end
+    local function tintField() return TINT[style().family] or "recolor" end
+    -- The wheel stays open while another alert's page is chosen: it goes on changing the alert
+    -- it was opened on (open), and Cancel puts that one back.
+    local open
     local swatch = p.Add(Swatch(p, 200, 210, L.OPT_COLOUR, getColour, function(r, g, b, cancelled)
-        if cancelled then opt()[tintField()] = tintBefore
-        elseif style().family == "painted" or style().family == "sigil" then opt()[tintField()] = true end
-        setColour(r, g, b)
+        local o, c = open.opt, open.colour
+        -- only a Tint the wheel ticks is put back: a shape has none, and a game piece's Grey is
+        -- the player's own tick, also one made while the wheel was open
+        if open.tints then o[open.field] = not cancelled or open.tint end
+        c.r, c.g, c.b = r, g, b
+        ns.Alerts:Apply(open.key); ns.Engine:Refresh(); p.Refresh()
     end))
-    function swatch.onOpen() tintBefore = opt()[tintField()] end
-    when(Check(p, 290, 210, 64, L.OPT_TINT, field("recolor")), function() return style().family == "painted" end)
+    function swatch.onOpen()
+        local family, which = style().family, tintField()
+        open = { key = key(), opt = opt(), colour = getColour(), field = which, tint = opt()[which],
+                 tints = family == "painted" or family == "sigil" }
+    end
+    when(Check(p, 290, 210, 64, L.OPT_TINT, field("tintPainted")), function() return style().family == "painted" end)
     when(Check(p, 290, 210, 64, L.OPT_TINT, field("tintSigil")), function() return style().family == "sigil" end)
     -- game art always takes the colour; greying it first lets a strongly coloured piece take it
     when(Check(p, 290, 210, 64, L.OPT_GREY, field("recolor")), function() return style().family == "game" end)
@@ -749,8 +762,9 @@ local function BuildAlert()
     local icon = p.Add(Check(p, 200, 326, 90, L.OPT_ICON,
         function() return everywhere("iconAll") or opt().showIcon end, setIcon))
     p.Add(Check(p, 300, 326, 90, L.OPT_NAME, field("showName")))
+    -- never ticked where there is no time to count (Execute, low health), whatever General says
     local timer = p.Add(Check(p, 400, 326, 110, L.OPT_TIMER,
-        function() return everywhere("timerAll") or opt().showTimer end, setTimer))
+        function() return Data.Timed(def()) and (everywhere("timerAll") or opt().showTimer) end, setTimer))
     local lastLook = #p.controls
 
     Heading(p, 200, 360, 310, L.OPT_BEHAVIOUR)
@@ -759,7 +773,10 @@ local function BuildAlert()
     local play = p.Add(Button(p, 408, 382, 54, L.OPT_PLAY, function() ns.Sounds.Play(opt().sound, true) end))
     function play.Refresh() play.Able(opt().sound ~= "none") end
     p.Add(Check(p, 200, 412, 150, L.OPT_COMBAT_ONLY, field("combatOnly")))
-    when(Check(p, 356, 412, 154, L.OPT_STANCE_HINT, field("stanceHint")), function() return def().stances end)
+    -- the hint shows while a proc's window is open in the wrong stance: only Overpower and
+    -- Revenge have such a window (Execute or Taunt in the wrong stance is simply not up)
+    when(Check(p, 356, 412, 154, L.OPT_STANCE_HINT, field("stanceHint")),
+        function() return def().stances and (def().window or def().procBuff) end)
     -- same slot as the stance hint: a lasting effect has no stance
     -- in the threshold slider's place: an alert with a threshold keeps its pulse as it is
     when(Check(p, 200, 440, 150, L.OPT_PULSE, field("pulse")), function() return THRESHOLD[key()] == nil end)
@@ -834,11 +851,26 @@ local function BuildAlert()
         kind.Able(o.glow); glowColour.Able(o.glow); glowOpacity.Able(o.glow); colourAll.Able(o.glow); opacityAll.Able(o.glow)
         for i = firstLook, lastLook do p.controls[i].Able(o.onScreen) end
         icon.Able(o.onScreen and not everywhere("iconAll"))
-        timer.Able(o.onScreen and not everywhere("timerAll"))
+        -- no time to count (Execute, low health): no timer to show
+        timer.Able(o.onScreen and not everywhere("timerAll") and Data.Timed(d))
 
         local st = style()
         styleName:SetText((st.label or st.key) .. "  (" .. L["OPT_CAT_" .. st.category] .. ")")
-        p.Say(st.key ~= o.style and L.OPT_DESIGN_GONE:format(st.label or st.key) or nil)
+        -- one line under the controls for a setting that is right but can't be seen or heard
+        local note = st.key ~= o.style and L.OPT_DESIGN_GONE:format(st.label or st.key) or nil
+        if not note and o.sound ~= "none" then
+            if ns.DB:Profile().sounds == false then note = L.OPT_SOUND_MUTED
+            elseif d.kind == "lowHealth" then note = L.OPT_SOUND_LOW_HEALTH end
+        end
+        -- (the same colour, not a near one: a step on the wheel away is another colour)
+        -- Tint ticked, colour not yet picked: every sigil's own colour is its alert's role colour,
+        -- which is the sigil colour's default too, so nothing shows until one is picked
+        local own = st.family == "sigil" and o.tintSigil == true and st.color
+        local mine = o.colors.sigil
+        if not note and own and math.abs(own[1] - mine.r) + math.abs(own[2] - mine.g) + math.abs(own[3] - mine.b) < 0.002 then
+            note = L.OPT_TINT_SAME
+        end
+        p.Say(note)
         if not previews[d.key] then
             previews[d.key] = ns.Alerts:Preview(d.key, stage.world)
             previews[d.key]:SetPoint("CENTER", stage.world, "CENTER", 0, 0)
