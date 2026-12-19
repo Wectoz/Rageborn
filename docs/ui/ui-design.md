@@ -2,7 +2,7 @@
 
 An 860 × 560 warrior settings window for Forever. The three companion PNGs are 2× proofs, not texture atlases. Build the chrome with frames, font strings and solid textures. Only the icon and preview wells contain illustration. The proofs show an English-speaking warrior with a mock painted catalogue, white alert tint, and a gold button-glow tint; they do not imply those designs are already installed.
 
-## As built (0.4.3)
+## As built (0.5.0)
 
 The text below this section is the brief the window was first built from. The window has moved on; where the two differ, `Rageborn/Options.lua` is right. What a reader should know before changing it:
 

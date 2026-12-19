@@ -12,7 +12,7 @@ Everything starts off, so installing it changes nothing on screen. Type `/rb` an
 
 - **Alerts** for procs, Battle Shout, Enrage, interrupts, cooldowns, low health and tank debuffs, plus Forever's Gore Drinker, Bloodthrill and Reckless Swings.
 - **Clear looks:** four colours by role, three sizes, and art that doesn't overlap. Pick game art, cyber sigilism, painted art or plain shapes.
-- **Button glow** on your action bars, macros included, also on bar addons and ConsolePort for controllers.
+- **Button glow** on your action bars, macros included, also on bar addons and ConsolePort for controllers. Twelve animated effects: Execute's button burns in execute range.
 - **Stacks and timers** you can read at a glance.
 - **Close to forty macros**, added with one click.
 - **Consumables and Enchanting** lists for damage and tanking, made from Forever's own items.
@@ -24,6 +24,6 @@ Everything starts off, so installing it changes nothing on screen. Type `/rb` an
 
 ## Commands
 
-`/rb` settings · `/rb test` preview · `/rb move` place alerts · `/rb ready` consumables check · `/rb status` for bug reports
+`/rb` settings · `/rb test` preview · `/rb dummy` staged fight · `/rb move` place alerts · `/rb ready` consumables check · `/rb status` for bug reports
 
 WoW Forever only. Bugs and ideas: https://github.com/Wectoz/Rageborn
