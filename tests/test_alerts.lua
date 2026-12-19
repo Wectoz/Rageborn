@@ -13,6 +13,15 @@ local A, DB = ns.Alerts, ns.DB
 -- sounds are off in a new profile; these tests turn them on
 local function reset() RagebornDB = nil; DB:Init("Bob-Realm"); DB:Profile().sounds = true; played = {}; Stub.now = 100 end
 local function alpha(key) return A:Frame(key).calls.SetAlpha[1] end
+-- where a part of an alert ("icon", "hint" ...) stands on screen, from the screen's centre
+local function onScreen(key, part)
+  local scale = (A:Style(key).fullScreen and 1 or DB:Alert(key).size) * DB:Profile().scale
+  local fp, pp = A:Frame(key).calls.SetPoint, A:Style(key)[part].calls.SetPoint
+  return (fp[4] + pp[4]) * scale, (fp[5] + pp[5]) * scale
+end
+local function near(a, b) return math.abs(a - b) < 1e-6 end
+local function showIcons(...) for _, k in ipairs({ ... }) do DB:Alert(k).enabled, DB:Alert(k).showIcon = true, true; A:Frame(k); A:Apply(k) end end
+local function hide(...) for _, k in ipairs({ ... }) do A:OnAlert(k, false) end; Stub.now = Stub.now + 5; A:Update(Stub.now, 0.02) end
 
 return {
 {"sound list: none, ten game sounds, then spell sounds of all nine classes; unique keys", function()
@@ -235,7 +244,7 @@ return {
   ns.Styles.Call = call end},
 
 {"a sigil piece wears its own colour, whatever the game piece's grey-and-tint says, until its own Tint is on", function()
-  reset(); local o = DB:Alert("execute")
+  reset(); local o = DB:Alert("execute"); A:Frame("execute")
   assert(o.recolor == true and o.tintSigil == false)        -- Execute's game piece is greyed and tinted by default
   local tint, call = {}, ns.Styles.Call
   ns.Styles.Call = function(st, m, ...) if m == "SetColor" then tint[#tint + 1] = select(4, ...) end return call(st, m, ...) end
@@ -328,6 +337,7 @@ return {
 {"icons, times and names of alerts that are up together at the screen's centre stand side by side, and under Gore Drinker's gems", function()
   reset()
   local function iconAt(key) local p = A:Style(key).icon.calls.SetPoint; return p[4], p[5] end
+  for _, k in ipairs({"overpower", "execute", "enrage", "revenge", "goreDrinker"}) do A:Frame(k) end
   for _, k in ipairs({"overpower", "execute", "enrage"}) do DB:Alert(k).showIcon = true; A:Apply(k) end
   A:OnAlert("overpower", true, { spellID = 7384 }); assert(iconAt("overpower") == 0)             -- alone: where the design puts it
   A:OnAlert("execute", true, { spellID = 5308 }); A:OnAlert("enrage", true, { spellID = 12317 })
@@ -386,4 +396,89 @@ return {
   assert(math.abs(hintAt("revenge") - hintAt("overpower") - 110) < 1e-6, hintAt("revenge") - hintAt("overpower"))
   A:OnAlert("revenge", true, { spellID = 6572 }); assert(math.abs(hintAt("overpower") - alone) < 1e-6)  -- into defensive stance: Revenge's hint goes
   A:OnAlert("overpower", false); A:OnAlert("revenge", false) end},
+{"another alert's icon is not drawn under Gore Drinker's gems", function()
+  reset(); showIcons("overpower", "revenge", "goreDrinker")
+  for _, k in ipairs({"overpower", "revenge", "goreDrinker"}) do DB:Alert(k).style = "sigil:" .. k; A:Apply(k) end
+  A:OnAlert("overpower", true, { spellID = 7384 }); A:OnAlert("revenge", true, { spellID = 6572 }); A:OnAlert("goreDrinker", true, { stacks = 3 })
+  local gx, gy = A:GemsAt("goreDrinker")
+  for _, k in ipairs({"overpower", "revenge", "goreDrinker"}) do
+    local x, y = onScreen(k, "icon")
+    local top = y + A:Style(k).icon.calls.SetSize[2] / 2 * DB:Alert(k).size
+    assert(math.abs(x - gx) >= 60 or top <= gy - 13, k .. ": icon top " .. top .. " at x " .. x .. ", gems at " .. gx .. ", " .. gy)
+  end
+  hide("overpower", "revenge", "goreDrinker") end},
+{"an alert lifted to make room above the head keeps its icon in the row with the others", function()
+  reset(); showIcons("interrupt", "victoryRush")
+  DB:Alert("victoryRush").style = "sigil:victoryRush"; A:Apply("victoryRush")
+  A:OnAlert("interrupt", true, { spellID = 6552 }); A:OnAlert("victoryRush", true, { spellID = 34428 })
+  local ix, iy = onScreen("interrupt", "icon"); local vx, vy = onScreen("victoryRush", "icon")
+  assert(A:Frame("victoryRush").calls.SetPoint[5] > 0)                                 -- the sigil itself did step up
+  assert(math.abs(ix - vx) >= 60 or math.abs(iy - vy) >= 60, ("interrupt %d,%d victory rush %d,%d"):format(ix, iy, vx, vy))
+  DB:Alert("victoryRush").style = "gameArt"; A:Apply("victoryRush")                    -- both game pieces: side by side at the centre
+  ix, iy = onScreen("interrupt", "icon"); vx, vy = onScreen("victoryRush", "icon")
+  assert(near(iy, 0) and near(vy, 0) and near(math.abs(vx - ix), 110), ("interrupt %d,%d victory rush %d,%d"):format(ix, iy, vx, vy))
+  hide("interrupt", "victoryRush") end},
+{"only what is seen takes a place in the row: no time to count yet, or drawn at no opacity, takes none", function()
+  reset(); showIcons("execute", "overpower")
+  local b = DB:Alert("battleShout"); b.enabled, b.showTimer = true, true; A:Frame("battleShout"); A:Apply("battleShout")
+  A:OnAlert("execute", true, { spellID = 5308 })
+  A:OnAlert("battleShout", true, {}); assert(near(onScreen("execute", "icon"), 0), onScreen("execute", "icon"))     -- missing: no time to show
+  A:OnAlert("battleShout", true, { expires = 130, duration = 120 }); assert(near(math.abs(onScreen("execute", "icon")), 55))   -- running out: its time takes a place
+  A:OnAlert("battleShout", false); Stub.now = 105; A:Update(105, 0.02)
+  DB:Alert("overpower").opacity = 0; A:Apply("overpower"); A:OnAlert("overpower", true, { spellID = 7384 })
+  assert(near(onScreen("execute", "icon"), 0), onScreen("execute", "icon"))
+  hide("execute", "overpower") end},
+{"a stance hint alone takes its place beside another sigil's icon", function()
+  reset(); showIcons("revenge"); DB:Alert("overpower").showIcon = false
+  for _, k in ipairs({"overpower", "revenge"}) do DB:Alert(k).style = "sigil:" .. k; A:Frame(k); A:Apply(k) end
+  A:OnAlert("revenge", true, { spellID = 6572 }); A:OnAlert("overpower", true, { spellID = 7384, hintStance = 1 })
+  local hx, hy = onScreen("overpower", "hint"); local rx, ry = onScreen("revenge", "icon")
+  assert(math.abs(hx - rx) >= 60 or math.abs(hy - ry) >= 60, ("hint %d,%d icon %d,%d"):format(hx, hy, rx, ry))
+  hide("overpower", "revenge") end},
+{"an alert that goes keeps its place while it fades; the one that stays moves to the middle", function()
+  reset(); showIcons("overpower", "execute")
+  A:OnAlert("overpower", true, { spellID = 7384 }); A:OnAlert("execute", true, { spellID = 5308 })
+  assert(near(onScreen("overpower", "icon"), -55) and near(onScreen("execute", "icon"), 55))
+  A:OnAlert("execute", false)                                     -- fading: still drawn for a moment
+  assert(near(onScreen("execute", "icon"), 55) and near(onScreen("overpower", "icon"), 0))
+  Stub.now = 105; A:Update(105, 0.02); Stub.now = 110; A:OnAlert("overpower", false); Stub.now = 115; A:Update(115, 0.02)
+  A:OnAlert("execute", true, { spellID = 5308 }); assert(near(onScreen("execute", "icon"), 0))      -- back alone: in the middle
+  hide("execute") end},
+{"low health sounds after a fight although it had sounded before the fight hid it", function()
+  reset(); DB:Alert("lowHealth").sound = "bell"; hide("lowHealth"); played = {}
+  A:OnAlert("lowHealth", true, { threshold = 35, health = 20 }); assert(#played == 1)       -- low before the pull (or shown by /rb test)
+  A:OnAlert("lowHealth", true, { threshold = 35, veiled = true }); assert(#played == 1)     -- the fight hides it
+  A:OnAlert("lowHealth", true, { threshold = 35, veiled = true, spellID = 871 }); assert(#played == 1)
+  A:OnAlert("lowHealth", true, { threshold = 35, health = 20 }); assert(#played == 2)       -- over, and still low: said again
+  A:OnAlert("lowHealth", true, { threshold = 35, health = 18 }); assert(#played == 2)
+  hide("lowHealth") end},
+{"a low health preview follows the defensive that comes off cooldown", function()
+  reset()
+  C_Spell = { GetSpellName = function(id) return "spell" .. id end, GetSpellTexture = function(id) return "icon" .. id end }
+  local cd = { [871] = 300, [12975] = 0 }
+  ns.Detect = { IsKnown = function(id) return id == 871 or id == 12975 end, CooldownLeft = function(id) return cd[id] end }
+  local p = A:Preview("lowHealth", widget(), "ring"); A:Update(200, 0.02); assert(p.alert.info.spellID == 12975)
+  A:OnAlert("lowHealth", true, { test = true }); A:Update(200.1, 0.02)
+  local seen, call = {}, ns.Styles.Call
+  ns.Styles.Call = function(st, m, ...) if st == A:Style("lowHealth") then seen[m] = { ... } end return call(st, m, ...) end
+  cd[871] = 0; A:OnCooldowns(); A:Update(200.2, 0.02)
+  ns.Styles.Call = call
+  assert(p.alert.info.spellID == 871, p.alert.info.spellID); assert(seen.SetIcon and seen.SetIcon[1] == "icon871")
+  hide("lowHealth"); C_Spell, ns.Detect = nil, nil end},
+{"big alerts stand further apart: icons never overlap at any size the settings allow", function()
+  reset(); showIcons("overpower", "execute"); DB:Profile().scale = 2
+  for _, k in ipairs({"overpower", "execute"}) do DB:Alert(k).size = 2; A:Apply(k) end
+  A:OnAlert("overpower", true, { spellID = 7384 }); A:OnAlert("execute", true, { spellID = 5308 })
+  local wide = A:Style("execute").icon.calls.SetSize[1] * 4
+  assert(onScreen("execute", "icon") - onScreen("overpower", "icon") >= wide, onScreen("execute", "icon") - onScreen("overpower", "icon"))
+  hide("overpower", "execute") end},
+{"making room builds no defaults in a fight", function()
+  reset(); showIcons("overpower", "execute", "interrupt", "victoryRush", "lowHealth")
+  local all = {"overpower", "execute", "interrupt", "victoryRush", "lowHealth"}
+  for _, k in ipairs(all) do A:OnAlert(k, true, {}) end; hide(unpack(all))       -- the first time may look things up
+  local n, real = 0, DB.Defaults
+  DB.Defaults = function(...) n = n + 1; return real(...) end
+  for _, k in ipairs({"overpower", "execute", "interrupt", "victoryRush", "lowHealth"}) do A:OnAlert(k, true, {}) end
+  DB.Defaults = real; assert(n == 0, n)
+  hide("overpower", "execute", "interrupt", "victoryRush", "lowHealth") end},
 }

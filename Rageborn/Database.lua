@@ -379,12 +379,17 @@ local function repair(name)
     -- Painted art's Tint was the game piece's Grey too: it becomes Tint, and Grey its default.
     -- A setting the table lacks (a shared text names only what was changed) is read as the
     -- default it had then, and only what differs from today's default is written.
-    if type(saved) == "table" and (db.profiles[name].defaultsV or 0) < 17 then
-        local defaults = profileDefaults().alerts
+    -- An alert that has the one colour and none per kind is carried over whatever the marker
+    -- says: a marker that was no number counts as up to date, and an older version keeps this
+    -- version's marker on a text it reads while it drops the colours per kind.
+    if type(saved) == "table" then
+        local behind = (db.profiles[name].defaultsV or 0) < 17
+        local defaults
         local function channel(v, old) return math.max(0, math.min(1, type(v) == "number" and v or old)) end
         for key, a in pairs(saved) do
             local def = Data.BY_KEY[key]
-            if type(a) == "table" and def then
+            if type(a) == "table" and def and (behind or (a.color ~= nil and a.colors == nil)) then
+                defaults = defaults or profileDefaults().alerts
                 local was, grey = oldLook(def)
                 local style = type(a.style) == "string" and a.style or defaultStyle(def)
                 local family = familyOf(style)
@@ -395,7 +400,7 @@ local function repair(name)
                 -- a kind that already has a colour (a profile carried over before) keeps it
                 local function put(f)
                     local now = defaults[key].colors[f]
-                    if type(a.colors[f]) ~= "table" and math.abs(r - now.r) + math.abs(g - now.g) + math.abs(b - now.b) > 0.001 then
+                    if type(a.colors[f]) ~= "table" and math.abs(r - now.r) + math.abs(g - now.g) + math.abs(b - now.b) > 1e-9 then
                         a.colors[f] = { r = r, g = g, b = b }
                     end
                 end

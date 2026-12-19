@@ -381,6 +381,7 @@ local function Base(f, ctx, o)
     local home = { icon = { o.iconX or 0, o.iconY or 0 }, timer = { o.timerX or 0, o.timerY or -52 }, name = { 0, o.nameY or -72 },
                    hint = { o.hintX or 40, o.hintY or 40 } }
     s.iconTop = (o.iconY or 0) + (o.icon or 0) / 2
+    s.iconSize = o.icon or 0
     s.dx, s.dy = 0, 0
     function s.SetDetails(dx, dy)
         s.dx, s.dy = dx or 0, dy or 0

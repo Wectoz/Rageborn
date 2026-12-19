@@ -28,6 +28,10 @@ Checked outside the game on 2026-12-18: every spell, buff and sound the alerts u
 - [ ] Execute, Interrupt, Low health, Rend missing: the Timer box is greyed, and `/rb test` shows no countdown on them. Overpower, Revenge, Shield Wall and Sunder Armor still count down.
 - [ ] Icon ticked on Low health and on Execute, in a fight at full health with Execute up: Execute's icon stands in the middle, not pushed aside. Health drops under the threshold: Low health's icon appears beside it, not on it.
 - [ ] In Berserker Stance with an Overpower and a Revenge proc open: the two stance icons stand side by side, not on each other.
+- [ ] Overpower, Revenge and Gore Drinker on their sigils with Icon ticked, all three up: no icon is drawn under Gore Drinker's gems.
+- [ ] Interrupt and Victory Rush up together with Icon ticked (game pieces, then Victory Rush on its sigil): the upper piece steps up, the icons stay side by side or one under the character, never on each other.
+- [ ] Execute and Overpower up with Icon ticked, Execute ends: its icon fades where it stood, Overpower's moves to the middle.
+- [ ] Low health with a sound: low before a pull, healed in the fight, low again when it ends: the sound plays again.
 - [ ] Gore Drinker on Arcs, on its game piece and on its sigil, with Icon, Name and Timer ticked: gems, icon, time and name each have their own line.
 - [ ] A painted or sigil design with Icon ticked, proc open in the wrong stance: the stance icon stands beside the spell icon, not on it.
 - [ ] Pick a sound on an alert with Play sounds unticked (General): the page says the sound is silent. On Low health with sounds on: it says the sound can't play in a fight.

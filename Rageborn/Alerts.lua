@@ -19,7 +19,7 @@ local AGAIN = 2             -- an alert back this soon after it went is the same
 local STANCE_SPELL = { 2457, 71, 2458 }     -- battle, defensive, berserker
 local NO_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 local GEM_HALF, GEM_COLUMN = 13, 60       -- half a stack gem's height; how far aside gems still stand over the details
-local DETAIL_STEP = 110                   -- between the icons of alerts up together, on screen
+local DETAIL_STEP, DETAIL_GAP = 110, 30   -- between the icons of alerts up together, on screen: at least, and clear of each other
 
 local alerts, previews = {}, {}
 
@@ -85,6 +85,42 @@ local function new(key, parent, preview)
     return { key = key, frame = frame, bodies = {}, preview = preview }
 end
 
+-- The scale an alert's frame is drawn at. A design that fills the screen has no size of its own.
+local function frameScale(a, opt)
+    return math.max(0.1, (a.style.fullScreen and 1 or opt.size or 1) * (ns.DB:Profile().scale or 1))
+end
+-- Where an alert's stack gems (or its one big count) stand on screen, from the screen's centre;
+-- nil for an alert that counts nothing or a design that draws no count.
+local function gemsOf(g)
+    local def, opt = Data.BY_KEY[g.key], ns.DB:Alert(g.key)
+    local gems = g.style and g.style.gems
+    if not (gems and opt and (def.maxStacks or def.cap)) then return nil end
+    local full, scale = g.style.fullScreen, frameScale(g, opt)
+    return (full and 0 or opt.x or 0) + gems.x * scale + (opt.gemX or 0),
+           (full and 0 or (opt.y or 0) + (g.lift or 0)) + gems.y * scale + (opt.gemY or 0)
+end
+-- How far down an alert's icon, time and name must go to stand under the stack gems in their
+-- column: its own, and those of every other alert drawn now (Gore Drinker's gems stand under
+-- the character, where another sigil's icon would be). In the frame's own units; 0 for a design
+-- that doesn't draw them down there.
+local function dropFor(a, opt, scale)
+    local st = a.style
+    if not (st.underGems and st.iconTop) then return 0 end
+    local full = st.fullScreen
+    -- the block's column on screen, and the frame's height without its lift (the block doesn't lift)
+    local x, y = (full and 0 or opt.x or 0) + (a.shift or 0), full and 0 or opt.y or 0
+    local drop = 0
+    for _, g in pairs(alerts) do
+        if g == a or (g.info and not g.off) then
+            local gx, gy = gemsOf(g)
+            if gx and math.abs(gx - x) < GEM_COLUMN then
+                drop = math.min(drop, (gy - GEM_HALF - 2 - y) / scale - st.iconTop)
+            end
+        end
+    end
+    return drop
+end
+
 -- Re-reads the alert's settings.
 local function apply(a)
     local opt = ns.DB:Alert(a.key)
@@ -117,26 +153,24 @@ local function apply(a)
         -- A design that fills the screen has no place or size of its own (the settings offer
         -- neither): its icon, time and name stand under the character, not where the alert sits
         -- for another design (a row near the screen's foot would put them under it).
-        local full = a.style.fullScreen
-        local scale = math.max(0.1, (full and 1 or opt.size or 1) * (ns.DB:Profile().scale or 1))
+        local full, scale = a.style.fullScreen, frameScale(a, opt)
+        local lift = full and 0 or a.lift or 0
         f:SetScale(scale)
         f:ClearAllPoints()
-        f:SetPoint("CENTER", UIParent, "CENTER", full and 0 or (opt.x or 0) / scale, full and 0 or ((opt.y or 0) + (a.lift or 0)) / scale)
+        f:SetPoint("CENTER", UIParent, "CENTER", full and 0 or (opt.x or 0) / scale, full and 0 or ((opt.y or 0) + lift) / scale)
         -- stack gems keep their size on screen whatever the alert's size (Gore Drinker is drawn at 75 %)
         if a.style.gems then
             a.style.gems:SetScale(1 / scale)
             a.style.gems:SetOffset((opt.gemX or 0) / scale, (opt.gemY or 0) / scale)
         end
         -- Icon, time and name as one block: beside those of the alerts up with it (a.shift, from
-        -- arrange), and where the design draws them under the stack gems, under the gems as they
-        -- stand on screen (their own size and place don't follow the alert's size).
-        local st, drop = a.style, 0
-        local counts = Data.BY_KEY[a.key].maxStacks or Data.BY_KEY[a.key].cap
-        if st.underGems and st.gems and counts and math.abs(opt.gemX or 0) < GEM_COLUMN then
-            local foot = st.gems.y + ((opt.gemY or 0) - GEM_HALF - 2) / scale
-            drop = math.min(0, foot - st.iconTop)
+        -- arrange), under the stack gems in its column as they stand on screen (dropFor), and
+        -- not lifted with the art when that steps up above the head: lifted, an icon drawn under
+        -- the character would climb onto the icons at the screen's centre.
+        if a.style.freeDetails then
+            a.dropped = dropFor(a, opt, scale)
+            Styles.Call(a.style, "SetDetails", (a.shift or 0) / scale, a.dropped - lift / scale)
         end
-        if st.freeDetails then Styles.Call(st, "SetDetails", (a.shift or 0) / scale, drop) end
     end
     -- Each kind of design has its own colour and its own switch: a game piece is always tinted
     -- (greyed first when asked), a sigil or painted piece wears its own colours until its Tint
@@ -202,7 +236,9 @@ local function draw(a, info, now, elapsed, fade)
     end
 end
 
+local arrange
 function Alerts:Update(now, elapsed)
+    local gone = false
     for _, a in pairs(alerts) do
         if a.info then
             local fade = 1
@@ -210,11 +246,13 @@ function Alerts:Update(now, elapsed)
             if fade <= 0 then
                 a.info, a.hiddenAt = nil, nil
                 a.frame:Hide()
+                gone = true
             elseif not a.off then
                 draw(a, a.info, now, elapsed, fade)
             end
         end
     end
+    if gone then arrange() end       -- what it left behind (its place in the row, room under its gems) is given back
     for _, a in ipairs(previews) do
         if a.frame:IsVisible() then
             a.since = a.since or now
@@ -242,24 +280,32 @@ local function artStyle(key)
     local def = opt and Styles.Get(opt.style)
     return def and (def.key == "gameArt" or def.family == "sigil") and def or nil
 end
+-- Where each alert starts out (the defaults are the same all session: built once, not in a fight
+-- every time alerts make room).
+local homes
 local function atHome(key)
-    local opt, def = ns.DB:Alert(key), ns.DB.Defaults().alerts[key]
+    homes = homes or ns.DB.Defaults().alerts
+    local opt, def = ns.DB:Alert(key), homes[key]
     return opt and def and opt.x == def.x and opt.y == def.y and artStyle(key) ~= nil
 end
--- At the screen's centre now: a design that fills the screen, or an alert the player left in the
--- middle that hasn't been lifted to make room above the head.
+-- At the screen's centre: a design that fills the screen, or an alert the player left in the
+-- middle (one lifted to make room above the head too: its icon, time and name don't lift).
 local function centred(a)
     local opt = ns.DB:Alert(a.key)
-    return a.style.fullScreen or (opt.x == 0 and opt.y == 0 and (a.lift or 0) == 0)
+    return a.style.fullScreen or (opt.x == 0 and opt.y == 0)
 end
--- Whether the alert draws anything but its art: an icon, a name, a time it has to count, or
--- right now the stance to switch to.
-local function detailed(def, a)
-    local opt, all = ns.DB:Alert(def.key), ns.DB:Profile()
-    return opt.showIcon or all.iconAll or opt.showName or ((opt.showTimer or all.timerAll) and Data.Timed(def))
-        or a.info.hintStance ~= nil
+-- What of an alert's icon, time, name and stance hint is to be seen right now: nil when nothing
+-- is (art alone, a timer with no time to count yet, an alert drawn at no opacity), else a text
+-- that changes when the row has to be counted anew.
+local function details(a, info)
+    local opt, all = ns.DB:Alert(a.key), ns.DB:Profile()
+    if (opt.opacity or 1) <= 0 then return nil end
+    local timed = (opt.showTimer or all.timerAll) and info.expires ~= nil
+    local hint = info.hintStance ~= nil
+    if not (opt.showIcon or all.iconAll or opt.showName or timed or hint) then return nil end
+    return (timed and "t" or "") .. (hint and "h" or "") .. (info.veiled and "v" or "") .. "."
 end
-local function arrange()
+function arrange()
     local n = 0
     for _, key in ipairs(ABOVE) do
         local a = alerts[key]
@@ -281,23 +327,34 @@ local function arrange()
     -- A veiled alert (low health in a fight) is up the whole fight and seen only now and then:
     -- it takes no place among the others, which would leave a gap there, and stands past the
     -- row's end instead.
-    local rows, slot = { centre = { n = 0 }, under = { n = 0 } }, {}
+    local rows, slot = { centre = { n = 0, step = DETAIL_STEP }, under = { n = 0, step = DETAIL_STEP } }, {}
     for pass = 1, 2 do
         for _, def in ipairs(Data.ALERTS) do
             local a = alerts[def.key]
-            if up(a) and (a.info.veiled ~= nil) == (pass == 2) and a.style and a.style.freeDetails and centred(a) and detailed(def, a) then
+            if up(a) and (a.info.veiled ~= nil) == (pass == 2) and a.style and a.style.freeDetails and centred(a) and details(a, a.info) then
                 local row = rows[a.style.underGems and "under" or "centre"]
                 row[#row + 1] = a
                 if pass == 1 then row.n = #row end
                 slot[a] = { row, #row }
+                -- big alerts stand further apart: their icons are wider than the usual step
+                local wide = (a.style.iconSize or 0) * frameScale(a, ns.DB:Alert(a.key))
+                row.step = math.max(row.step, wide + DETAIL_GAP)
             end
         end
     end
     for _, a in pairs(alerts) do
-        local s = slot[a]
-        -- the middle of the alerts that are seen for sure; with none, of the first one
-        local shift = s and (s[2] - (math.max(1, s[1].n) + 1) / 2) * DETAIL_STEP or 0
-        if (a.shift or 0) ~= shift then a.shift = shift; apply(a) end
+        -- one that is fading out keeps its place for that moment: moved to the middle it would
+        -- be drawn on the alert that stays
+        if a.style and not a.hiddenAt then
+            local s = slot[a]
+            -- the middle of the alerts that are seen for sure; with none, of the first one
+            local shift = s and (s[2] - (math.max(1, s[1].n) + 1) / 2) * s[1].step or 0
+            local moved = (a.shift or 0) ~= shift
+            a.shift = shift
+            -- room under the gems in its column: another alert's gems may have come or gone
+            local opt = ns.DB:Alert(a.key)
+            if moved or (a.style.freeDetails and a.dropped ~= dropFor(a, opt, frameScale(a, opt))) then apply(a) end
+        end
     end
 end
 
@@ -333,14 +390,14 @@ function Alerts:OnAlert(key, shown, info)
     -- Its sound, once each time it appears. A veiled alert (low health in a fight) can't know
     -- whether it is seen, so it stays silent until the game shows the answer: leaving the fight
     -- with health still low sounds then.
+    if info.veiled then a.sounded = false end      -- hidden by the fight: what was said before it doesn't count after it
     if not info.veiled and not a.sounded then
         a.sounded = true
         ns.Sounds.Play(ns.DB:Alert(key).sound)
     end
-    -- it came, the game now shows what it hid (or hides it again), or its stance hint comes or
-    -- goes: the row is counted anew
-    local came = a.info == nil or a.appeared or a.info.veiled ~= info.veiled
-        or (a.info.hintStance ~= nil) ~= (info.hintStance ~= nil)
+    -- it came, or what it shows beside its art changed (the game shows what it hid, a stance
+    -- hint comes or goes, a time starts to count): the row is counted anew
+    local came = a.info == nil or a.appeared or details(a, a.info) ~= details(a, info)
     a.info, a.appeared = info, nil
     if came then arrange() end
 end
@@ -374,6 +431,17 @@ end
 function Alerts:OnSpells()
     for _, a in pairs(alerts) do a.shownInfo = nil end
     for _, a in ipairs(previews) do a.info = previewInfo(a.key, a.info.stacks) end
+end
+
+-- A cooldown started or ended: low health points at the defensive that is ready, so where no
+-- engine names the spell (test mode, a settings preview) it is worked out again.
+function Alerts:OnCooldowns()
+    for key, a in pairs(alerts) do
+        if Data.BY_KEY[key].defensives then a.shownInfo = nil end
+    end
+    for _, a in ipairs(previews) do
+        if Data.BY_KEY[a.key].defensives and a.info.spellID ~= ownSpell(a.key) then a.info = previewInfo(a.key, a.info.stacks) end
+    end
 end
 
 -- The design an alert is drawn in now (for the tests).
@@ -427,5 +495,8 @@ function Alerts:Start()
     local driver = CreateFrame("Frame")
     driver:SetScript("OnUpdate", function(_, elapsed) Alerts:Update(GetTime(), elapsed) end)
     pcall(driver.RegisterEvent, driver, "SPELLS_CHANGED")
-    driver:SetScript("OnEvent", function() Alerts:OnSpells() end)
+    pcall(driver.RegisterEvent, driver, "SPELL_UPDATE_COOLDOWN")
+    driver:SetScript("OnEvent", function(_, event)
+        if event == "SPELL_UPDATE_COOLDOWN" then Alerts:OnCooldowns() else Alerts:OnSpells() end
+    end)
 end

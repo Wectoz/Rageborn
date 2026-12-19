@@ -370,7 +370,7 @@ return {
   r.colors.sigil.r, r.colors.sigil.g, r.colors.sigil.b = 0.2, 0.4, 0.9; O:Select("alert", "revenge"); assert(not says(L.OPT_TINT_SAME))
   -- every sigil starts with its own colour as its tint, so the note shows until one is picked: a near amber is another colour
   local ov = DB:Alert("overpower"); ov.style, ov.tintSigil = "sigil:overpower", true; O:Select("alert", "overpower")
-  assert(says(L.OPT_TINT_SAME)); ov.colors.sigil.g = 0.75; O:Select("alert", "overpower"); assert(not says(L.OPT_TINT_SAME))
+  assert(says(L.OPT_TINT_SAME)); ov.colors.sigil.g = 0.62; O:Select("alert", "overpower"); assert(not says(L.OPT_TINT_SAME))
   ov.tintSigil = false; ov.style = "gameArt"; O:Select("alert", "revenge")
   tint.scripts.OnClick(tint); assert(r.tintSigil == false)
   -- Tint on painted art is the other switch

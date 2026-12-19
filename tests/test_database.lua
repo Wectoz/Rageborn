@@ -218,9 +218,11 @@ return {
   assert(e.style == "gameArt" and e.colors.game.g == 0.49 and e.recolor == true)
   assert(o.style == "paint:legacy_overpower_side1" and l.style == "ring" and l.x == 35)
   -- marker 4: an alert already on its game piece takes the new colour once, and keeps its place
-  RagebornDB.profiles.P.defaultsV = 6; w.colors.game = {r = 1, g = 1, b = 1}; w.recolor = false; w.x = 40; l.colors.shape.r = 0.5
+  -- (a table as that version saved it: one colour, none per kind of design)
+  RagebornDB.profiles.P.defaultsV = 6; w.colors, w.color = nil, {r = 1, g = 1, b = 1}; w.recolor = false; w.x = 40
+  l.colors, l.color = nil, {r = 0.5, g = 0.84, b = 0.95}
   n2.DB:Init("Bob-Realm"); w, l = n2.DB:Alert("shieldWall"), n2.DB:Alert("lastStand")
-  assert(w.recolor == true and w.x == 40 and l.colors.shape.r == 0.5)
+  assert(w.colors.game.r == 0.85 and w.color == nil and w.recolor == true and w.x == 40 and l.colors.shape.r == 0.5 and l.color == nil)
   -- where this client lacks the file the alert becomes a shape, in its own place in the row
   n2.Styles.DefaultFor = function(def) return def.defaultStyle end
   RagebornDB.profiles.P.defaultsV = 6; w.style, w.x = "paint:shieldWall_side1", 0
@@ -423,5 +425,21 @@ return {
   local x = RagebornDB.profiles.In.alerts
   assert(x.removedAlert == nil and x.execute.enabled == true and x.execute.color == nil and x.execute.colors.game.g == 0.9 and x.execute.colors.game.r == 1)
   DB:Delete("In"); refused("RB1:(alerts=(execute=(color=5)))")
+  fresh(nil) end},
+{"a colour saved the old way is never thrown away: a marker that is no number, a text that came back from an older version", function()
+  local green = function() return { r = 0.1, g = 0.9, b = 0.1 } end
+  RagebornDB = { profiles = {
+    P = { defaultsV = "16", alerts = { execute = { style = "paint:legacy_execute_side1", color = green(), recolor = true } } },
+    -- as 0.4.2 keeps a text this version wrote, and what the player then set there
+    Q = { defaultsV = 17, alerts = { execute = { style = "paint:legacy_execute_side1", color = green(), recolor = true },
+                                     overpower = { style = "gameArt", color = green(), colors = { game = { r = 0.2, g = 0.3, b = 0.4 } } } } },   -- carried over before: that stays
+    R = { defaultsV = 16, alerts = { overpower = { style = "gameArt", color = { r = 1, g = 0.7508, b = 0.35 } } } } },      -- a hair off the default is still the player's
+    chars = { ["Bob-Realm"] = "P" } }
+  DB:Init("Bob-Realm"); local x = DB:Alert("execute")
+  assert(x.color == nil and x.tintPainted == true and x.colors.painted.g == 0.9, tostring(x.tintPainted))
+  DB:Use("Q"); x = DB:Alert("execute")
+  assert(x.color == nil and x.tintPainted == true and x.colors.painted.g == 0.9, tostring(x.tintPainted))
+  assert(DB:Alert("overpower").colors.game.g == 0.3 and DB:Alert("overpower").color == nil)
+  DB:Use("R"); assert(DB:Alert("overpower").colors.game.g == 0.7508, DB:Alert("overpower").colors.game.g)
   fresh(nil) end},
 }

@@ -848,11 +848,12 @@ local function BuildAlert()
             if ns.DB:Profile().sounds == false then note = L.OPT_SOUND_MUTED
             elseif d.kind == "lowHealth" then note = L.OPT_SOUND_LOW_HEALTH end
         end
+        -- (the same colour, not a near one: a step on the wheel away is another colour)
         -- Tint ticked, colour not yet picked: every sigil's own colour is its alert's role colour,
         -- which is the sigil colour's default too, so nothing shows until one is picked
         local own = st.family == "sigil" and o.tintSigil == true and st.color
         local mine = o.colors.sigil
-        if not note and own and math.abs(own[1] - mine.r) + math.abs(own[2] - mine.g) + math.abs(own[3] - mine.b) < 0.05 then
+        if not note and own and math.abs(own[1] - mine.r) + math.abs(own[2] - mine.g) + math.abs(own[3] - mine.b) < 0.002 then
             note = L.OPT_TINT_SAME
         end
         p.Say(note)
