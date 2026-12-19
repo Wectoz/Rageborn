@@ -3,7 +3,7 @@
 -- Runs the addon's own Options.lua on the tests' fake client (tests/stub.lua, tests/layout.lua),
 -- so the picture follows the code: every frame, texture and text where the code puts it.
 -- WIDTHS.lua: how wide each letter of the two stand-in fonts is (ui_mock.py writes it).
--- PAGE: general, alert, gallery, picker, macros, consumables, enchanting, profiles.
+-- PAGE: general, alert, gallery, picker, ready, macros, consumables, enchanting, trinkets, profiles.
 -- STATE: "said" shows a status line, "open" opens the first dropdown, "scrolled" scrolls a list.
 dofile("tests/stub.lua")
 local Layout = dofile("tests/layout.lua")
@@ -147,7 +147,7 @@ GetSpellInfo = function(id) return SPELLS[id] end
 
 local ns = Stub.load("Util.lua", {})
 for _, f in ipairs({ "Locale.lua", "Data.lua", "Database.lua", "ArtList.lua", "PaintedList.lua", "SigilList.lua", "Styles.lua",
-                     "Sounds.lua", "Engine.lua", "Alerts.lua", "Glow.lua", "Mover.lua", "Macros.lua", "Consumables.lua", "Options.lua" }) do
+                     "Sounds.lua", "Engine.lua", "Alerts.lua", "Glow.lua", "Mover.lua", "Macros.lua", "Consumables.lua", "Trinkets.lua", "ReadyData.lua", "Ready.lua", "Options.lua" }) do
     Stub.load(f, ns)
 end
 ns.Say = function() end
@@ -156,6 +156,7 @@ local BAGS = { [13510] = 2, [13452] = 5, [12404] = 20, [5206] = 3 }
 ns.Detect = setmetatable({
     IsKnown = function() return true end,
     InCombat = function() return false end,
+    BuffsLeft = function() return {}, false end,
     Spec = function() return "fury" end,
     Item = function(id) return nil, "icon:item" .. tostring(id), BAGS[id] or 0 end,
 }, { __index = function() return function() end end })

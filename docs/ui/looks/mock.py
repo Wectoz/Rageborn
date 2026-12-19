@@ -96,7 +96,7 @@ for key,name,body,spec in [m for m in MAC if (not m[3]) or 'fury' in m[3]][:4]:
     rows+=rule(0,y,624)+icon(8,y+10,18,"spell:"+{"chargeIntercept":"100","overpowerAny":"11585","pummelAny":"6552","chargeMouseover":"100","burst":"12328","berserkerRageAny":"18499","hamstringAny":"1715","executeAny":"5308","whirlwindAny":"1680"}.get(key,"100"))+label(32,y+10,15,INK,"RB "+name,head=True)+label(8,y+34,13,SEC,L['MACRO_'+key],608)+button(540,y+10,76,L['MACRO_CREATE'])
     rows+=f'<div style="{at(8,y+58,608,bh)}box-sizing:border-box;border:1px solid {RULE};background:{WELL};padding:6px 10px;font:12px/15px {BODY};color:{INK};white-space:pre-wrap">{e(chr(10).join(lines)).replace("&lt;charge&gt;","1/2").replace("&lt;shield&gt;","Aegis of Stormwind")}</div>'
     y+=79+bh
-mac=label(200,103,13,INK,L['MACRO_SUBTITLE'])+"".join(button(496+i*86,98,80,t,under=(t=="Fury")) for i,t in enumerate([L['MACRO_ALL'],L['PRESET_arms'],L['PRESET_fury'],L['PRESET_prot']]))+scroller(200,140,624,403,rows,y+900)
+mac=check(200,98,L['OPT_KNOWN_ONLY'],False)+"".join(button(496+i*86,98,80,t,under=(t=="Fury")) for i,t in enumerate([L['MACRO_ALL'],L['PRESET_arms'],L['PRESET_fury'],L['PRESET_prot']]))+scroller(200,140,624,403,rows,y+900)
 # ---------------- minimap button
 mini=f'''<div style="margin:16px 20px 6px;font:bold 15px Arial;color:#ddd">Minimap button (left click: settings; right click: test mode; drag around the edge)</div>
 <div style="margin:0 20px;width:860px;height:150px;position:relative;background:#2c3a2b"><div style="{at(60,15,120,120)}border-radius:50%;background:radial-gradient(#6f8f5a,#3d5433);box-shadow:0 0 0 3px #7a6a3a,0 0 0 5px #2a2412"></div>

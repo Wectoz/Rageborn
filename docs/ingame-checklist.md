@@ -5,10 +5,93 @@ written, but no line was ticked as it went, so the whole list is still open. Wha
 lets an addon read in a fight is in `docs/probe-results.md`. Tick a line when it works; write what you saw next to one that doesn't. Parts 1 and 2 need no
 fighting; do them first, because an error at load makes the rest pointless.
 
+## Move mode (unseen in the client)
+
+Drawn outside the game in `docs/ui/mock_move_mode.png` (`tools/move_mock.py`). Turn on `/console taintLog 1` for this part.
+
+- [ ] Open the settings, press **Move**: the window goes away, a small bar appears at the top of the screen, and every enabled alert shows with a label. No label lies on another or under the bar, and each is about as wide as its name.
+- [ ] A one-sided alert (Overpower, Revenge) has its label on its piece beside the character; the alerts above the head have theirs up there.
+- [ ] **Done** on the bar ends it and the settings window comes back where it was. So does **Escape** (the window returns a moment later).
+- [ ] `/rb move` with the window closed: the bar and labels appear; `/rb move` again or Done ends it and the window stays closed.
+- [ ] Drag a label: its alert follows and the other labels fade. Near the middle of the screen, or in line with another alert, it lands on the line and a thin red line shows; with Shift held it doesn't.
+- [ ] Press and let go of a label without moving the mouse, a few times, at the middle and at the screen's edge: the alert doesn't creep.
+- [ ] Click a label: its edge turns red and the bar shows its name and position. Arrow keys move it one step, with Shift ten. With nothing picked the arrow keys still turn and move your character. Every other key works as always (walk, chat, bars), and typing in chat with a label picked works too.
+- [ ] **Undo** puts everything back to where it was when you pressed Move. **Reset** puts the picked alert back to its default place, **Reset all** every alert on show. Undo after Reset all brings your places back.
+- [ ] On an alert's page, **Move** starts with that alert already picked.
+- [ ] "Gore Drinker: charges" still drags the gems on their own; Reset with it picked moves only the gems. With Gore Drinker set to the Bar design there is no charges label.
+- [ ] Get attacked while moving, also in the middle of a drag: move mode ends, chat says why, the settings window does not pop up in the fight. No "interface action failed" message and nothing in the taint log.
+- [ ] Open the settings (`/rb` or the minimap button) while moving: move mode ends and the window opens. `/rb test` and a right click on the minimap button do nothing while moving.
+- [ ] On a new profile with nothing switched on, Move says there is nothing to move yet and the window stays.
+- [ ] Move on the page of an alert that is switched off says to switch it on first.
+- [ ] Alt-Z while moving and Alt-Z again: move mode is still there. Escape, then get attacked at once: the settings window does not open in the fight.
+- [ ] Hold an arrow key down with a label picked and get attacked: you can still walk, turn and type afterwards.
+- [ ] Drag a label to the very bottom of the screen and the bar over it: the label steps above the bar and can still be grabbed.
+- [ ] The bar itself can be dragged by its red strip; labels it lands on step out from under it.
+
+## Animated button effects (unseen in the client)
+
+Drawn and checked outside the game only (`tools/fx_sheet.py`). The first thing to find out is whether the client plays a flipbook from an addon's own file at all.
+
+- [ ] `/rb`, the Execute page: the sample button under Button glow burns, the flames move, and nothing shows as a square or as the whole sheet of frames at once.
+- [ ] Each of the twelve in the list plays on the sample button: Flames, Riposte, Steel Guard, Bloodletting, Thunder, Laurel (ASTRA's, drawn solid), Blaze, Embers, Storm, Blood, War cry, Slash (Fable's, mostly light). The four plain glows still do.
+- [ ] First frame: right after `/reload`, on the first proc of an effect, when a glow goes out and comes back, and when switching styles in the list, the whole sheet of frames never flashes over the button for a moment.
+- [ ] `/rb status` and the chat show no error, and no button falls back to the pulse (that is what a client that can't play an effect does).
+- [ ] Tint ticked: the effect turns grey and takes the glow colour. Picking a colour ticks Tint by itself; Cancel on the wheel puts it back.
+- [ ] A target under 20 % health: the Execute button on the bar is on fire, the icon still readable, the flames not over the buttons beside it or over the bar above.
+- [ ] Thunder and Laurel with Tint ticked in the same colour can still be told apart (ASTRA's note: these two come closest).
+- [ ] A bar whose buttons change size (Edit Mode's icon size, a bar addon's scale): the effect follows the new size the next time it lights.
+- [ ] A profile from before this version: buttons you never restyled now wear their effect; one you had set to Marching ants still has it; one whose glow colour you had changed wears its effect in that colour (Tint ticked).
+- [ ] `/rb status` shows no error after an effect has played in a fight.
+
+## Raid-ready check (unseen in the client)
+
+Written and tested outside the game only. The first three lines need no group.
+
+- [ ] `/rb` → Raid ready: the page opens; **Right now** lists flask, elixirs, food and each weapon as they are on you. Drink, eat or use a stone with the page open: the line follows without a click.
+- [ ] `/rb ready` alone: one chat line per thing, and the warning near the top of the screen for what is wrong. Each row names an item from your bags (or says you carry none). Click closes it; a drag moves it and it comes back there.
+- [ ] **Show a test** on the page: four made-up lines. Nothing you drink changes them. Where it overlaps the settings window it is drawn on top, and a drag there moves the warning, not the window.
+- [ ] Dual wield: a line per hand. With a shield or a two-hander: one line, "Weapon stone". A sword gets a sharpening stone named, a mace the weightstone; an Elemental or Consecrated stone in the bags is named for either.
+- [ ] Two elixirs with the same stat (Grizzly and Greater Strength) count as one: "Elixirs: 1 of 2". Grizzly and Greater Agility: fine.
+- [ ] A meal that is not on the Consumables list counts as food. A flask that is not on the list (Chromatic Resistance) counts as a flask.
+- [ ] Ticked, in a raid: a ready check shows the warning and one chat line; a pull countdown (`/pull 10`) right after shows it without a second chat line. Put things right while it stands: the rows go, then "Raid ready". Pulling hides it.
+- [ ] In a 5-man group nothing shows until "In a 5-man group too" is ticked. Unticked "Check before a pull": nothing shows on a ready check, `/rb ready` still works.
+- [ ] With a shaman's Windfury on the main hand: what the line says (it should count as something on the weapon), and that unticking "Main hand too" drops the line.
+- [ ] `/rb ready` in a fight: no error; lines the game hides say "can't tell right now", and the chat line does not say "raid ready" while one does.
+- [ ] Grizzly, Mongoose, Greater Strength and Greater Agility all up: "Elixirs" counts two, not three.
+- [ ] Leave the warning up with a buff a little over the minutes you set: its line appears by itself when the time crosses, with no click. The times on the settings page count down too.
+- [ ] With a stone on: `/dump C_PaperDollInfo.GetTemporaryEnchantmentInfo(16)` (and 17). Note `enchantID`, `remainingTimeMs` and `hasExpirationTime`, with a stone and under a Windfury totem: the check reads all three.
+
 ## Controller bars (unseen in the client)
 
 - [ ] With ConsolePort and its action bar: an alert lights the button on the controller bar that casts the spell, and only that one.
 - [ ] Bartender4 or ElvUI still glow once per button, not twice.
+
+## Icon, name, timer, sound and tint on every alert (unseen in the client)
+
+Checked outside the game on 2026-12-18: every spell, buff and sound the alerts use is in the client's tables (build 1.60.1.71542).
+
+- [ ] `/rb test` with Icon and Name ticked on **Low health**: the icon and name of your ready defensive (Shield Wall or Last Stand), not a question mark and an empty line. On a warrior with neither: a skull and "Low health".
+- [ ] Each alert's page, Icon and Name ticked: the preview shows the spell's icon and name. Enrage has its icon, Racial ability shows your own race's, Interrupt the one you know.
+- [ ] Low health on the **Screen edges** design: Icon and Name show under the character. Sunder Armor on Screen edges: icon, count, time and name stand under the character too, not down at the target row.
+- [ ] Open the colour wheel on Execute, click Revenge in the list, pick a colour: Execute changes, Revenge doesn't. Cancel puts Execute back.
+- [ ] **A colour per kind of design.** After updating, every alert looks as it did. Put Revenge on its sigil and pick green: the sigil is green. Back to its game piece: amber as before. To the sigil again: still green. The same between a painted piece and a shape; a Gallery tile shows each design in its own kind's colour.
+- [ ] On painted art, Tint no longer changes whether the game piece is greyed (the Grey box when you switch back).
+- [ ] Profiles: an export text made before this version still imports, with its colours on the designs it names.
+- [ ] Leave a fight with health under the threshold and a sound set on Low health: it sounds once as the fight ends.
+- [ ] Stance hint is offered on Overpower and Revenge only.
+- [ ] `/rb test` with "Show the icon on every alert" ticked: the icons of the procs around the character stand side by side in the middle, none on another. Move one proc away with `/rb move`: the others close up.
+- [ ] Gore Drinker on its sigil with Icon, Name and Timer ticked, in a fight: the three gems stand above the icon, not on it.
+- [ ] Execute, Interrupt, Low health, Rend missing: the Timer box is greyed, and `/rb test` shows no countdown on them. Overpower, Revenge, Shield Wall and Sunder Armor still count down.
+- [ ] Icon ticked on Low health and on Execute, in a fight at full health with Execute up: Execute's icon stands in the middle, not pushed aside. Health drops under the threshold: Low health's icon appears beside it, not on it.
+- [ ] In Berserker Stance with an Overpower and a Revenge proc open: the two stance icons stand side by side, not on each other.
+- [ ] Overpower, Revenge and Gore Drinker on their sigils with Icon ticked, all three up: no icon is drawn under Gore Drinker's gems.
+- [ ] Interrupt and Victory Rush up together with Icon ticked (game pieces, then Victory Rush on its sigil): the upper piece steps up, the icons stay side by side or one under the character, never on each other.
+- [ ] Execute and Overpower up with Icon ticked, Execute ends: its icon fades where it stood, Overpower's moves to the middle.
+- [ ] Low health with a sound: low before a pull, healed in the fight, low again when it ends: the sound plays again.
+- [ ] Gore Drinker on Arcs, on its game piece and on its sigil, with Icon, Name and Timer ticked: gems, icon, time and name each have their own line.
+- [ ] A painted or sigil design with Icon ticked, proc open in the wrong stance: the stance icon stands beside the spell icon, not on it.
+- [ ] Pick a sound on an alert with Play sounds unticked (General): the page says the sound is silent. On Low health with sounds on: it says the sound can't play in a fight.
+- [ ] Revenge on its sigil, tick **Tint**: nothing changes and the page says the colour is the design's own. Pick a colour: the sigil takes it. Untick Tint: amber again. The same on every sigil: its own colour is the colour Tint starts from.
 
 ## Everything off on install (unseen in the client)
 
@@ -54,8 +137,9 @@ Drawn outside the game with `tools/ui_mock.py`; the pictures are `docs/ui/mock_*
 - [ ] The close button is a cross that turns red under the mouse. No word in the window ends in "..." at the default fonts; try Friz Quadrata and Skurri for the text too.
 - [ ] **General**: two columns line up (Enable / Minimap button, Icon / Timer on every alert); the size slider sits beside Move and Test all. "Reset current profile" asks before it resets.
 - [ ] **An alert's page** on Overpower, Battle Shout, Low health and Sunder Armor: no control lies on another, Button glow is under the preview, and a message (press Move in a fight) appears at the bottom right without covering a button.
+- [ ] Button glow on an effect (Execute on fire): Colour, Tint and Opacity share the second row, the two "to all" buttons are under it, and the lit sample at the right touches nothing. The bottom row reads Move, Reset position, Test all, Dummy run, with a message to their right.
 - [ ] **Browse designs → Shapes**: six tiles, no scrolling; the design in use has a red frame and a tick. The other tabs still scroll.
-- [ ] **Consumables / Enchanting**: the three tabs are flat with a red line under the one in use; a thin rule separates the list from the hint under it.
+- [ ] **Consumables / Enchanting / Trinkets**: the tabs are flat with a red line under the one in use; a thin rule separates the list from the hint under it. With Skurri as the text font, an effect too long for its line is on two lines and its row is taller, not cut off with "...".
 - [ ] **Profiles**: all three Switch by talents rows are in view as the page opens; New, Copy from, Rename, Delete and Apply each say what they did, by name, in a box beside Reset.
 - [ ] A painted design with **Position** set to Above: the side list (Both sides / Left only) goes away and Spread stays; set to At the sides: the side list is there and works.
 - [ ] Change the game's resolution or UI scale with the window open: it is fitted again at once and stays where it was. Drag it, close and open: it comes back where it was dropped.
@@ -69,11 +153,23 @@ Drawn outside the game with `tools/ui_mock.py`; the pictures are `docs/ui/mock_*
 
 **If an error pops up at any point:** copy its first three lines and note what you had just done. That is worth more than the rest of the list.
 
+## Dummy run (unseen in the client)
+
+Written and tested outside the game only. What a training dummy itself does on Forever (dodge, die, go under 20%) is unknown; the run doesn't depend on it.
+
+- [ ] `/rb dummy` out of a fight: a caption box appears up and to the left, and each switched-on alert comes up in turn with its pop, sound and button glow. The caption says what is staged. It ends by itself and lists what was left out (off, spell not learned).
+- [ ] The same while hitting a training dummy: it keeps playing in the fight, with no Lua error and nothing in the taint log. Next and Stop on the caption work in the fight; the box can be dragged.
+- [ ] Overpower shows the stance hint first, then the plain alert. Sunder Armor counts 1 to 5 and then pulses. Gore Drinker's gems empty 3, 2, 1. Rage dump names Heroic Strike, then Cleave.
+- [ ] The last scenes show several alerts together: Interrupt, Victory Rush and Battle Shout stack above the head; Low health's arcs step outside Execute's.
+- [ ] `/rb dummy execute`: Execute alone, again and again; change its colour or size in `/rb` meanwhile. `/rb dummy` stops it.
+- [ ] Real alerts are away during a run and back right after it: cast Sunder Armor on the dummy before and during a run, and the real count is right when it ends.
+- [ ] Let a mob hit you during a run: it stops at once and says so. Bloodrage or a fall during a run should not stop it (if it does, note it). Inside a dungeon it refuses to start. `/rb test` or `/rb move` during a run ends it.
+
 ## Part 1: it loads (2 minutes)
 
 - [ ] No Lua error at login.
 - [ ] `/rb` opens the settings window; `/rb` again closes it.
-- [ ] `/rb test` shows every enabled alert with a running timer; again hides them.
+- [ ] `/rb test` shows every enabled alert, with a running timer on those that have time to count (not Execute, Interrupt or Low health); again hides them.
 - [ ] The minimap button is there, with the ring centred on the icon. Left click opens the settings, right click toggles test mode, the tooltip shows.
 - [ ] Options > AddOns lists Rageborn with a button that opens the window.
 
@@ -91,7 +187,7 @@ Drawn outside the game with `tools/ui_mock.py`; the pictures are `docs/ui/mock_*
 ### An alert page (use Overpower)
 
 - [ ] Each alert in the left list has its spell or talent icon (your racial's own icon, a skull for Low health); no question marks, and no name runs into the edge.
-- [ ] The left list shows only alerts the warrior knows, grouped. Every page has one line under its name starting "Press now", "Active effect", "Reminder", "On the target" or "Warning".
+- [ ] The left list shows every alert, grouped; the ones for a spell or talent the warrior hasn't learned are greyed (name and icon), and their page says "NOT LEARNED YET" after "ALERT" above the name. Ticking "Only spells I know" above the list leaves only the warrior's own, and on a greyed alert's page it moves to the first alert left. Every page has one line under its name starting "Press now", "Active effect", "Reminder", "On the target" or "Warning".
 - [ ] With `/rb test` on, change every control: enabled, show on screen, colour, tint, size, opacity, spread, side, icon, name, timer, sound + Play, combat only, stance hint, glow, glow kind, glow colour. The preview follows, and so does the real alert.
 - [ ] **Colour** opens the game's colour wheel; picking recolours the art live and ticks Tint; Cancel puts it back; unticking Tint returns the art's own colours.
 - [ ] The design's category shows after its name, e.g. "Overpower: sides 1 (Painted)" or "Execute (Sigilism)".
@@ -103,6 +199,7 @@ Drawn outside the game with `tools/ui_mock.py`; the pictures are `docs/ui/mock_*
 
 ### Gallery
 
+- [ ] **Game art** has an **Evoker** heading with Essence Burst and Lifespark, and the Mage row has Hyperthermia and Overpowered Missiles. Lifespark and Overpowered Missiles sit above the character, the other two at both sides. No Demon Hunter heading yet (Forever's files lack those two pieces).
 - [ ] Browse designs opens the Gallery for that alert; **Game art**, **Sigilism**, **Painted** and **Shapes** switch the list, all four tabs fit on the row, and the one in use is underlined; an alert opens on the category its design is in.
 - [ ] Sigilism and Painted list "Made for this alert" first, then "Made for other alerts"; every piece can be picked on any alert.
 - [ ] Every tile shows its design in the forest scene around the warrior figure.
@@ -119,15 +216,19 @@ Drawn outside the game with `tools/ui_mock.py`; the pictures are `docs/ui/mock_*
 ### Sounds
 
 - [ ] A new profile is silent: "Play sounds" off, every alert's sound None, crit sound None.
-- [ ] A sound list holds the ten game sounds, then class spell sounds ("Mage: Frost Nova" ...), and scrolls with the wheel.
-- [ ] Press Play down the list. Note any that is silent, wrong for its name, or too long. (About 100; do a sample of each class if short of time.)
-- [ ] `/rb sounds` turns all sounds on and off; `/rb crit bell` sets and plays the crit sound.
+- [ ] A sound list holds the ten game sounds, then the combat sounds ("Combat: Sword clash" ...), then class spell sounds ("Mage: Frost Nova" ...), and scrolls with the wheel.
+- [ ] Press Play down the list. Note any that is silent, wrong for its name, or too long. (About 125; do the combat sounds and a sample of each class if short of time.)
+- [ ] The crit sound list starts with None and the starred favourites, "* Sword clash" first; the first seven show without scrolling. Play each star: every one is heard at once and none is faint next to the others. The weapon sounds are the game's own hit sounds, never played by an addon before here: note any that is silent, or that makes Rageborn say the game didn't play it.
+- [ ] Sword clash, Steel parry, Great axe clash and Metal shield block each follow the chosen volume: set Master, Sound effects and Dialog to clearly different levels in the game's sound settings, switch the crit sound's volume between them and press Play. With Sound effects muted and the crit sound on Dialog it is still heard.
+- [ ] `/rb sounds` turns all sounds on and off; `/rb crit bell` and `/rb crit sword clash` set and play the crit sound, at the volume chosen for crits.
 
 ### Macros
 
 - [ ] Tabs All / Arms / Fury / Protection filter the list; the page opens on your own spec's tab.
 - [ ] Each macro row shows its main spell's icon (Death Wish for RB Death Wish, Battle Shout for RB Rage Shout).
-- [ ] The page lists only macros whose spells the warrior knows. Each text box fits its text exactly, and the text can be selected and copied but not edited.
+- [ ] The page lists every macro. One with a spell the warrior hasn't learned has a greyed icon and a line "Not learned yet: ..." naming the spells; Create still works on it. "Only spells I know" (the same tick box as above the alert list: ticking one ticks the other) leaves only the macros the warrior can use. RB Charge Only is listed only until Intercept is learned, either way.
+- [ ] On a low-level warrior with "Only spells I know" off: enable an alert for a spell not learned yet, `/rb test` shows it and `/rb move` gives it a handle; in a fight it never shows. With the tick box on, neither test nor move shows it.
+- [ ] Each text box fits its text exactly, and the text can be selected and copied but not edited.
 - [ ] Create adds `RB <name>` to the character macros; the button turns to Created, and to Exists after `/reload`.
 - [ ] With the page open, deleting that macro in the game's macro window turns the row back by itself.
 - [ ] With no shield carried, the shield macros say "Needs a shield" and Create is off; putting a shield in the bags turns them on by itself.
@@ -146,13 +247,28 @@ Drawn outside the game with `tools/ui_mock.py`; the pictures are `docs/ui/mock_*
 - [ ] Items marked "unconfirmed on Forever" (R.O.I.D.S., Ground Scorpok Assay, Gordok Green Grog, Rumsey Rum): tell me if you know they can or can't be had.
 - [ ] The lists hold Forever's items (Elixir of the Grizzly, Frenzy Potions ...).
 
+### Trinkets
+
+- [ ] Library has a Trinkets row between Enchanting and Profiles, and all six Library rows fit above the window's lower edge.
+- [ ] The page opens on your own spec's tab; Arms, Fury and Protection tabs show Mortal Strike, Bloodthirst and Shield Slam icons.
+- [ ] Every row has an icon and the trinket's name; none shows a question mark or stays blank (a blank one doesn't exist on this client: tell me which).
+- [ ] What it gives fits on its line without being cut off, and so does "86% wear it" on the right.
+- [ ] Hovering a row shows the game's tooltip. Compare a few with the note beside the name: they should agree.
+- [ ] A click opens where the trinket comes from; a long source wraps onto a second line without running into the next row.
+- [ ] A trinket you wear or carry shows its share in bright text; putting one on or taking it off updates the page by itself.
+- [ ] Tell me where a source is wrong or a trinket can't be had on your faction (Rune of the Guard Captain, Cleansed Vilebranch Medallion, Highborne Research Tablet).
+
 ### Profiles
 
 - [ ] The page scrolls; the status line and Reset stay put.
 - [ ] Create, copy, rename, delete (asks first), switch. A blank or taken name shows an error.
 - [ ] **Start from** = Protection + New: Revenge, Sunder and Taunt are on, Overpower is off. **Empty**: every alert off.
 - [ ] Change one alert's design and position, then **Apply to current profile** with Fury: it asks first, and only which alerts are on changes.
-- [ ] **Export** shows text; a click selects it and Ctrl+C copies it. Paste it under a new name with **Import**: an identical profile appears. Pasting "hello" says it isn't a Rageborn profile.
+- [ ] **Export** shows text and says how many characters it is (about 45 for an untouched profile, a few hundred after some changes); a click selects it and Ctrl+C copies it. Pasting "hello" and pressing **Import** says it isn't a Rageborn profile.
+- [ ] Paste the text in the lower box and press **Import** with the Name box empty: a profile "Imported" appears (a second time "Imported 2"), the paste box empties, and a box asks whether to use it. **Use it** switches to an identical profile; Cancel leaves it in the list. With a name typed above, the profile takes that name; with a name that is already used, that name and a number.
+- [ ] Paste a long text exported by 0.4.2 or earlier: it imports too. Paste the whole short text into Discord: it stays one message and comes back unchanged. Does a long text (11,000 characters) paste whole into the lower box?
+- [ ] Pick a colour with the colour picker for a few alerts and export: each colour is written with three decimals (`r=0.812`), and the imported profile looks the same.
+- [ ] On an alert's page, copy a glow colour to every alert, then export: the status line gives the length and says it is more than one Discord message holds.
 - [ ] Map your talent tree to a profile, `/reload`: the character switches to it with a chat line.
 - [ ] `/reload` keeps every change made in Part 2.
 

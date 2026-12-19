@@ -2,7 +2,7 @@ local ADDON, ns = ...
 
 -- Rageborn: the settings window (docs/ui/ui-design.md). 860 x 560, drawn from plain frames,
 -- solid textures and font strings; coordinates are x, y from the window's top left.
---   rail   General, the alerts the character knows by group, Gallery, Macros, Consumables, Enchanting, Profiles
+--   rail   General, Raid ready, the alerts the character knows by group, Gallery, Macros, Consumables, Enchanting, Trinkets, Profiles
 --   pages  one frame each over the whole window, built on first use
 -- A page lists its controls; Refresh() makes every control re-read its setting, so a
 -- control never has to know who else changed it.
@@ -207,6 +207,9 @@ local function Button(parent, x, y, w, label, onClick)
     paint(false)
     return b
 end
+
+-- What move mode draws its bar and labels with, so they look and read as the window does.
+Options.UI = { C = C, At = At, Fill = Fill, Border = Border, Text = Text, Button = Button }
 
 local function Check(parent, x, y, w, label, get, set)
     local b = wheel(CreateFrame("Button", nil, parent), parent)
@@ -485,8 +488,10 @@ local function Swatch(parent, x, y, label, get, set)
         local r0, g0, b0 = c.r, c.g, c.b
         ColorPickerFrame:SetupColorPickerAndShow({
             r = r0, g = g0, b = b0, hasOpacity = false,
-            swatchFunc = function() set(ColorPickerFrame:GetColorRGB()) end,
-            cancelFunc = function() set(r0, g0, b0, true) end,
+            -- c: the colour the wheel was opened on, for a setter that would otherwise look it up
+            -- afresh (another alert's page may be open by then)
+            swatchFunc = function() local r, g, bl = ColorPickerFrame:GetColorRGB(); set(r, g, bl, false, c) end,
+            cancelFunc = function() set(r0, g0, b0, true, c) end,
         })
     end)
     function b.Refresh() local c = get(); colour:SetColorTexture(c.r, c.g, c.b, 1) end
@@ -723,15 +728,17 @@ local function Page(kicker, title)
     return p
 end
 
-local function known(def)
-    return def.kind == "lowHealth" or Data.Known(def, ns.Detect.IsKnown) ~= nil
-end
+-- Whether the character has the alert's spell (low health has none of its own).
+local function known(def) return Data.Listed(def, ns.Detect.IsKnown, true) end
 
--- The alerts this character has, as dropdown items.
+-- Whether the alert is listed: every alert, or with "Only spells I know" the character's own.
+local function listed(def) return Data.Listed(def, ns.Detect.IsKnown, ns.DB:Profile().knownOnly) end
+
+-- The alerts that are listed, as dropdown items.
 local function alertItems()
     local items = {}
     for _, def in ipairs(Data.ALERTS) do
-        if known(def) then items[#items + 1] = { key = def.key, label = ns.Alerts:Name(def.key) } end
+        if listed(def) then items[#items + 1] = { key = def.key, label = ns.Alerts:Name(def.key) } end
     end
     return items
 end
@@ -757,6 +764,18 @@ local function applyAll()
 end
 
 local function moveLabel() return ns.Mover:IsOn() and L.OPT_MOVE_DONE or L.OPT_MOVE end
+
+-- "Only spells I know": off, the alerts and macros for spells the character hasn't learned are
+-- listed too (and test and move mode show those alerts). One setting, ticked in the list of
+-- alerts and on the Macros page.
+local function KnownOnly(parent, x, y, w)
+    return Check(parent, x, y, w, L.OPT_KNOWN_ONLY, function() return ns.DB:Profile().knownOnly end, function(v)
+        ns.DB:Profile().knownOnly = v
+        applyAll()
+        ns.Mover:Refresh()      -- in move mode: a handle for each alert now shown, none for one that went
+        Options:Select(selected.page, selected.key, selected.picking)       -- an alert no longer listed gives way to the first that is
+    end)
+end
 
 ---------------------------------------------------------------- General
 local function BuildGeneral()
@@ -784,7 +803,7 @@ local function BuildGeneral()
     Label(p, 200, 267, 13, C.ink, L.OPT_CRIT_SOUND)
     p.Add(Dropdown(p, 344, 262, 200, critItems, function() return prof().critSound end,
         function(v) prof().critSound = v; p.Refresh() end))
-    local play = p.Add(Button(p, 552, 262, 54, L.OPT_PLAY, function() ns.Sounds.Play(prof().critSound, true, prof().critChannel) end))
+    local play = p.Add(Button(p, 552, 262, 54, L.OPT_PLAY, function() ns.Sounds.Try(prof().critSound, prof().critChannel) end))
     function play.Refresh() play.Able(prof().critSound ~= "none") end
     -- no volume for one sound in this game: the channel it plays on, whose volume the game sets
     p.Add(Dropdown(p, 614, 262, 226, function()
@@ -802,16 +821,27 @@ local function BuildGeneral()
     Heading(p, 200, 410, 640, L.OPT_PLACEMENT)
     local move = p.Add(Button(p, 200, 434, 128, moveLabel(), function()
         if inCombat() then p.Say(L.ERR_IN_COMBAT, true) return end
-        ns.Mover:Toggle(not ns.Mover:IsOn()); p.Refresh()
+        local why = ns.Mover:Toggle(not ns.Mover:IsOn())
+        if why then p.Say(why, true) return end         -- nothing to move yet: it says so and the window stays
+        p.Refresh()
     end))
     function move.Refresh() move.text:SetText(moveLabel()) end
     p.Add(Button(p, 336, 434, 84, L.OPT_TEST_ALL, toggleTest))
+    -- the staged fight is something to watch: this window gets out of its way
+    p.Add(Button(p, 428, 434, 96, L.OPT_DUMMY, function()
+        if not ns.Dummy then return end
+        if ns.Dummy:IsOn() then ns.Dummy:Stop() return end
+        local why = ns.Dummy:Start()
+        if why then p.Say(why, true) else Options:Toggle() end
+    end))
     -- how big they all are, beside where they are placed and tried out
     p.Add(Slider(p, 536, 430, 304, L.OPT_GLOBAL_SCALE, 50, 200, 5, "%d%%",
         function() return prof().scale * 100 end,
         function(v) prof().scale = v / 100; applyAll() end))
-    -- under the buttons, where it has a line to itself; a message takes its place while it shows
-    local moveHelp = Label(p, 200, 468, 12, C.secondary, L.OPT_MOVE_HELP, 640)
+    -- under the buttons, what Move and Dummy run do, on a line of its own (two in a wide font);
+    -- a message takes its place while it shows
+    local moveHelp = Label(p, 200, 466, 12, C.secondary,
+        L.OPT_MOVE_HELP .. " " .. L.OPT_DUMMY .. ": " .. L.OPT_DUMMY_HELP:gsub("^%u", string.lower), 640)
     function p.onSay(on) moveHelp:SetShown(not on) end
 
     Rule(p, 200, 499, 640)
@@ -862,10 +892,6 @@ local function BuildAlert()
     local function percent(name)
         return function() return (opt()[name] or 1) * 100 end, function(v) opt()[name] = v / 100; changed() end
     end
-    local function colour(name)
-        return function() return opt()[name] end,
-               function(r, g, b) local c = opt()[name]; c.r, c.g, c.b = r, g, b; changed() end
-    end
     -- controls shown only when they apply: name -> test
     local only = {}
     local function when(control, test) only[control] = test; return p.Add(control) end
@@ -901,16 +927,27 @@ local function BuildAlert()
     -- on, cancelling the wheel puts Tint back as it was.
     -- (The sigil set has a Tint of its own, off until asked for: an alert's game piece is
     -- greyed and tinted by default, and a sigil must not inherit that.)
-    local getColour, setColour = colour("color")
-    local function tintField() return style().family == "sigil" and "tintSigil" or "recolor" end
-    local tintBefore
+    -- the colour and the Tint (game art: Grey) of the kind of design the alert is drawn in
+    local TINT = { sigil = "tintSigil", painted = "tintPainted" }
+    local function getColour() return opt().colors[style().family] or opt().colors.shape end
+    local function tintField() return TINT[style().family] or "recolor" end
+    -- The wheel stays open while another alert's page is chosen: it goes on changing the alert
+    -- it was opened on (open), and Cancel puts that one back.
+    local open
     local swatch = p.Add(Swatch(p, 200, 218, L.OPT_COLOUR, getColour, function(r, g, b, cancelled)
-        if cancelled then opt()[tintField()] = tintBefore
-        elseif style().family == "painted" or style().family == "sigil" then opt()[tintField()] = true end
-        setColour(r, g, b)
+        local o, c = open.opt, open.colour
+        -- only a Tint the wheel ticks is put back: a shape has none, and a game piece's Grey is
+        -- the player's own tick, also one made while the wheel was open
+        if open.tints then o[open.field] = not cancelled or open.tint end
+        c.r, c.g, c.b = r, g, b
+        ns.Alerts:Apply(open.key); ns.Engine:Refresh(); p.Refresh()
     end))
-    function swatch.onOpen() tintBefore = opt()[tintField()] end
-    when(Check(p, 292, 218, 70, L.OPT_TINT, field("recolor")), function() return style().family == "painted" end)
+    function swatch.onOpen()
+        local family, which = style().family, tintField()
+        open = { key = key(), opt = opt(), colour = getColour(), field = which, tint = opt()[which],
+                 tints = family == "painted" or family == "sigil" }
+    end
+    when(Check(p, 292, 218, 70, L.OPT_TINT, field("tintPainted")), function() return style().family == "painted" end)
     when(Check(p, 292, 218, 70, L.OPT_TINT, field("tintSigil")), function() return style().family == "sigil" end)
     -- game art always takes the colour; greying it first lets a strongly coloured piece take it
     when(Check(p, 292, 218, 70, L.OPT_GREY, field("recolor")), function() return style().family == "game" end)
@@ -953,8 +990,9 @@ local function BuildAlert()
     local icon = p.Add(Check(p, 200, 248, 100, L.OPT_ICON,
         function() return everywhere("iconAll") or opt().showIcon end, setIcon))
     p.Add(Check(p, 306, 248, 100, L.OPT_NAME, field("showName")))
+    -- never ticked where there is no time to count (Execute, low health), whatever General says
     local timer = p.Add(Check(p, 412, 248, 108, L.OPT_TIMER,
-        function() return everywhere("timerAll") or opt().showTimer end, setTimer))
+        function() return Data.Timed(def()) and (everywhere("timerAll") or opt().showTimer) end, setTimer))
     local lastLook = #p.controls
 
     Heading(p, 200, 360, 320, L.OPT_BEHAVIOUR)
@@ -963,7 +1001,10 @@ local function BuildAlert()
     local play = p.Add(Button(p, 456, 382, 64, L.OPT_PLAY, function() ns.Sounds.Play(opt().sound, true) end))
     function play.Refresh() play.Able(opt().sound ~= "none") end
     p.Add(Check(p, 200, 414, 150, L.OPT_COMBAT_ONLY, field("combatOnly")))
-    when(Check(p, 356, 414, 164, L.OPT_STANCE_HINT, field("stanceHint")), function() return def().stances end)
+    -- the hint shows while a proc's window is open in the wrong stance: only Overpower and
+    -- Revenge have such a window (Execute or Taunt in the wrong stance is simply not up)
+    when(Check(p, 356, 414, 164, L.OPT_STANCE_HINT, field("stanceHint")),
+        function() return def().stances and (def().window or def().procBuff) end)
     -- same slot as the stance hint: a lasting effect has no stance
     -- in the threshold slider's place: an alert with a threshold keeps its pulse as it is
     when(Check(p, 200, 446, 150, L.OPT_PULSE, field("pulse")), function() return THRESHOLD[key()] == nil end)
@@ -974,9 +1015,9 @@ local function BuildAlert()
             function() return key() == alert end)
     end
 
-    -- whether and how first, then its colour and strength, then the two buttons that put those
-    -- onto every alert; the sample stands at the right with room for its glow (half as wide
-    -- again as the button it lights)
+    -- whether and how first, with the sample at the right (and room for its glow, half as wide
+    -- again as the button it lights); under it the colour, its Tint where the glow is an effect,
+    -- and the strength; last the two buttons that put those onto every alert
     local glowHead = Heading(p, 536, 360, 304, L.OPT_GLOW_HEAD)
     local hasButton = function() return def().spells ~= nil and def().kind ~= "buff" end
     only[glowHead] = hasButton
@@ -985,17 +1026,21 @@ local function BuildAlert()
     -- asked first: it overwrites what every other alert had
     local function toAll(ask, copy)
         return function()
-            local mine = opt()
+            local mine, profile = opt(), ns.DB:Profile()
             Confirm(ask, L.OPT_GLOW_ALL_YES, function()
+                -- asked about the profile that was open: answered after a switch, nothing is written
+                if ns.DB:Profile() ~= profile then return end
                 for _, d in ipairs(Data.ALERTS) do copy(ns.DB:Alert(d.key), mine) end
                 ns.Engine:Refresh(); p.Refresh(); p.Say(L.OPT_GLOW_ALL_DONE)
             end)
         end
     end
-    local colourAll = when(Button(p, 536, 450, 148, L.OPT_GLOW_COLOUR_ALL, toAll(L.OPT_GLOW_COLOUR_ASK, function(a, mine)
+    local colourAll = when(Button(p, 536, 462, 148, L.OPT_GLOW_COLOUR_ALL, toAll(L.OPT_GLOW_COLOUR_ASK, function(a, mine)
         a.glowColor.r, a.glowColor.g, a.glowColor.b = mine.glowColor.r, mine.glowColor.g, mine.glowColor.b
+        -- an effect shows the colour only with Tint: asked for on every button, it is ticked on each
+        if ns.Glow and ns.Glow.IsEffect(a.glowStyle) then a.glowTint = true end
     end)), hasButton)
-    local opacityAll = when(Button(p, 692, 450, 148, L.OPT_GLOW_OPACITY_ALL, toAll(L.OPT_GLOW_OPACITY_ASK, function(a, mine)
+    local opacityAll = when(Button(p, 692, 462, 148, L.OPT_GLOW_OPACITY_ALL, toAll(L.OPT_GLOW_OPACITY_ASK, function(a, mine)
         a.glowOpacity = mine.glowOpacity
     end)), hasButton)
     local kind = when(Dropdown(p, 632, 382, 138, function()
@@ -1008,44 +1053,83 @@ local function BuildAlert()
     -- an action button with the alert's spell, lit by the real glow while Glow is ticked.
     -- A frame of our own: the glow is its child and draws over the icon.
     local sample = CreateFrame("Frame", nil, p)
-    At(sample, p, 792, 392, 36, 36)
+    At(sample, p, 792, 380, 36, 36)
     Fill(sample, C.well); Border(sample, C.rule)
     local sampleIcon = sample:CreateTexture(nil, "ARTWORK")
     sampleIcon:SetPoint("TOPLEFT", sample, "TOPLEFT", 1, -1); sampleIcon:SetPoint("BOTTOMRIGHT", sample, "BOTTOMRIGHT", -1, 1)
     sampleIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     only[sample] = hasButton
-    local glowColour = when(Swatch(p, 536, 416, L.OPT_COLOUR, colour("glowColor")), hasButton)
-    local glowOpacity = when(Slider(p, 632, 412, 138, L.OPT_OPACITY, 10, 100, 5, "%d%%", percent("glowOpacity")), hasButton)
+    -- An effect (flames, ...) keeps its own colours until one is picked on the wheel: picking
+    -- turns Tint on, cancelling the wheel puts Tint back as it was. A plain glow always takes
+    -- the colour and has no Tint box.
+    local isEffect = function() return hasButton() and ns.Glow ~= nil and ns.Glow.IsEffect(opt().glowStyle) end
+    -- The wheel stays open while another alert or profile is chosen: what it picks goes to
+    -- the alert it was opened for.
+    local glowOf, glowTintBefore
+    local glowColour = when(Swatch(p, 536, 428, L.OPT_COLOUR, function() return opt().glowColor end, function(r, g, b, cancelled)
+        local o = glowOf or opt()
+        if cancelled then o.glowTint = glowTintBefore
+        elseif ns.Glow and ns.Glow.IsEffect(o.glowStyle) then o.glowTint = true end
+        o.glowColor.r, o.glowColor.g, o.glowColor.b = r, g, b
+        changed()
+    end), hasButton)
+    function glowColour.onOpen() glowOf, glowTintBefore = opt(), opt().glowTint end
+    local glowTint = when(Check(p, 624, 428, 66, L.OPT_TINT, field("glowTint")), isEffect)
+    local glowOpacity = when(Slider(p, 700, 424, 140, L.OPT_OPACITY, 10, 100, 5, "%d%%", percent("glowOpacity")), hasButton)
     p:SetScript("OnHide", function() if ns.Glow then ns.Glow:Hide(sample) end end)     -- nothing animates unseen
 
-    p.statusAt = { 536, 509, 304 }      -- beside the buttons: room for two lines, none taken from the controls
+    p.statusAt = { 616, 509, 224 }      -- beside the buttons: room for two lines, none taken from the controls
     Rule(p, 200, 499, 640)
     local placeable = function() return style().key ~= "vignette" end
-    local move = when(Button(p, 200, 511, 122, moveLabel(), function()
+    local move = when(Button(p, 200, 511, 104, moveLabel(), function()
         if inCombat() then p.Say(L.ERR_IN_COMBAT, true) return end
-        ns.Mover:Toggle(not ns.Mover:IsOn()); p.Refresh()
+        local why = ns.Mover:Toggle(not ns.Mover:IsOn(), key())        -- this page's alert is the one picked
+        if why then p.Say(why, true) return end
+        p.Refresh()
     end), placeable)
     function move.Refresh() move.text:SetText(moveLabel()) end
-    when(Button(p, 330, 511, 120, L.OPT_RESET_POS, function() ns.Mover:ResetPosition(key()) end), placeable)
-    p.Add(Button(p, 458, 511, 70, L.OPT_TEST_ALL, toggleTest))      -- it starts test mode for every alert that is on, not this one alone
+    when(Button(p, 312, 511, 112, L.OPT_RESET_POS, function() ns.Mover:ResetPosition(key()) end), placeable)
+    p.Add(Button(p, 432, 511, 70, L.OPT_TEST_ALL, toggleTest))      -- it starts test mode for every alert that is on, not this one alone
+    -- this alert alone as a fight would show it, over and over, while its settings are changed
+    p.Add(Button(p, 510, 511, 96, L.OPT_DUMMY, function()
+        if not ns.Dummy then return end
+        if ns.Dummy:IsOn() then ns.Dummy:Stop() return end
+        p.Say(ns.Dummy:Start(key()), true)
+    end))
 
     local refreshControls = p.Refresh
     function p.Refresh()
         local d, o = def(), opt()
         if not (d and o) then return end
-        p.kicker:SetText((L["GROUP_" .. d.group] .. "  /  " .. L.OPT_ALERT):upper())
+        p.kicker:SetText((L["GROUP_" .. d.group] .. "  /  " .. L.OPT_ALERT .. (known(d) and "" or "  /  " .. L.OPT_UNLEARNED)):upper())
         p.title:SetText(ns.Alerts:Name(d.key))
         about:SetText(L["DESC_" .. d.key])
         for control, test in pairs(only) do control:SetShown(test() and true or false) end
         refreshControls()
         kind.Able(o.glow); glowColour.Able(o.glow); glowOpacity.Able(o.glow); colourAll.Able(o.glow); opacityAll.Able(o.glow)
+        glowTint.Able(o.glow)
         for i = firstLook, lastLook do p.controls[i].Able(o.onScreen) end
         icon.Able(o.onScreen and not everywhere("iconAll"))
-        timer.Able(o.onScreen and not everywhere("timerAll"))
+        -- no time to count (Execute, low health): no timer to show
+        timer.Able(o.onScreen and not everywhere("timerAll") and Data.Timed(d))
 
         local st = style()
         styleName:SetText((st.label or st.key) .. "  (" .. L["OPT_CAT_" .. st.category] .. ")")
-        p.Say(st.key ~= o.style and L.OPT_DESIGN_GONE:format(st.label or st.key) or nil)
+        -- one line under the controls for a setting that is right but can't be seen or heard
+        local note = st.key ~= o.style and L.OPT_DESIGN_GONE:format(st.label or st.key) or nil
+        if not note and o.sound ~= "none" then
+            if ns.DB:Profile().sounds == false then note = L.OPT_SOUND_MUTED
+            elseif d.kind == "lowHealth" then note = L.OPT_SOUND_LOW_HEALTH end
+        end
+        -- (the same colour, not a near one: a step on the wheel away is another colour)
+        -- Tint ticked, colour not yet picked: every sigil's own colour is its alert's role colour,
+        -- which is the sigil colour's default too, so nothing shows until one is picked
+        local own = st.family == "sigil" and o.tintSigil == true and st.color
+        local mine = o.colors.sigil
+        if not note and own and math.abs(own[1] - mine.r) + math.abs(own[2] - mine.g) + math.abs(own[3] - mine.b) < 0.002 then
+            note = L.OPT_TINT_SAME
+        end
+        p.Say(note)
         if not previews[d.key] then
             previews[d.key] = ns.Alerts:Preview(d.key, stage.world)
             previews[d.key]:SetPoint("CENTER", stage.world, "CENTER", 0, 0)
@@ -1060,7 +1144,7 @@ local function BuildAlert()
         sampleIcon:SetAlpha(lit and 1 or 0.45)
         if ns.Glow then
             local c = o.glowColor
-            if lit and p:IsVisible() then ns.Glow:Show(sample, o.glowStyle, c.r, c.g, c.b, o.glowOpacity) else ns.Glow:Hide(sample) end
+            if lit and p:IsVisible() then ns.Glow:Show(sample, o.glowStyle, c.r, c.g, c.b, o.glowOpacity, o.glowTint) else ns.Glow:Hide(sample) end
         end
     end
     return p
@@ -1218,7 +1302,7 @@ end
 local function BuildMacros()
     local p = Page(L.OPT_LIBRARY, L.OPT_MACROS)
     local M = ns.Macros
-    Label(p, 200, 103, 13, C.ink, L.MACRO_SUBTITLE)
+    p.Add(KnownOnly(p, 200, 98, 280))
     -- tabs: every macro, or one spec's; opens on the spec the character has
     local spec, tabs = ns.Detect.Spec(), {}
     for i, key in ipairs({ "all", "arms", "fury", "prot" }) do
@@ -1229,7 +1313,7 @@ local function BuildMacros()
     end
     local none = Label(p, 200, 140, 13, C.secondary, L.MACRO_NONE, 624)
     local sf, child = Scroller(p, 200, 140, 624, 403)
-    local rows = {}
+    local rows, told = {}, {}       -- told: what the last click on a macro's Create said, until the page closes
     local measure = Text(p, 12, C.ink)              -- the macro text, wrapped as the box wraps it
     measure:SetWidth(588); measure:SetWordWrap(true); measure:Hide()
     -- the page follows the bags, the macro list and the end of a fight while it is open
@@ -1238,7 +1322,7 @@ local function BuildMacros()
         pcall(watch.RegisterEvent, watch, event)
     end
     watch:SetScript("OnEvent", function() if p:IsVisible() then p.Refresh() end end)
-    p:SetScript("OnHide", function() for _, r in pairs(rows) do r.said = nil end end)
+    p:SetScript("OnHide", function() told = {} end)
 
     local function row(m)
         local r = sf.Wheel(CreateFrame("Frame", nil, child))
@@ -1264,7 +1348,7 @@ local function BuildMacros()
         r.create = Button(r, 540, 10, 76, L.MACRO_CREATE, function()
             local ok, err = M.Create(m.key)       -- eligibility is checked again here, at the click
             r.created = r.created or ok
-            r.said = ok and L.OPT_INFO .. " " .. L.MACRO_ADDED:format(M.Name(m)) or L.OPT_ERROR .. " " .. L[err]
+            told[m.key] = ok and L.OPT_INFO .. " " .. L.MACRO_ADDED:format(M.Name(m)) or L.OPT_ERROR .. " " .. L[err]
             p.Refresh()
         end)
         return r
@@ -1276,12 +1360,18 @@ local function BuildMacros()
         for _, r in pairs(rows) do r:Hide() end
         local y = 0
         for key, line in pairs(tabs) do line:SetShown(key == (spec or "all")) end
-        for _, m in ipairs(M.Available(ns.Detect.IsKnown, spec)) do
+        for _, m in ipairs(M.Available(ns.Detect.IsKnown, spec, not ns.DB:Profile().knownOnly)) do
             local r = rows[m.key] or row(m)
             rows[m.key] = r
             local body, why = M.Body(m)           -- the same text Create writes
             local exists = M.Exists(m)
+            -- a spell not learned yet: named under the text, the icon greyed. Create stays on;
+            -- the macro works from the day the spell is learned.
+            local missing = M.Missing(m, ns.Detect.IsKnown)
+            for i, key in ipairs(missing) do missing[i] = M.SpellName(key) end
             r.icon:SetTexture(U.SpellTexture(M.IconSpell(m, ns.Detect.IsKnown)))
+            r.icon:SetDesaturated(#missing > 0)
+            r.icon:SetAlpha(#missing > 0 and 0.45 or 1)
             r.body = body
             if r.box:GetText() ~= body then r.box:SetText(body) end     -- keeps a selection being copied
             measure:SetText(body)
@@ -1290,8 +1380,12 @@ local function BuildMacros()
             At(r.box, r, 8, 58, 608, boxH)
             r.create.text:SetText(not exists and L.MACRO_CREATE or r.created and L.MACRO_CREATED or L.MACRO_EXISTS)
             r.create.Able(not exists and not why)
-            -- one line under the text: what the last click did, else why Create is off
-            local said = r.said or why and L[why] or exists and not r.created and L.ERR_MACRO_EXISTS or ""
+            -- one line under the text: what the last click did, else why Create is off and
+            -- which spells are still to learn
+            local said = told[m.key] or why and L[why] or exists and not r.created and L.ERR_MACRO_EXISTS or ""
+            if not told[m.key] and #missing > 0 then
+                said = (said ~= "" and said .. "  " or "") .. L.MACRO_UNLEARNED:format(table.concat(missing, ", "))
+            end
             r.note:SetText(said)
             At(r.note, r, 8, 62 + boxH)
             local h = 79 + boxH + (said ~= "" and 21 or 0)
@@ -1302,6 +1396,90 @@ local function BuildMacros()
         child.h = y
         sf.Sync()
     end
+    return p
+end
+
+---------------------------------------------------------------- Raid ready
+-- The raid-ready check's settings (Ready.lua): when it looks, what it looks for, and what it
+-- finds on you right now.
+local READY_TINT = { ok = "ink", low = "ember", missing = "ember", unknown = "quiet", off = "quiet" }
+
+local function BuildReady()
+    local p = Page(L.OPT_SETTINGS, L.OPT_READY)
+    local Ready = ns.Ready
+    local function opt() return ns.DB:Profile().ready end
+    -- a warning that stands follows the settings too
+    local function set(name) return function(v) opt()[name] = v; p.Refresh(); Ready:Changed() end end
+    local function flag(name)
+        return function() return opt()[name] end, set(name)
+    end
+    -- greyed while the box it belongs to is unticked
+    local function under(control, name)
+        local refresh = control.Refresh
+        function control.Refresh() refresh(); control.Able(opt()[name] == true) end
+        return p.Add(control)
+    end
+    Label(p, 200, 94, 12, C.secondary, L.READY_HELP, 640)
+
+    Heading(p, 200, 136, 640, L.READY_WHEN)
+    p.Add(Check(p, 200, 158, 300, L.READY_ENABLE, flag("enabled")))
+    under(Check(p, 200, 188, 300, L.READY_PARTY, flag("party")), "enabled")
+    p.Add(Slider(p, 520, 155, 300, L.READY_MINUTES, 1, 10, 1, L.READY_MINUTES_FMT,
+        function() return opt().minutes end, set("minutes")))
+
+    Heading(p, 200, 228, 640, L.READY_WHAT)
+    p.Add(Check(p, 200, 250, 150, L.READY_KIND_flask, flag("flask")))
+    p.Add(Check(p, 200, 280, 150, L.READY_KIND_food, flag("food")))
+    p.Add(Check(p, 520, 250, 110, L.READY_KIND_elixir, flag("elixir")))
+    Label(p, 640, 256, 12, C.secondary, L.READY_WANT)
+    under(Dropdown(p, 716, 250, 60, function()
+            local items = {}
+            for n = 1, 3 do items[n] = { key = n, label = tostring(n) } end
+            return items
+        end, function() return opt().elixirs end, set("elixirs")), "elixir")
+    p.Add(Check(p, 520, 280, 150, L.READY_KIND_weapon, flag("weapon")))
+    under(Check(p, 680, 280, 160, L.READY_MAIN_HAND, flag("mainHand")), "weapon")
+    Label(p, 200, 312, 12, C.secondary, L.READY_ELIXIR_HELP .. " " .. L.READY_MAIN_HAND_HELP, 640)
+
+    -- what the check finds now: a line per thing it looks at, two for two weapons
+    Heading(p, 200, 378, 640, L.READY_NOW)
+    local lines = {}
+    for i = 1, 5 do lines[i] = Label(p, 200, 382 + i * 20, 13, C.ink, "", 300) end
+    local now = p.Add({ Refresh = function()
+        local rows, n = Ready.Check(), 0
+        local function say(text, state)
+            n = n + 1
+            if not lines[n] then return end
+            local c = C[READY_TINT[state]]
+            lines[n]:SetText(text); lines[n]:SetTextColor(c[1], c[2], c[3])
+        end
+        for _, kind in ipairs(Ready.KINDS) do
+            if not opt()[kind] then say(L.READY_OFF:format(L["READY_KIND_" .. kind]), "off") end
+            for _, row in ipairs(rows) do
+                if row.kind == kind then say(Ready.Text(row), row.state) end
+            end
+        end
+        for i = n + 1, #lines do lines[i]:SetText("") end
+    end })
+    p.Add(Button(p, 520, 400, 120, L.READY_CHECK_NOW, function() Ready:Run(true) end))
+    p.Add(Button(p, 648, 400, 120, L.READY_TEST, function() Ready:Test() end))
+    Label(p, 520, 434, 12, C.secondary, L.READY_TEST_HELP, 320)
+    -- a drink, a meal, a stone, another weapon, the end of a fight: the lines follow; and once a
+    -- second anyway, since the times move with nothing else happening. Not in a fight: buffs
+    -- change all the time there and the game hides them anyway.
+    local watch = CreateFrame("Frame", nil, p)
+    for _, event in ipairs({ "UNIT_AURA", "UNIT_INVENTORY_CHANGED" }) do ns.U.Listen(watch, event, "player") end
+    for _, event in ipairs({ "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "WEAPON_ENCHANT_CHANGED", "PLAYER_REGEN_ENABLED" }) do
+        ns.U.Listen(watch, event)
+    end
+    local function look() if p:IsVisible() and not inCombat() then now.Refresh() end end
+    local nextLook = 0
+    watch:SetScript("OnEvent", look)
+    watch:SetScript("OnUpdate", function()
+        if GetTime() < nextLook then return end
+        nextLook = GetTime() + 1
+        look()
+    end)
     return p
 end
 
@@ -1335,6 +1513,130 @@ local function source(entry)
     return table.concat(parts, ", ")
 end
 
+-- The rows of a library list (Consumables, Enchanting, Trinkets): one line each, and a click
+-- opens the row's source and materials under it. list is the page's own: { p = the page,
+-- sf, child = its scroller, rows = the rows made so far, open = the entries that are open,
+-- view = the height of the scrolled area }.
+
+-- One material of a recipe: "2x Gromsblood", with its own tooltip and shift-click
+local function libMat(list, r, i)
+    local m = list.sf.Wheel(CreateFrame("Button", nil, r))
+    m.icon = m:CreateTexture(nil, "ARTWORK")
+    m.icon:SetSize(16, 16); m.icon:SetPoint("LEFT", m, "LEFT", 0, 0)
+    m.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    m.text = Text(m, 12, C.ink); m.text:SetPoint("LEFT", m, "LEFT", 20, 0)
+    m:SetScript("OnEnter", function() m.text:SetTextColor(C.secondary[1], C.secondary[2], C.secondary[3]); itemTip(m, m.itemID) end)
+    m:SetScript("OnLeave", function()
+        m.text:SetTextColor(C.ink[1], C.ink[2], C.ink[3])
+        if GameTooltip then GameTooltip:Hide() end
+    end)
+    m:SetScript("OnClick", function() linkItem(m.itemID) end)
+    r.mats[i] = m
+    return m
+end
+
+local function libRow(list, i)
+    local sf, open = list.sf, list.open
+    local r = sf.Wheel(CreateFrame("Button", nil, list.child))
+    r.mats = {}
+    local fill = Fill(r, C.body)
+    r.icon = r:CreateTexture(nil, "ARTWORK")
+    r.icon:SetSize(20, 20); r.icon:SetPoint("TOPLEFT", r, "TOPLEFT", 4, -4)
+    r.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    local function cell(x, w, size, c)
+        local fs = Text(r, size, c)
+        fs:SetPoint("LEFT", r, "TOPLEFT", x, -14)
+        fs:SetWidth(w); fs:SetWordWrap(false)
+        return fs
+    end
+    r.name = cell(32, 226, 13, C.ink)
+    -- what it gives: on two lines when one is too short for it (the row grows), never cut
+    r.note = Text(r, 13, C.secondary)
+    r.note:SetWidth(244); r.note:SetWordWrap(true)
+    if r.note.SetMaxLines then r.note:SetMaxLines(2) end
+    r.right = cell(518, 78, 12, C.ink); r.right:SetJustifyH("RIGHT")
+    r.arrow = cell(606, 14, 12, C.secondary)
+    r.source = Label(r, 32, 32, 12, C.secondary, "", 580)
+    r.needs = Label(r, 32, 0, 12, C.secondary, L.CONS_MATS)
+    r:SetScript("OnEnter", function()
+        fill:SetColorTexture(C.hover[1], C.hover[2], C.hover[3], 1)
+        itemTip(r, r.itemID, r.spell)
+    end)
+    r:SetScript("OnLeave", function()
+        fill:SetColorTexture(C.body[1], C.body[2], C.body[3], 1)
+        if GameTooltip then GameTooltip:Hide() end
+    end)
+    r:SetScript("OnClick", function()
+        if IsShiftKeyDown and IsShiftKeyDown() then
+            if r.itemID then linkItem(r.itemID) end
+        elseif r.more then
+            open[r.key] = not open[r.key] or nil
+            list.p.Refresh()
+            -- an opened recipe near the foot of the list scrolls up into view
+            local foot = r.y + (r.rowH or 28)
+            if open[r.key] and foot > sf.pos + list.view then sf.pos = math.min(r.y, foot - list.view); sf.Sync() end
+        end
+    end)
+    list.rows[i] = r
+    return r
+end
+
+-- Fills row r with entry; returns its height.
+local function libShow(list, r, entry)
+    local D = ns.Detect
+    r.itemID, r.spell, r.key = entry[1], entry.spell, entry[1] or ("s" .. tostring(entry.spell))
+    local count
+    if entry.spell then
+        local full = U.SpellName(entry.spell)
+        r.name:SetText(full and (full:match(" %- (.+)$") or full) or entry.name or "")
+        r.icon:SetTexture(U.SpellTexture(entry.spell))
+        r.note:SetText(entry.effect or "")
+        r.right:SetText(entry.skill and L.CONS_SKILL:format(entry.skill) or "")
+    else
+        local name, icon
+        name, icon, count = D.Item(entry[1])
+        r.name:SetText(name or entry[2])
+        r.icon:SetTexture(icon)
+        r.note:SetText(entry[3])
+        r.right:SetText(entry.worn and L.TRINK_WORN:format(entry.worn) or L.CONS_BAGS:format(count or 0))
+    end
+    local c = (count or 0) > 0 and C.ink or C.secondary
+    r.right:SetTextColor(c[1], c[2], c[3])
+    local from, mats = source(entry), entry.mats or {}
+    r.more = from ~= "" or #mats > 0
+    local isOpen = r.more and list.open[r.key]
+    r.arrow:SetText(r.more and (isOpen and "-" or "+") or "")
+    -- one line: level with the name. Two: the row is as much taller, and all under it lower.
+    local noteH = r.note.GetStringHeight and r.note:GetStringHeight()
+    local extra = type(noteH) == "number" and noteH > 20 and math.ceil(noteH) - 16 or 0
+    r.note:ClearAllPoints()
+    r.note:SetPoint("LEFT", r, "TOPLEFT", 266, -14 - extra / 2)
+    for _, m in ipairs(r.mats) do m:Hide() end
+    r.source:SetShown(isOpen and from ~= "")
+    r.needs:SetShown(isOpen and #mats > 0)
+    if not isOpen then return 28 + extra end
+    r.source:SetText(from)
+    At(r.source, r, 32, 32 + extra)
+    local wrapped = from ~= "" and r.source.GetStringHeight and r.source:GetStringHeight()   -- a long source takes two lines
+    local y = extra + (from == "" and 30 or 36 + (type(wrapped) == "number" and wrapped > 0 and math.ceil(wrapped) or 14))
+    -- the materials, in a line (more when it is long)
+    At(r.needs, r, 32, y + 3)
+    local x, line = 80, 0
+    for i, need in ipairs(mats) do
+        local m = r.mats[i] or libMat(list, r, i)
+        m.itemID = need[1]
+        local name, icon = D.Item(need[1])
+        local label = need[2] .. "x " .. (name or need[3])
+        m.text:SetText(label)
+        m.icon:SetTexture(icon)
+        local w = (m.text.GetStringWidth and m.text:GetStringWidth() or #label * 6.5) + 24
+        if x + w > 610 and x > 80 then x, line = 80, line + 1 end
+        At(m, r, x, y + line * 20, w, 18):Show()
+        x = x + w + 14         -- a clear gap: where one material ends and the next begins
+    end
+    return #mats > 0 and (y + 24 + line * 20) or (y + 2)
+end
+
 local function BuildLibraryList(title, enchanting)
     local p = Page(L.OPT_LIBRARY, title)
     local D, Cons = ns.Detect, ns.Consumables
@@ -1359,15 +1661,16 @@ local function BuildLibraryList(title, enchanting)
     if not enchanting then
         p.Add(Check(p, 416, 100, 140, L.CONS_ALL, function() return showAll end,
             function(v) showAll = v; sf.pos = 0; p.Refresh() end))
-        -- what is listed: only what the game has now, or also what later content brings
-        Label(p, 570, 106, 12, C.secondary, L.CONS_PATCH)
-        p.Add(Dropdown(p, 640, 100, 200, function()
-                local items = {}
-                for _, k in ipairs(Cons.PATCHES) do items[#items + 1] = { key = k, label = L["CONS_PATCH_" .. k] } end
-                return items
-            end, function() return ns.DB:Profile().consPatch end,
-            function(v) ns.DB:Profile().consPatch = v; sf.pos = 0; p.Refresh() end))
     end
+    -- what is listed: only what the game has now, or also what later content brings (one choice
+    -- for both pages)
+    Label(p, 570, 106, 12, C.secondary, L.CONS_PATCH)
+    p.Add(Dropdown(p, 640, 100, 200, function()
+            local items = {}
+            for _, k in ipairs(Cons.PATCHES) do items[#items + 1] = { key = k, label = L["CONS_PATCH_" .. k] } end
+            return items
+        end, function() return Cons.Patch(ns.DB:Profile().consPatch) end,
+        function(v) ns.DB:Profile().consPatch = v; sf.pos = 0; p.Refresh() end))
 
     local heads, rows = {}, {}
     local stack = Label(child, 0, 0, 12, C.secondary, L.CONS_STACK_forever, 620)
@@ -1377,112 +1680,7 @@ local function BuildLibraryList(title, enchanting)
     for _, event in ipairs({ "GET_ITEM_INFO_RECEIVED", "BAG_UPDATE_DELAYED" }) do pcall(watch.RegisterEvent, watch, event) end
     watch:SetScript("OnEvent", function() if p:IsVisible() then p.Refresh() end end)
 
-    -- one material of a recipe: "2x Gromsblood", with its own tooltip and shift-click
-    local function mat(r, i)
-        local m = sf.Wheel(CreateFrame("Button", nil, r))
-        m.icon = m:CreateTexture(nil, "ARTWORK")
-        m.icon:SetSize(16, 16); m.icon:SetPoint("LEFT", m, "LEFT", 0, 0)
-        m.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-        m.text = Text(m, 12, C.ink); m.text:SetPoint("LEFT", m, "LEFT", 20, 0)
-        m:SetScript("OnEnter", function() m.text:SetTextColor(C.secondary[1], C.secondary[2], C.secondary[3]); itemTip(m, m.itemID) end)
-        m:SetScript("OnLeave", function()
-            m.text:SetTextColor(C.ink[1], C.ink[2], C.ink[3])
-            if GameTooltip then GameTooltip:Hide() end
-        end)
-        m:SetScript("OnClick", function() linkItem(m.itemID) end)
-        r.mats[i] = m
-        return m
-    end
-
-    local function row(i)
-        local r = sf.Wheel(CreateFrame("Button", nil, child))
-        r.mats = {}
-        local fill = Fill(r, C.body)
-        r.icon = r:CreateTexture(nil, "ARTWORK")
-        r.icon:SetSize(20, 20); r.icon:SetPoint("TOPLEFT", r, "TOPLEFT", 4, -4)
-        r.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-        local function cell(x, w, size, c)
-            local fs = Text(r, size, c)
-            fs:SetPoint("LEFT", r, "TOPLEFT", x, -14)
-            fs:SetWidth(w); fs:SetWordWrap(false)
-            return fs
-        end
-        r.name = cell(32, 226, 13, C.ink)
-        r.note = cell(266, 244, 13, C.secondary)
-        r.right = cell(518, 78, 12, C.ink); r.right:SetJustifyH("RIGHT")
-        r.arrow = cell(606, 14, 12, C.secondary)
-        r.source = Label(r, 32, 32, 12, C.secondary, "", 580)
-        r.needs = Label(r, 32, 0, 12, C.secondary, L.CONS_MATS)
-        r:SetScript("OnEnter", function()
-            fill:SetColorTexture(C.hover[1], C.hover[2], C.hover[3], 1)
-            itemTip(r, r.itemID, r.spell)
-        end)
-        r:SetScript("OnLeave", function()
-            fill:SetColorTexture(C.body[1], C.body[2], C.body[3], 1)
-            if GameTooltip then GameTooltip:Hide() end
-        end)
-        r:SetScript("OnClick", function()
-            if IsShiftKeyDown and IsShiftKeyDown() then
-                if r.itemID then linkItem(r.itemID) end
-            elseif r.more then
-                open[r.key] = not open[r.key] or nil
-                p.Refresh()
-                -- an opened recipe near the foot of the list scrolls up into view
-                local foot = r.y + (r.rowH or 28)
-                if open[r.key] and foot > sf.pos + 380 then sf.pos = math.min(r.y, foot - 380); sf.Sync() end
-            end
-        end)
-        rows[i] = r
-        return r
-    end
-
-    -- fills row r with entry; returns its height
-    local function show(r, entry)
-        r.itemID, r.spell, r.key = entry[1], entry.spell, entry[1] or ("s" .. tostring(entry.spell))
-        local count
-        if entry.spell then
-            local full = U.SpellName(entry.spell)
-            r.name:SetText(full and (full:match(" %- (.+)$") or full) or entry.name or "")
-            r.icon:SetTexture(U.SpellTexture(entry.spell))
-            r.note:SetText(entry.effect or "")
-            r.right:SetText(entry.skill and L.CONS_SKILL:format(entry.skill) or "")
-        else
-            local name, icon
-            name, icon, count = D.Item(entry[1])
-            r.name:SetText(name or entry[2])
-            r.icon:SetTexture(icon)
-            r.note:SetText(entry[3])
-            r.right:SetText(L.CONS_BAGS:format(count or 0))
-        end
-        local c = (count or 0) > 0 and C.ink or C.secondary
-        r.right:SetTextColor(c[1], c[2], c[3])
-        local from, mats = source(entry), entry.mats or {}
-        r.more = from ~= "" or #mats > 0
-        local isOpen = r.more and open[r.key]
-        r.arrow:SetText(r.more and (isOpen and "-" or "+") or "")
-        for _, m in ipairs(r.mats) do m:Hide() end
-        r.source:SetShown(isOpen and from ~= "")
-        r.needs:SetShown(isOpen and #mats > 0)
-        if not isOpen then return 28 end
-        r.source:SetText(from)
-        local y = from ~= "" and 50 or 30
-        -- the materials, in a line (more when it is long)
-        At(r.needs, r, 32, y + 3)
-        local x, line = 80, 0
-        for i, need in ipairs(mats) do
-            local m = r.mats[i] or mat(r, i)
-            m.itemID = need[1]
-            local name, icon = D.Item(need[1])
-            local label = need[2] .. "x " .. (name or need[3])
-            m.text:SetText(label)
-            m.icon:SetTexture(icon)
-            local w = (m.text.GetStringWidth and m.text:GetStringWidth() or #label * 6.5) + 24
-            if x + w > 610 and x > 80 then x, line = 80, line + 1 end
-            At(m, r, x, y + line * 20, w, 18):Show()
-            x = x + w + 14         -- a clear gap: where one material ends and the next begins
-        end
-        return #mats > 0 and (y + 24 + line * 20) or (y + 2)
-    end
+    local list = { p = p, sf = sf, child = child, rows = rows, open = open, view = 380 }
 
     local refreshControls = p.Refresh
     function p.Refresh()
@@ -1492,7 +1690,8 @@ local function BuildLibraryList(title, enchanting)
         for _, h in pairs(heads) do h:Hide() end
         for _, r in ipairs(rows) do r:Hide() end
         stack:Hide(); more:Hide()
-        local sections = enchanting and Cons.Enchants(libRole) or Cons.List(libRole, ns.DB:Profile().consPatch, showAll)
+        local patch = ns.DB:Profile().consPatch
+        local sections = enchanting and Cons.Enchants(libRole, patch) or Cons.List(libRole, patch, showAll)
         local y, n, hidden = 0, 0, 0
         for _, section in ipairs(sections) do
             hidden = hidden + (section[3] or 0)
@@ -1501,11 +1700,15 @@ local function BuildLibraryList(title, enchanting)
                 heads[key] = heads[key] or Heading(child, 0, 0, 624, L[key])
                 At(heads[key], child, 0, y + 4, 624, 18):Show()
                 y = y + 26
-                if section[1] == "elixir" then At(stack, child, 0, y):Show(); y = y + 20 end
+                if section[1] == "elixir" then
+                    -- the stacking rule; in a wide font it runs to a second line
+                    At(stack, child, 0, y):Show()
+                    y = y + math.max(20, math.ceil((stack.GetStringHeight and stack:GetStringHeight() or 0) + 6))
+                end
                 for _, entry in ipairs(section[2]) do
                     n = n + 1
-                    local r = rows[n] or row(n)
-                    local h = show(r, entry)
+                    local r = rows[n] or libRow(list, n)
+                    local h = libShow(list, r, entry)
                     At(r, child, 0, y, 624, h):Show()
                     r.y, r.rowH = y, h
                     y = y + h + 2
@@ -1526,6 +1729,79 @@ end
 
 local function BuildConsumables() return BuildLibraryList(L.OPT_CONSUMABLES, false) end
 local function BuildEnchanting() return BuildLibraryList(L.OPT_ENCHANTING, true) end
+
+---------------------------------------------------------------- Trinkets
+-- The same look as Consumables and Enchanting: a tab for each spec (it opens on the
+-- character's own), then the lists, most worn first. A row: icon, name, what it gives and how
+-- many of the top 100 on Warcraft Logs wear it, bright when you have it; a click opens where
+-- it comes from.
+local TRINKET_TAB = { arms = 12294, fury = 23881, prot = 23922 }       -- Mortal Strike, Bloodthirst, Shield Slam
+
+local function BuildTrinkets()
+    local p = Page(L.OPT_LIBRARY, L.OPT_TRINKETS)
+    local T = ns.Trinkets
+    local spec = ns.Detect.Spec() or "fury"
+    local sf, child = Scroller(p, 200, 174, 624, 346)
+    local sample = Label(p, 200, 136, 12, C.secondary, "", 624)
+    Rule(p, 200, 525, 640)          -- as on the other lists: the hint is the page's foot
+    Label(p, 200, 531, 12, C.secondary, L.TRINK_HINT, 640):SetWordWrap(false)
+
+    local tabs = {}
+    for i, key in ipairs(T.SPECS) do
+        local tab = p.Add(Tab(p, 200 + (i - 1) * 114, 100, 112, L["PRESET_" .. key], function()
+            spec = key; sf.pos = 0; p.Refresh()
+        end))
+        local icon = tab:CreateTexture(nil, "ARTWORK")
+        icon:SetSize(16, 16); icon:SetPoint("LEFT", tab, "LEFT", 8, 0)
+        icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+        icon:SetTexture(U.SpellTexture(TRINKET_TAB[key]))
+        tab.text:ClearAllPoints(); tab.text:SetPoint("CENTER", tab, "CENTER", 10, 0)
+        tabs[key] = tab.line
+    end
+
+    local heads, rows, open = {}, {}, {}
+    -- a line under a list's heading that says what its numbers are
+    local notes = { undead = Label(child, 0, 0, 12, C.secondary, L.TRINK_UNDEAD, 620),
+                    survive = Label(child, 0, 0, 12, C.secondary, L.TRINK_NOTE_prot, 620) }
+    -- names and icons arrive from the game a moment after they are first asked for; a
+    -- trinket that is looted or put on turns bright
+    local watch = CreateFrame("Frame", nil, p)
+    for _, event in ipairs({ "GET_ITEM_INFO_RECEIVED", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED" }) do
+        pcall(watch.RegisterEvent, watch, event)
+    end
+    watch:SetScript("OnEvent", function() if p:IsVisible() then p.Refresh() end end)
+    local list = { p = p, sf = sf, child = child, rows = rows, open = open, view = 346 }
+
+    local refreshControls = p.Refresh
+    function p.Refresh()
+        refreshControls()
+        for key, line in pairs(tabs) do line:SetShown(key == spec) end
+        sample:SetText(L.TRINK_SAMPLE:format(L["PRESET_" .. spec], T.READ_TEXT))
+        for _, h in pairs(heads) do h:Hide() end
+        for _, r in ipairs(rows) do r:Hide() end
+        for _, note in pairs(notes) do note:Hide() end
+        local y, n = 0, 0
+        for _, section in ipairs(T.List(spec)) do
+            local key = section[1]
+            heads[key] = heads[key] or Heading(child, 0, 0, 624, L["TRINK_SEC_" .. key])
+            At(heads[key], child, 0, y + 4, 624, 18):Show()
+            y = y + 26
+            if notes[key] then At(notes[key], child, 0, y):Show(); y = y + 20 end
+            for _, entry in ipairs(section[2]) do
+                n = n + 1
+                local r = rows[n] or libRow(list, n)
+                local h = libShow(list, r, entry)
+                At(r, child, 0, y, 624, h):Show()
+                r.y, r.rowH = y, h
+                y = y + h + 2
+            end
+            y = y + 6
+        end
+        child.h = y + 8
+        sf.Sync()
+    end
+    return p
+end
 
 ---------------------------------------------------------------- Profiles
 local function BuildProfiles()
@@ -1620,23 +1896,39 @@ local function BuildProfiles()
     Label(f, 0, 378, 12, C.secondary, L.OPT_PROFILE_SPEC_HELP, 624)
 
     -- as text: the upper box is read-only (select and copy), the lower one takes a paste
-    Heading(f, 0, 472, 624, L.OPT_PROFILE_SHARE)
-    local out, paste, text = Input(f, 88, 498, 536), Input(f, 88, 530, 536), ""
+    Heading(f, 0, 422, 624, L.OPT_PROFILE_SHARE)
+    local out, paste, text = Input(f, 88, 448, 536), Input(f, 88, 480, 536), ""
     out:SetMaxLetters(0); paste:SetMaxLetters(0)
     out:SetScript("OnTextChanged", function(self, user) if user then self:SetText(text) end end)
     out:SetScript("OnMouseUp", function(self) self:HighlightText() end)
-    p.Add(Button(f, 0, 498, 80, L.OPT_PROFILE_EXPORT, function()
-        text = DB:Export(target) or ""
+    p.Add(Button(f, 0, 448, 80, L.OPT_PROFILE_EXPORT, function()
+        local made, err = DB:Export(target)
+        text = made or ""
         out:SetText(text)
         out:SetCursorPosition(0)
-        p.Say(L.OPT_PROFILE_EXPORTED)
+        if not made then p.Say(L[err], true) return end
+        -- Discord sends a longer message as a file
+        p.Say((#text > 2000 and L.OPT_PROFILE_EXPORTED_LONG or L.OPT_PROFILE_EXPORTED):format(#text))
     end))
-    p.Add(Button(f, 0, 530, 80, L.OPT_PROFILE_IMPORT, function()
-        local name = typed()
-        if run(DB.Import, name, paste:GetText()) then target = trimmed(name); paste:SetText(""); p.Refresh() end
+    p.Add(Button(f, 0, 480, 80, L.OPT_PROFILE_IMPORT, function()
+        -- The Name box is further up the page, out of sight from here, and may still hold the
+        -- name of the last profile made: without a name the profile is called "Imported", and
+        -- a name already used gets a number ("Imported 2", "Tank 2"). The page says which.
+        local name = trimmed(typed())
+        name = DB:FreeName(name ~= "" and name or L.OPT_PROFILE_IMPORTED_NAME)
+        if not run(DB.Import, name, paste:GetText()) then return end
+        local made = DB:Named(name)
+        target = name; paste:SetText(""); p.Refresh()
+        p.Say(L.OPT_PROFILE_IMPORTED:format(name))
+        -- made, never switched to by itself: asked, as someone handed a text wants to see it.
+        -- Answered later, the name may be another profile's by then (renamed, a new one made).
+        Confirm(L.OPT_PROFILE_IMPORT_USE_ASK:format(name), L.OPT_PROFILE_IMPORT_USE, function()
+            if DB:Named(name) ~= made then p.Say(L.ERR_NO_PROFILE, true) return end
+            run(DB.Use, name)
+        end)
     end))
-    Label(f, 0, 564, 12, C.secondary, L.OPT_PROFILE_SHARE_HELP, 624)
-    f.h = 604
+    Label(f, 0, 514, 12, C.secondary, L.OPT_PROFILE_SHARE_HELP, 624)
+    f.h = 574
     sf.Sync()
 
     p.statusAt = { 380, 509, 460 }
@@ -1659,7 +1951,7 @@ local function BuildProfiles()
 end
 
 local BUILD = { general = BuildGeneral, alert = BuildAlert, gallery = BuildGallery, macros = BuildMacros, consumables = BuildConsumables,
-                enchanting = BuildEnchanting, profiles = BuildProfiles }
+                enchanting = BuildEnchanting, trinkets = BuildTrinkets, profiles = BuildProfiles, ready = BuildReady }
 
 ----------------------------------------------------------------------
 -- The window and its rail
@@ -1685,6 +1977,7 @@ local function RailRow(parent, x, y, w, label, inset, page, key)
     text:SetPoint("RIGHT", b, "RIGHT", -2, 0)
     text:SetWordWrap(false)
     text:SetText(label)
+    b.name = text
     b.page, b.key = page, key
     function b.Paint(hot)
         -- an alert row is lit on its own page only; Gallery keeps its own row lit
@@ -1703,7 +1996,8 @@ end
 
 local railScroll, railChild, railItems, railHeads = nil, nil, {}, {}
 
--- Lists the alerts the character knows, group by group. Returns the first one.
+-- Lists the alerts group by group: all of them, those for spells the character hasn't learned
+-- greyed, or with "Only spells I know" just its own. Returns the first one.
 local function layoutRail()
     local y, first = 0, nil
     for _, group in ipairs(Data.GROUPS) do
@@ -1712,10 +2006,15 @@ local function layoutRail()
         for _, def in ipairs(Data.ALERTS) do
             if def.group == group then
                 local row = railItems[def.key]
-                local show = known(def)
+                local show = listed(def)
                 row:SetShown(show)
                 if show then
+                    local has = known(def)
+                    local c = has and C.ink or C.quiet
+                    row.name:SetTextColor(c[1], c[2], c[3])
                     row.icon:SetTexture(ns.Alerts:Icon(def.key))
+                    row.icon:SetDesaturated(not has)
+                    row.icon:SetAlpha(has and 1 or 0.45)
                     if not any then any = true; At(head, railChild, 8, y + 5); y = y + 22 end
                     At(row, railChild, 0, y, 159, 24)
                     y = y + 24
@@ -1834,8 +2133,10 @@ local function BuildWindow()
     At(divider, win, 179, 41, 1, H - 42)
 
     RailRow(win, 8, 48, 159, L.OPT_GENERAL, 8, "general")
-    Rule(win, 12, 79, 152)
-    railScroll, railChild = Scroller(win, 8, 84, 159, 304)
+    RailRow(win, 8, 74, 159, L.OPT_READY, 8, "ready")
+    Rule(win, 12, 105, 152)
+    win.knownOnly = KnownOnly(win, 16, 106, 151)
+    railScroll, railChild = Scroller(win, 8, 134, 159, 254)
     for _, group in ipairs(Data.GROUPS) do
         railHeads[group] = Label(railChild, 8, 0, 11, C.secondary, L["GROUP_" .. group]:upper())
     end
@@ -1843,12 +2144,11 @@ local function BuildWindow()
         railItems[def.key] = RailRow(railChild, 0, 0, 159, ns.Alerts:Name(def.key), 17, "alert", def.key)
     end
     Rule(win, 12, 391, 152)
-    Label(win, 16, 400, 11, C.secondary, L.OPT_LIBRARY:upper())
-    RailRow(win, 8, 421, 159, L.OPT_GALLERY, 8, "gallery")
-    RailRow(win, 8, 447, 159, L.OPT_MACROS, 8, "macros")
-    RailRow(win, 8, 473, 159, L.OPT_CONSUMABLES, 8, "consumables")
-    RailRow(win, 8, 499, 159, L.OPT_ENCHANTING, 8, "enchanting")
-    RailRow(win, 8, 525, 159, L.OPT_PROFILES, 8, "profiles")
+    Label(win, 16, 397, 11, C.secondary, L.OPT_LIBRARY:upper())
+    -- six rows where there is room for five at the old spacing: set as close as the alerts above
+    for i, page in ipairs({ "gallery", "macros", "consumables", "enchanting", "trinkets", "profiles" }) do
+        RailRow(win, 8, 411 + (i - 1) * 24, 159, L["OPT_" .. page:upper()], 8, page)
+    end
 
     ns.DB:OnChange(function() if win:IsShown() then applyWindow(); Options:Refresh() end end)
     -- another resolution or UI scale while the window is open: fitted again, in its place
@@ -1863,7 +2163,7 @@ function Options:Select(page, key, picking)
     selected.picking = page == "gallery" and picking == true
     if page == "alert" or page == "gallery" then
         local def = Data.BY_KEY[key]
-        if not (def and known(def)) then key = layoutRail() end
+        if not (def and listed(def)) then key = layoutRail() end
         if not key then page = "general" end
     end
     selected.page, selected.key = page, key or selected.key
@@ -1881,15 +2181,23 @@ function Options:Refresh()
     for name, p in pairs(pages) do p:SetShown(name == page) end
     for _, row in ipairs(railRows) do row.Paint(false) end
     win.size.Refresh()
+    win.knownOnly.Refresh()
     pages[page].Refresh()
 end
 
+-- The window and move mode are never up together: the window would cover the alerts being
+-- placed. Opening it ends move mode; move mode closes it and brings it back (Mover).
 function Options:Open()
+    if ns.Mover and ns.Mover:IsOn() then ns.Mover:Finish("window") end
     if not win then BuildWindow() end
     applyWindow()
     win:Show()
     self:Select(selected.page, selected.key)
 end
+
+function Options:IsOpen() return win ~= nil and win:IsShown() end
+
+function Options:Close() if win then win:Hide() end end
 
 function Options:Toggle()
     if win and win:IsShown() then win:Hide() else self:Open() end

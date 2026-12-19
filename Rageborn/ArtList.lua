@@ -4,6 +4,12 @@ local ADDON, ns = ...
 -- the list of IDs and names comes from SpellActivationOverlay's texname.lua). The third
 -- value is the class whose proc the piece was drawn for, the gallery's heading for it. A file the
 -- client lacks is simply not offered (Styles.FileExists).
+--
+-- Six pieces are newer than that list and have no file name: they come from retail's own
+-- SpellActivationOverlay table (build 12.1.7.71535), named after the spell that shows them.
+-- Essence Burst, Lifespark, Hyperthermia and Overpowered Missiles are in the Forever client's
+-- files (build 1.60.1.71542); Voidfall and Moment of Craving are not yet, so they stay hidden
+-- there until a build brings them.
 ns.ART = {
     { 449486, "Arcane Missiles", "MAGE" },
     { 1027131, "Arcane Missiles 1", "MAGE" },
@@ -26,6 +32,7 @@ ns.ART = {
     { 1057288, "Echo of the Elements", "SHAMAN" },
     { 450914, "Eclipse Moon", "DRUID" },
     { 450915, "Eclipse Sun", "DRUID" },
+    { 4699056, "Essence Burst", "EVOKER" },
     { 510823, "Feral OmenOfClarity", "DRUID" },
     { 450916, "Focus Fire", "HUNTER" },
     { 449489, "Frozen Fingers", "MAGE" },
@@ -43,10 +50,12 @@ ns.ART = {
     { 459314, "Hand of Light", "PALADIN" },
     { 2851788, "High Tide", "SHAMAN" },
     { 449490, "Hot Streak", "MAGE" },
+    { 6160021, "Hyperthermia", "MAGE" },
     { 449491, "Imp Empowerment", "WARLOCK" },
     { 801267, "Imp Empowerment Green", "WARLOCK" },
     { 457658, "Impact", "MAGE" },
     { 458740, "Killing Machine", "DEATHKNIGHT" },
+    { 4699057, "Lifespark", "EVOKER" },
     { 450926, "Lock and Load", "HUNTER" },
     { 450927, "Maelstrom Weapon", "SHAMAN" },
     { 1028136, "Maelstrom Weapon 1", "SHAMAN" },
@@ -56,6 +65,7 @@ ns.ART = {
     { 450928, "Master Marksman", "HUNTER" },
     { 458741, "Molten Core", "WARLOCK" },
     { 801268, "Molten Core Green", "WARLOCK" },
+    { 7549806, "Moment of Craving", "DEMONHUNTER" },
     { 1001511, "Monk Blackout Kick", "MONK" },
     { 623950, "Monk Ox", "MONK" },
     { 1028091, "Monk Ox 2", "MONK" },
@@ -66,6 +76,7 @@ ns.ART = {
     { 450929, "Nature's Grace", "DRUID" },
     { 511105, "Necropolis", "DEATHKNIGHT" },
     { 449492, "Nightfall", "WARLOCK" },
+    { 6160020, "Overpowered Missiles", "MAGE" },
     { 898423, "Predatory Swiftness", "DRUID" },
     { 1518303, "Predatory Swiftness Green", "DRUID" },
     { 962497, "Raging Blow", "WARRIOR" },
@@ -85,5 +96,6 @@ ns.ART = {
     { 1029140, "Thrill of the Hunt 3", "HUNTER" },
     { 774420, "Tooth and Claw", "DRUID" },
     { 627610, "Ultimatum", "WARRIOR" },
+    { 7549744, "Voidfall", "DEMONHUNTER" },
     { 603339, "White Tiger", "MONK" },
 }

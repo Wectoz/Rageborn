@@ -44,17 +44,21 @@ You only see alerts for abilities your character actually has.
 
 ![Gem sockets for stacks](docs/showcase/04-stacks.png)
 
-**Button glow.** The matching button on your bars glows while an alert is up. It works on macros as well, as long as the macro casts the spell. Four glow styles. Each spell's glow starts in a colour that fits its icon; change the colour and opacity per spell, or copy one to all of them.
+**Button glow.** The matching button on your bars glows while an alert is up. It works on macros as well, as long as the macro casts the spell. Four glow styles, and twelve animated effects: Execute's button burns in execute range, a riposte cuts across Overpower, Victory Rush drips blood, Thunder Clap crackles. Pick another per spell, or go back to a plain glow. Each spell's glow starts in a colour that fits its icon; change the colour and opacity per spell, or copy one to all of them. An effect keeps its own colours until you tick Tint.
 
-**Sounds.** Off by default. If you want them, each alert can play one, and there's a separate sound for crits. The list has around a hundred to choose from, including spell sounds from every class, with a few that suit a warrior's crit starred at the top. The game has no volume setting for a single sound, so you pick which of its volume sliders the crit sound follows.
+**Sounds.** Off by default. If you want them, each alert can play one, and there's a separate sound for crits. The list has over a hundred to choose from: the game's own weapon sounds, such as swords clashing, a steel parry and a heavy mace hit, and spell sounds from every class. The ones that suit a warrior's crit are starred at the top. The game has no volume setting for a single sound, so you pick which of its volume sliders the crit sound follows.
 
 **Macros.** Close to forty ready-made warrior macros: stance swaps for Overpower, Pummel, Execute, Revenge and the rest; Charge and Intercept that switch to the stance they need; shield swaps for Shield Bash, Shield Wall and Shield Block; mouseover Taunt, Charge and Sunder Armor; a one-button interrupt and a focus Pummel; Heroic Strike with Cleave on Shift; burst macros that fire your trinkets with Death Wish or Recklessness; a weapon swap; and a few more for tanks. Click Create and it's added to your character's macros. It never overwrites one you already have.
 
-**Consumables.** A short packing list of what to bring, for damage or for tanking: flask, elixirs, food, what goes on your weapon, potions for the fight and small extras, best first, one line each. It shows how many you already have in your bags. Click a row for who makes it, at what skill, and what it takes to craft. Shift-click a name with the auction house open and it's typed into the search box for you. The lists are Forever's own, because Forever changed a lot of these items. Items from content that isn't out yet are hidden until you ask for them.
+**Consumables.** A short packing list of what to bring, for damage or for tanking: flask, elixirs, food, what goes on your weapon, potions for the fight and small extras, best first, one line each. It shows how many you already have in your bags. Click a row for who makes it, at what skill, and what it takes to craft. Shift-click a name with the auction house open and it's typed into the search box for you. The lists are Forever's own, because Forever changed a lot of these items. Items from content that isn't out yet are hidden until you pick it under Content: Zul'Gurub, Ahn'Qiraj or Naxxramas, with what those raids brought in Classic.
 
-**Enchanting.** The best enchants for each gear slot, for damage or for tanking: weapon, two-hander, shield, chest, cloak, bracers, gloves, boots, and Forever's necklace enchants. Each row says what the enchant gives, with the numbers taken from Forever's game data. Click a row for its source and materials, hover it for the game's own tooltip.
+**Raid-ready check.** Before a pull it looks at your flask, elixirs, food buff and weapon stones, and warns you about what is missing or about to run out. It looks when someone starts a ready check or a pull countdown, shows a small list of what is wrong with the item to use and how many you carry, and each line goes away as you put it right. Elixirs are counted as the fewest that give your highest bonus to each stat: Grizzly and Mongoose are two, Grizzly and Greater Strength are one. Any flask and any food counts, and anything on a weapon for a time counts as its stone. It is off until you switch it on under Raid ready, where you also pick what it looks for; `/rb ready` checks at any time, also alone.
 
-**Profiles.** A new character starts with every alert off. Pick Arms, Fury, Protection or Standard to switch on a ready set and change what you like, or turn on only the alerts you want. You can have the addon switch profile when you respec, and you can copy a profile out as text to share with someone.
+**Enchanting.** The best enchants for each gear slot, for damage or for tanking: weapon, two-hander, shield, head and legs (the libram turn-ins), chest, cloak, bracers, gloves, boots, and Forever's necklace enchants, plus the shoulder enchants once you pick later content. Each row says what the enchant gives, with the numbers taken from Forever's game data. Click a row for its source and materials, hover it for the game's own tooltip.
+
+**Trinkets.** What the best warriors wear, with a tab for Arms, Fury and Protection. Each row shows what the trinket gives and how many of the top 100 on Warcraft Logs wear it, counted over every boss of Hyjal Summit, the Barrow Deeps and Onyxia. Seal of the Dawn has its own list for the undead bosses, and Protection has a second list for staying alive, because Warcraft Logs ranks tanks by damage. Click a row for where the trinket comes from. The ones you already own are bright.
+
+**Profiles.** A new character starts with every alert off. Pick Arms, Fury, Protection or Standard to switch on a ready set and change what you like, or turn on only the alerts you want. You can have the addon switch profile when you respec, and you can export a profile as a short text, small enough for a Discord message in most cases, that a friend pastes under Import to get your setup.
 
 ## Commands
 
@@ -62,10 +66,12 @@ You only see alerts for abilities your character actually has.
 |---|---|
 | `/rb` | Open or close the settings |
 | `/rb test` | Show all your alerts so you can see how they look |
-| `/rb move` | Drag alerts where you want them. Type it again to lock them |
+| `/rb move` | Drag alerts where you want them. The settings window steps aside; click Done or press Escape to lock them |
 | `/rb reset` | Put the current profile back to its defaults |
+| `/rb ready` | Check your flask, elixirs, food and weapon stones now |
 | `/rb sounds` | Turn all sounds on or off |
 | `/rb status` | Show what the game lets the addon read right now, and any errors. Useful in a bug report |
+| `/rb dummy` | Play a staged fight that shows each of your alerts as a real fight would. `/rb dummy execute` plays one alert, `/rb dummy` again stops |
 
 ## Which versions of the game
 
@@ -85,6 +91,7 @@ The glow finds buttons on the default bars, EllesmereUI, Dominos, Bartender4 and
 - Cooldown timers follow the buff itself when the game shows it, so one that ends early goes away. When the game hides it, the timer counts down from when you pressed the button.
 - Low health in a fight is drawn by the game itself from your health, which addons can't read there. It has no sound and no button glow in a fight.
 - The macros are written in your game's language.
+- Alerts and macros for spells you haven't learned yet are listed too, greyed out, so you can set them up ahead of time. Tick "Only spells I know" to hide them.
 - The crit sound plays on any crit against your target, including other people's. The game doesn't tell addons who landed it.
 - Demoralizing Shout on a pull counts enemies by their nameplates, so enemy nameplates need to be on.
 - The game hides some information from addons during combat. An alert that can't be read right then stays as it was until it can.

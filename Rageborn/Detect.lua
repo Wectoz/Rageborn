@@ -122,7 +122,7 @@ end
 -- expirationTime, duration, stacks (nil when hidden or none) of the first of these buffs on the player.
 -- names (lower case, optional) find it by name when its ID isn't one of these.
 -- nil = you don't have it; false = the client hid the answer (can't tell).
-function Detect.PlayerBuff(spellIDs, names)
+local function playerBuff(spellIDs, names)
     local get = C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID
     local hidden = false
     local function times(aura)
@@ -150,6 +150,13 @@ function Detect.PlayerBuff(spellIDs, names)
     end
     if hidden then return false end
     return nil
+end
+-- a field the client refuses outright (an error, not a hidden value) is "can't tell" too: the
+-- alert then keeps what it knew and runs out on its own time, instead of standing still
+function Detect.PlayerBuff(spellIDs, names)
+    local ok, expires, duration, stacks = pcall(playerBuff, spellIDs, names)
+    if not ok then return false end
+    return expires, duration, stacks
 end
 
 -- stacks, expirationTime of the first of these debuffs on the target.
@@ -372,7 +379,104 @@ function Detect.Item(id)
     local name = Call(C_Item and C_Item.GetItemNameByID, id) or (Call(GetItemInfo, id))
     local icon = Call(C_Item and C_Item.GetItemIconByID, id) or Call(GetItemIcon, id)
     local count = Call(C_Item and C_Item.GetItemCount or GetItemCount, id)
-    return type(name) == "string" and name or nil, icon, type(count) == "number" and count or 0
+    -- fourth: was the count read at all (0 with false is "not counted", not "none")
+    return type(name) == "string" and name or nil, icon, type(count) == "number" and count or 0, type(count) == "number"
+end
+
+-- The raid-ready check's reads (Ready.lua): long buffs, what the hands hold and what is on the
+-- weapons, the group. Asked before a pull, out of a fight; where the client hides an answer
+-- they say "can't tell", never "not there".
+
+-- The client hides buffs right now. It can do so out of a fight too, and going through the
+-- buffs one by one then fails outright.
+function Detect.AurasHidden()
+    return Call(C_Secrets and C_Secrets.ShouldAurasBeSecret) == true
+end
+
+-- Seconds left of each of these buffs on the player: { [spellID] = seconds } (math.huge for one
+-- that does not run out), and hidden: an answer was hidden or refused, so a buff that is not in
+-- the list may still be there. name: a buff called this counts too, whatever its spell; it is
+-- listed under the name (and where the client can't go through the buffs, that is "hidden").
+function Detect.BuffsLeft(spellIDs, name)
+    local left, hidden = {}, false
+    if Detect.AurasHidden() then return left, true end
+    local now = GetTime()
+    local function note(aura, key)
+        local expires = Clean(aura.expirationTime)
+        if type(expires) ~= "number" then hidden = true return end
+        local seconds = expires == 0 and math.huge or expires - now
+        if seconds > 0 then left[key] = math.max(left[key] or 0, seconds) end
+    end
+    local byID = C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID
+    for _, id in ipairs(spellIDs) do
+        local ok, aura = pcall(byID, id)        -- not Call: a refusal is "can't tell", not "not there"
+        if not ok or U.IsSecret(aura) then hidden = true
+        elseif type(aura) == "table" and not pcall(note, aura, id) then hidden = true end
+    end
+    local byIndex = type(name) == "string" and C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
+    if type(name) == "string" and type(byIndex) ~= "function" then hidden, byIndex = true, nil end
+    for i = 1, byIndex and 255 or 0 do
+        local ok, aura = pcall(byIndex, "player", i, "HELPFUL")
+        if not ok or U.IsSecret(aura) then hidden = true break end      -- not the list's end
+        if type(aura) ~= "table" then break end
+        local read = pcall(function()
+            local called = Clean(aura.name)
+            if type(called) ~= "string" then hidden = true elseif called == name then note(aura, name) end
+        end)
+        if not read then hidden = true end
+    end
+    return left, hidden
+end
+
+-- What a hand holds (16 main, 17 off): "weapon" and the game's weapon subclass (4 a mace, 7 a
+-- sword ...) for a weapon a stone goes on, "none" for an empty hand, a shield or something
+-- held; nil when it can't be read.
+local STONED = { INVTYPE_WEAPON = true, INVTYPE_2HWEAPON = true, INVTYPE_WEAPONMAINHAND = true, INVTYPE_WEAPONOFFHAND = true }
+local NO_STONE = { [14] = true, [20] = true }       -- miscellaneous, fishing poles
+function Detect.Hand(slot)
+    local ok, item = pcall(GetInventoryItemID, "player", slot)
+    if not ok or U.IsSecret(item) then return nil end
+    if item == nil then return "none" end
+    local _, _, _, equipLoc, _, _, subclass = Call(C_Item and C_Item.GetItemInfoInstant or GetItemInfoInstant, item)
+    if type(equipLoc) ~= "string" then return nil end
+    if not STONED[equipLoc] or NO_STONE[subclass] then return "none" end
+    return "weapon", type(subclass) == "number" and subclass or nil
+end
+
+-- Seconds left of what is on the weapon in a hand for a time (a stone, an oil, a shaman's
+-- totem); math.huge when the client says it has no end; true when it is there but its time is
+-- hidden; false when nothing is; nil = can't tell. Second: which enchantment it is, when that
+-- can be read.
+function Detect.WeaponBuff(slot)
+    local function seconds(ms, id) return type(ms) == "number" and ms / 1000 or true, type(id) == "number" and id or nil end
+    local info = C_PaperDollInfo and C_PaperDollInfo.GetTemporaryEnchantmentInfo
+    if type(info) == "function" then
+        local ok, enchant = pcall(info, slot)
+        if not ok or U.IsSecret(enchant) then return nil end
+        if type(enchant) ~= "table" then return false end
+        local read, ms, id, ends = pcall(function()
+            return Clean(enchant.remainingTimeMs), Clean(enchant.enchantID), Clean(enchant.hasExpirationTime)
+        end)
+        if not read then return nil end
+        if type(ms) == "number" and ms <= 0 and (id == nil or id == 0) then return false end       -- an empty answer
+        if ends == false and type(id) == "number" and id > 0 then return math.huge, id end         -- there for good
+        return seconds(ms, id)
+    end
+    -- the older call: has, milliseconds, charges, enchantment for the main hand, then for the off hand
+    local answer = { pcall(GetWeaponEnchantInfo) }
+    if not answer[1] then return nil end
+    local at = slot == 17 and 6 or 2
+    local has, ms, id = answer[at], answer[at + 1], answer[at + 3]
+    if U.IsSecret(has) then return nil end
+    if has ~= true and has ~= 1 then return false end
+    return seconds(Clean(ms), Clean(id))
+end
+
+-- "raid", "party" or "solo".
+function Detect.Group()
+    if Call(IsInRaid) == true then return "raid" end
+    if Call(IsInGroup) == true then return "party" end
+    return "solo"
 end
 
 -- For /rb status: what the game lets an addon read right now. Rows of { what, state }, state

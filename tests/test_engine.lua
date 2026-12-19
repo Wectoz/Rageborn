@@ -149,10 +149,24 @@ T("a hidden buff or debuff keeps what was showing, until its time is up or the t
   local s, i = E:Evaluate("enrage", 12); assert(s == true and i.expires == 16)
   assert(E:Evaluate("enrage", 17) == false)
   assert(E:Evaluate("goreDrinker", 12) == false) end),                     -- never seen: stays hidden
-T("test mode shows only alerts this character has (no talent it lacks)", function()
-  fake.known = {[7384] = true, [6673] = true}; E:Test(true)
+T("with Only spells I know, test mode shows only alerts this character has (no talent it lacks)", function()
+  fake.known = {[7384] = true, [6673] = true}; E:Test(true); DB:Profile().knownOnly = true
   assert(E:Evaluate("overpower", 1) == true and E:Evaluate("lowHealth", 1) == true)
   for _, key in ipairs({"victoryRush", "goreDrinker", "recklessSwings", "racial"}) do assert(E:Evaluate(key, 1) == false, key) end end),
+T("test mode shows the alerts for spells not learned too, with the spell's last rank; a fight never does", function()
+  fake.known = {[7384] = true, [6673] = true}; fake.usable = true
+  assert(DB:Profile().knownOnly == false)                                  -- every alert is listed unless asked otherwise
+  assert(E:Evaluate("execute", 1) == false)                                -- not in test mode: the spell isn't known
+  E:Test(true)
+  for _, d in ipairs(ns.Data.ALERTS) do
+    local shown, info = E:Evaluate(d.key, 1)
+    assert(shown == true and info.test == true, d.key)
+    assert(d.kind == "lowHealth" or info.spellID ~= nil, d.key)
+  end
+  local _, i = E:Evaluate("execute", 1); assert(i.spellID == 20662, i.spellID)
+  _, i = E:Evaluate("overpower", 1); assert(i.spellID == 7384, i.spellID)   -- a known rank still wins
+  DB:Alert("execute").enabled = false; assert(E:Evaluate("execute", 1) == false)
+  E:Test(false); DB:Alert("execute").enabled = true; assert(E:Evaluate("execute", 1) == false) end),
 T("unknown spell never shows", function()
   fake.known = false; fake.usable = true; local s, i = E:Evaluate("execute", 1); assert(s == false and i == nil) end),
 T("the highest known rank is reported", function()
@@ -400,7 +414,7 @@ T("Test mode shows every enabled alert the character has, and nothing disabled",
   DB:Alert("rend").enabled = false; E:Test(true)
   for _, d in ipairs(ns.Data.ALERTS) do
     local s, i = E:Evaluate(d.key, 3); assert(s == (d.key ~= "rend"), d.key)
-    if s then assert(i.duration == 10 and i.remaining > 0 and i.remaining <= 10, d.key) end
+    if s and ns.Data.Timed(d) then assert(i.duration == 10 and i.remaining > 0 and i.remaining <= 10, d.key) end
   end
   E:Test(false); assert(E:Evaluate("execute", 3) == false) end),
 T("the Overpower window opened by a dodge closes when the target changes", function()
@@ -504,4 +518,19 @@ D("Afflictions: a ..._MECHANIC kind counts as the kind itself", function(Detect)
                       GetActiveLossOfControlData = function(i) return { locType = kinds[i] } end }
   local set = Detect.Afflictions(); C_LossOfControl = nil
   assert(set.FEAR and set.STUN and set.SAP and not set.FEAR_MECHANIC) end),
+T("test mode counts down only where the alert has time to count in a fight", function()
+  E:Test(true)
+  local s, i = E:Evaluate("overpower", 3); assert(s and i.expires == 10 and i.duration == 10 and i.remaining == 7)
+  s, i = E:Evaluate("execute", 3); assert(s and i.test and i.expires == nil and i.duration == nil)
+  s, i = E:Evaluate("lowHealth", 3); assert(s and i.expires == nil)
+  s, i = E:Evaluate("sunder", 3); assert(s and i.expires == 10 and i.stacks == 2) end),
+T("an alert kept through a moment the game can't be read keeps the spell it showed", function()
+  fake.known = { [6552] = true, [72] = true }; fake.casting = true
+  ns.Detect.Usable = function(id) return id == 6552 end                          -- Pummel can be pressed, Shield Bash can't
+  local s, i = E:Evaluate("interrupt", 1); assert(s and i.spellID == 6552)
+  ns.Detect.Usable = function() return nil end                                   -- hidden for a moment
+  s, i = E:Evaluate("interrupt", 2); assert(s and i.spellID == 6552) end),       -- not Shield Bash, the first in the list
+D("a buff whose fields the client refuses to hand over is 'can't tell', not an error", function(Detect)
+  C_UnitAuras = { GetPlayerAuraBySpellID = function() return setmetatable({}, { __index = function() error("refused") end }) end }
+  assert(Detect.PlayerBuff({ 12880 }) == false) end),
 }

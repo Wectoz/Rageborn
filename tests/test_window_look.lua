@@ -18,7 +18,7 @@ CreateColor = function(r, g, b, a) return { r, g, b, a } end
 
 local ns = Stub.load("Util.lua", {})
 for _, f in ipairs({"Locale.lua", "Data.lua", "Database.lua", "ArtList.lua", "PaintedList.lua", "SigilList.lua", "Styles.lua",
-                    "Sounds.lua", "Engine.lua", "Alerts.lua", "Glow.lua", "Mover.lua", "Macros.lua", "Consumables.lua", "Options.lua"}) do Stub.load(f, ns) end
+                    "Sounds.lua", "Engine.lua", "Alerts.lua", "Glow.lua", "Mover.lua", "Macros.lua", "Consumables.lua", "Trinkets.lua", "ReadyData.lua", "Ready.lua", "Options.lua"}) do Stub.load(f, ns) end
 ns.Say = function() end
 local combat = false
 ns.Detect = setmetatable({ IsKnown = function() return true end, InCombat = function() return combat end },
@@ -199,7 +199,7 @@ return {
   end
   -- General: the message stands where the line about moving is, which gives way to it
   local help
-  for _, r in ipairs(Stub.regions) do if r.calls.SetText and r.calls.SetText[1] == L.OPT_MOVE_HELP then help = r end end
+  for _, r in ipairs(Stub.regions) do if r.calls.SetText and tostring(r.calls.SetText[1]):find(L.OPT_MOVE_HELP, 1, true) then help = r end end
   O:Select("general"); assert(help and help.shown)       -- back on the page: the old refusal is gone
   for _, w in ipairs(made) do assert(not (rawget(w, "message") and Layout.shown(w)), "a message outlived its page") end
   button(L.OPT_MOVE).scripts.OnClick(); assert(not help.shown)
@@ -208,6 +208,18 @@ return {
   local hit, looked = covered()
   assert(looked > 10 and #hit == 0, "profiles: " .. tostring(hit[1]))
   combat = false end},
+
+{"a list row whose effect needs two lines grows by the second line, and nothing in it is cut", function()
+  fresh(); O:Select("enchanting")
+  local row
+  for _, w in ipairs(made) do
+    if not row and rawget(w, "note") and rawget(w, "name") and Layout.shown(w) then row = w end
+  end
+  assert(row and row.height == 28, row and row.height)
+  assert(row.note.calls.SetWordWrap[1] == true and row.note.calls.SetMaxLines[1] == 2)
+  row.note.GetStringHeight = function() return 32 end       -- as the client answers for two lines of 13
+  O:Refresh(); assert(row.height == 44, row.height)
+  row.note.GetStringHeight = nil; O:Refresh(); assert(row.height == 28) end},
 
 {"the footer of General names what it resets: the profile in use", function()
   fresh(); O:Select("general")

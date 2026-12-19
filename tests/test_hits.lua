@@ -18,9 +18,10 @@ ColorPickerFrame = { SetupColorPickerAndShow = function() end, GetColorRGB = fun
 
 local ns = Stub.load("Util.lua", {})
 for _, f in ipairs({"Locale.lua", "Data.lua", "Database.lua", "ArtList.lua", "PaintedList.lua", "SigilList.lua", "Styles.lua",
-                    "Sounds.lua", "Engine.lua", "Alerts.lua", "Glow.lua", "Mover.lua", "Macros.lua", "Consumables.lua", "Options.lua"}) do Stub.load(f, ns) end
+                    "Sounds.lua", "Engine.lua", "Alerts.lua", "Glow.lua", "Mover.lua", "Macros.lua", "Consumables.lua", "Trinkets.lua", "ReadyData.lua", "Ready.lua", "Options.lua"}) do Stub.load(f, ns) end
 ns.Say = function() end
-ns.Detect = setmetatable({ IsKnown = function() return true end, InCombat = function() return false end },
+ns.Detect = setmetatable({ IsKnown = function() return true end, InCombat = function() return false end,
+                           BuffsLeft = function() return {}, false end },
   { __index = function() return function() end end })
 local O, DB = ns.Options, ns.DB
 
@@ -31,7 +32,7 @@ local function visit(check)
   for _, def in ipairs(ns.Data.ALERTS) do O:Select("alert", def.key); check("alert " .. def.key) end
   O:Select("gallery", "overpower"); check("gallery")
   O:Select("gallery", "lowHealth", true); check("gallery as picker")
-  for _, page in ipairs({ "macros", "consumables", "enchanting", "profiles" }) do O:Select(page); check(page) end
+  for _, page in ipairs({ "ready", "macros", "consumables", "enchanting", "trinkets", "profiles" }) do O:Select(page); check(page) end
 end
 
 return {
@@ -129,4 +130,45 @@ return {
     assert(#Layout.blocked(made) == 0, page)
     row.scripts.OnClick(row); assert(row.height == 28 and mats() == 0, page)
   end end},
+{"the Trinkets page: a tab for each spec, on every row how many of the top 100 wear it, a click opens where it comes from", function()
+  RagebornDB = nil; DB:Init("Bob-Realm"); O:Open(); O:Select("trinkets")
+  local function onShow(w) while type(w) == "table" do if not w.shown then return false end; w = rawget(w, "parent") end return true end
+  local function rows()
+    local list = {}
+    for _, w in ipairs(made) do
+      if w.kind == "Button" and w.width == 624 and rawget(w, "right") and rawget(w, "y") and onShow(w) then list[#list + 1] = w end
+    end
+    table.sort(list, function(a, b) return a.y < b.y end)
+    return list
+  end
+  local function said(fs) return fs.calls.SetText and fs.calls.SetText[1] end
+  local function count(spec)
+    local n = 0
+    for _, section in ipairs(ns.Trinkets.List(spec)) do n = n + #section[2] end
+    return n
+  end
+  local function tab(label)
+    for _, w in ipairs(made) do
+      if w.kind == "Button" and w.height == 26 and rawget(w, "text") and said(w.text) == label and onShow(w) then return w end
+    end
+  end
+  -- the character's spec isn't known here: the page opens on Fury
+  local list = rows()
+  assert(#list == count("fury") and list[1].itemID == 22321, #list)
+  assert(said(list[1].name) == "Heart of Wyrmthalak" and said(list[1].right) == "86% wear it" and said(list[1].note):find("fire damage"))
+  for _, r in ipairs(list) do assert(r.height == 28 and r.more and said(r.right):find("%% wear it$"), r.itemID) end
+  list[1].scripts.OnClick(list[1])
+  assert(list[1].height > 28 and list[1].source.shown and said(list[1].source):find("Blackrock Spire"))
+  assert(#Layout.blocked(made) == 0)
+  list[1].scripts.OnClick(list[1]); assert(list[1].height == 28 and not list[1].source.shown)
+  local arms, prot = tab(ns.L.PRESET_arms), tab(ns.L.PRESET_prot)
+  assert(arms and prot and tab(ns.L.PRESET_fury))
+  arms.scripts.OnClick(arms); list = rows()
+  assert(#list == count("arms") and list[2].itemID == 11815 and said(list[2].right) == "53% wear it")
+  prot.scripts.OnClick(prot); list = rows()
+  assert(#list == count("prot") and list[1].itemID == 272437 and said(list[1].right) == "89% wear it")
+  assert(#Layout.blocked(made) == 0)
+  -- the other lists still count what is in the bags
+  O:Select("consumables")
+  for _, r in ipairs(rows()) do assert(said(r.right):find("in bags"), said(r.right)) end end},
 }

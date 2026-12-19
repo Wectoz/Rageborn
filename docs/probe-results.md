@@ -56,6 +56,10 @@ two Revenge casts, two kills). "plain" = readable, "secret" = hidden, "nil" = no
 - **Your own buffs in a fight.** `/rbprobe` now asks for every Battle Shout rank and the first
   buff by index; run one fight with the shout up.
 - **A casting target.** Fight one caster so `UnitCastingInfo target` gets an answer.
+- **Retail's six newer overlay pieces** (added to the art list and to the probe after the run
+  above). Forever's files (build 1.60.1.71542) hold Essence Burst 4699056, Lifespark 4699057,
+  Overpowered Missiles 6160020 and Hyperthermia 6160021, but not Voidfall 7549744 or Moment of
+  Craving 7549806: expect "86 of 88 load" with those two missing.
 
 ## Spell ID and duration corrections
 

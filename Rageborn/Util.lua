@@ -38,6 +38,16 @@ end
 ns.VERSION = U.Call(C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata, ADDON, "Version") or ""
 ns.BETA = ns.VERSION:lower():find("beta", 1, true) ~= nil
 
+-- Registers an event on a frame; unit: only for that unit, where the client can. Not every
+-- client has every event, and a refusal comes as an error or as a plain false.
+function U.Listen(frame, event, unit)
+    if unit then
+        local ok, did = pcall(frame.RegisterUnitEvent, frame, event, unit)
+        if ok and did ~= false then return end
+    end
+    pcall(frame.RegisterEvent, frame, event)
+end
+
 -- A spell's name and icon, with the calls each client has.
 function U.SpellName(id)
     if not id then return nil end
