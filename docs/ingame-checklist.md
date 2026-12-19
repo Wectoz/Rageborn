@@ -302,6 +302,7 @@ Written and tested outside the game only. What a training dummy itself does on F
 - [ ] On a low-level warrior with "Only spells I know" off: enable an alert for a spell not learned yet, `/rb test` shows it and `/rb move` gives it a handle; in a fight it never shows. With the tick box on, neither test nor move shows it.
 - [ ] Each text box fits its text exactly, and the text can be selected and copied but not edited.
 - [ ] Create adds `RB <name>` to the character macros; the button turns to Created, and to Exists after `/reload`.
+- [ ] With 18 or more character macros (fewer than 30), Create still works. Pick **General** under Create in: the next Create lands in the game's General tab (`/macro`), and the choice is still there after `/reload`. A macro in either list shows Exists.
 - [ ] With the page open, deleting that macro in the game's macro window turns the row back by itself.
 - [ ] With no shield carried, the shield macros say "Needs a shield" and Create is off; putting a shield in the bags turns them on by itself.
 - [ ] Press each created macro from each stance (see Part 3 for the ones that need a fight).

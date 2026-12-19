@@ -181,7 +181,7 @@ end
 
 -- before: as they were until the sigil set became the default design (for repair's older steps).
 local function profileDefaults(before)
-    local p = { preset = "standard", enabled = true, scale = 1, iconAll = false, timerAll = false, defaultsV = DEFAULTS_V, sounds = false, critSound = "none", critChannel = "Master", glowEveryMacroSpell = false, knownOnly = false, consPatch = "now", window = { x = 0, y = 0, scale = 1, headFont = "friz", textFont = "arial" }, minimap = { angle = 200, hide = false }, alerts = {} }
+    local p = { preset = "standard", enabled = true, scale = 1, iconAll = false, timerAll = false, defaultsV = DEFAULTS_V, sounds = false, critSound = "none", critChannel = "Master", glowEveryMacroSpell = false, knownOnly = false, macroScope = "character", consPatch = "now", window = { x = 0, y = 0, scale = 1, headFont = "friz", textFont = "arial" }, minimap = { angle = 200, hide = false }, alerts = {} }
     -- The raid-ready check (Ready.lua): off until the player wants it, like every alert. What it
     -- looks at, how many elixirs that count it asks for, under how many minutes a buff is "about
     -- to run out", whether a 5-man group counts, whether the main hand needs a stone (not when a

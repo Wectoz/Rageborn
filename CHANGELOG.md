@@ -2,6 +2,16 @@
 
 The release workflow takes the section for the version it builds as the release notes on GitHub and CurseForge. Write it for players.
 
+## 0.5.4
+
+**New**
+
+- **Macros: General or Character specific.** Above the macro list, **Create in** picks which of the game's two macro lists Create adds to: **General**, shared by all your characters, or **Character specific**, as before. Your profile remembers the choice.
+
+**Fixes**
+
+- **Create no longer says the macro list is full when it isn't.** It took 18 character macros as the limit without asking the game, which allows more (30 on current clients). It now asks the game for the real size, and when the list really is full it says how many you have, and that you can delete one or create it in the other list.
+
 ## 0.5.3
 
 **New**

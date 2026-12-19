@@ -3,9 +3,10 @@ local inCombat, unknown, mine, made, offHand, bags, mainHand = false, nil, {}, n
 local ITEMS = { [10] = { "Worn Buckler", "INVTYPE_SHIELD" }, [11] = { "Rusty Sword", "INVTYPE_WEAPON" }, [12] = { "Big Axe", "INVTYPE_2HWEAPON" } }
 InCombatLockdown = function() return inCombat end
 IsPlayerSpell = function(id) return id ~= unknown end
-GetNumMacros = function() return 3, #mine end
-GetMacroInfo = function(i) return mine[i - 120] end
-CreateMacro = function(...) made = { ... }; return 121 end
+local acct, refuse = {}, false            -- the General list; refuse: the game turns CreateMacro down
+GetNumMacros = function() return #acct, #mine end
+GetMacroInfo = function(i) if i <= 120 then return acct[i] end return mine[i - 120] end
+CreateMacro = function(...) if refuse then error("too many macros") end made = { ... }; return 121 end
 GetInventoryItemID = function(_, slot) if slot == 17 then return offHand end return mainHand end
 C_Item = { GetItemInfoInstant = function(id) return id, nil, nil, ITEMS[id][2] end,
            GetItemNameByID = function(id) return ITEMS[id][1] end }
@@ -15,12 +16,17 @@ C_Container = { GetContainerNumSlots = function(bag) return bags[bag] and #bags[
 local ns = Stub.load("Util.lua", {})
 for _, f in ipairs({"Locale.lua", "Data.lua", "Detect.lua", "Bars.lua", "Macros.lua"}) do Stub.load(f, ns) end
 local Macros, Bars, L = ns.Macros, ns.Bars, ns.L
-local function fresh() inCombat, unknown, mine, made, offHand, bags, mainHand = false, nil, {}, nil, nil, {}, nil end
-local function offered() local n = 0; for _, m in ipairs(Macros.LIST) do if not m.without then n = n + 1 end end return n end
-local function refused(key, err)
-  local ok, got = Macros.Create(key)
-  assert(ok == false and got == err, tostring(got)); assert(made == nil, "a macro was created")
+local function fresh()
+  inCombat, unknown, mine, made, offHand, bags, mainHand = false, nil, {}, nil, nil, {}, nil
+  acct, refuse, Constants, MAX_CHARACTER_MACROS, MAX_ACCOUNT_MACROS = { "a", "b", "c" }, false, nil, nil, nil
 end
+local function offered() local n = 0; for _, m in ipairs(Macros.LIST) do if not m.without then n = n + 1 end end return n end
+local function refused(key, err, scope)
+  local ok, got, have, max = Macros.Create(key, scope)
+  assert(ok == false and got == err, tostring(got)); assert(made == nil, "a macro was created")
+  return have, max
+end
+local function fill(list, n) for i = 1, n do list[i] = "m" .. i end end
 
 return {
 {"every body is at most 255 characters and every name fits the game's 16", function()
@@ -51,7 +57,8 @@ return {
     assert(rawget(L, "MACRO_" .. m.key), m.key)
     for _, s in ipairs(m.requires) do assert(Macros.SPELLS[s], m.key .. " " .. s) end
   end
-  for _, k in ipairs({"ERR_IN_COMBAT", "ERR_MACROS_FULL", "ERR_MACRO_EXISTS", "ERR_NO_MACRO", "MACRO_NEEDS_SHIELD"}) do
+  for _, k in ipairs({"ERR_IN_COMBAT", "ERR_MACROS_FULL", "ERR_ACCOUNT_MACROS_FULL", "MACRO_ADDED_account", "MACRO_ADDED_character",
+                     "MACRO_EXISTS_account", "MACRO_EXISTS_character", "MACRO_SCOPE_account", "MACRO_SCOPE_character", "ERR_MACRO_EXISTS", "ERR_NO_MACRO", "MACRO_NEEDS_SHIELD"}) do
     assert(rawget(L, k), k)
   end end},
 {"Available hides macros with an unknown spell", function()
@@ -104,10 +111,33 @@ return {
 {"a lower rank is enough", function()
   fresh(); assert(#Macros.Available(function(id) return id == 6673 or id == 2687 end) == 1) end},
 {"Create refuses in combat", function() fresh(); inCombat = true; refused("rageShout", "ERR_IN_COMBAT") end},
-{"Create refuses when the character list is full", function()
-  fresh(); for i = 1, 18 do mine[i] = "m" .. i end; refused("rageShout", "ERR_MACROS_FULL") end},
-{"Create refuses a duplicate name", function()
-  fresh(); mine = { "x", "RB Rage Shout" }; refused("rageShout", "ERR_MACRO_EXISTS") end},
+{"Create refuses when the character list is full, at the size the client gives, and says the count", function()
+  fresh(); Constants = { MacroConsts = { MAX_ACCOUNT_MACROS = 120, MAX_CHARACTER_MACROS = 30 } }
+  fill(mine, 30); local have, max = refused("rageShout", "ERR_MACROS_FULL"); assert(have == 30 and max == 30)
+  fresh(); MAX_CHARACTER_MACROS = 18; fill(mine, 18); refused("rageShout", "ERR_MACROS_FULL") end},
+{"18 character macros is not full on a client that allows 30 (the bug: an old guess of 18)", function()
+  fresh(); Constants = { MacroConsts = { MAX_ACCOUNT_MACROS = 120, MAX_CHARACTER_MACROS = 30 } }
+  fill(mine, 18); assert(Macros.Create("rageShout") == true and made[4] == true)
+  -- a client that names no size: Create asks the game instead of guessing
+  fresh(); fill(mine, 25); assert(Macros.Create("rageShout") == true)
+  fresh(); fill(mine, 25); refuse = true; local have, max = refused("rageShout", "ERR_MACROS_FULL"); assert(have == 25 and max == nil)
+  fresh(); fill(mine, 3); refuse = true; refused("rageShout", "ERR_NO_MACRO") end},
+{"Create puts the macro in General when asked, or when the profile says so", function()
+  fresh(); assert(Macros.Create("rageShout", "account") == true and made[1] == "RB Rage Shout" and made[4] == false)
+  local keep = ns.DB; ns.DB = { Profile = function() return { macroScope = "account" } end }
+  fresh(); assert(Macros.Scope() == "account" and Macros.Create("rageShout") == true and made[4] == false)
+  ns.DB = { Profile = function() return { macroScope = "bogus" } end }
+  fresh(); assert(Macros.Scope() == "character" and Macros.Create("rageShout") == true and made[4] == true)
+  ns.DB = keep
+  fresh(); Constants = { MacroConsts = { MAX_ACCOUNT_MACROS = 120, MAX_CHARACTER_MACROS = 30 } }
+  fill(acct, 120); local have, max = refused("rageShout", "ERR_ACCOUNT_MACROS_FULL", "account"); assert(have == 120 and max == 120)
+  assert(Macros.Create("rageShout", "character") == true) end},
+{"Create refuses a duplicate name in either list, and Exists says which", function()
+  fresh(); mine = { "x", "RB Rage Shout" }; refused("rageShout", "ERR_MACRO_EXISTS"); refused("rageShout", "ERR_MACRO_EXISTS", "account")
+  assert(Macros.Exists(Macros.BY_KEY.rageShout) == "character")
+  fresh(); acct[2] = "RB Rage Shout"; refused("rageShout", "ERR_MACRO_EXISTS")
+  assert(Macros.Exists(Macros.BY_KEY.rageShout) == "account")
+  fresh(); assert(Macros.Exists(Macros.BY_KEY.rageShout) == nil) end},
 {"Create refuses an unknown key", function() fresh(); refused("nope", "ERR_NO_MACRO"); refused(nil, "ERR_NO_MACRO") end},
 {"Create refuses when the macro list can't be read", function()
   fresh(); local keep = GetNumMacros; GetNumMacros = nil; refused("rageShout", "ERR_NO_MACRO"); GetNumMacros = keep end},
