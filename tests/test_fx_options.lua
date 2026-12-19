@@ -21,17 +21,24 @@ O.UI.Wheel = { SetupColorPickerAndShow = function(_, info) wheel = info end,
                IsShown = function() return false end, Hide = function() end, Cancel = function() end }
 RagebornDB = nil; DB:Init("Bob-Realm")
 
--- the last tick box and the last colour chip made with these labels: the button glow's own
+local shown = dofile("tests/layout.lua").shown
+local function glowTab(key)
+  O:Select("alert", key)
+  for _, w in ipairs(made) do
+    if shown(w) and rawget(w, "text") and w.text.calls.SetText[1] == "Button glow" then w.scripts.OnClick(); return end
+  end
+  error(key)
+end
 local function glowTint()
   local found
   for _, w in ipairs(made) do
-    if rawget(w, "tick") and w.text.calls.SetText[1] == ns.L.OPT_TINT then found = w end
+    if shown(w) and rawget(w, "tick") and w.text.calls.SetText[1] == ns.L.OPT_TINT then found = w end
   end
   return found
 end
 local function glowSwatch()
   local found
-  for _, w in ipairs(made) do if rawget(w, "onOpen") then found = w end end
+  for _, w in ipairs(made) do if shown(w) and rawget(w, "onOpen") then found = w end end
   return found
 end
 -- the glow on the alert page's sample button, and the textures it drew
@@ -45,25 +52,25 @@ end
 
 return {
 {"the glow list offers the four plain styles and every effect by name", function()
-  O:Open(); O:Select("alert", "execute")
+  O:Open(); glowTab("execute")
   local labels = {}
   for _, k in ipairs(ns.Glow.STYLES) do labels[#labels + 1] = ns.L["GLOW_" .. k] end
   assert(#labels == 4 + #ns.FxList and labels[1] == "Proc loop" and labels[5] == ns.FxList[1].label)
   for _, l in ipairs(labels) do assert(not l:find("^GLOW_"), l) end end},
 {"Tint shows for an effect only, and follows Glow being ticked", function()
   local e = DB:Alert("execute"); assert(e.glowStyle == "flames")
-  O:Select("alert", "execute"); local tint = glowTint()
+  glowTab("execute"); local tint = glowTint()
   assert(tint.shown == true and tint.on == true and tint.tick.calls.SetShown[1] == false)
   tint.scripts.OnClick(tint); assert(e.glowTint == true and tint.tick.calls.SetShown[1] == true)
-  e.glow = false; O:Refresh(); assert(tint.on == false)
-  tint.scripts.OnClick(tint); assert(e.glowTint == true)                  -- greyed out: a click does nothing
+  e.glow = false; O:Refresh(); assert(not glowTint() and tint.on == false)
+  tint.scripts.OnClick(tint); assert(e.glowTint == true)                  -- hidden: a click does nothing
   e.glow, e.glowTint = true, false
   e.glowStyle = "ants"; O:Refresh(); assert(tint.shown == false)
   O:Select("alert", "enrage"); assert(tint.shown == false)               -- a buff has no button
   e.glowStyle = "flames" end},
 {"picking a colour for an effect ticks Tint; Cancel on the wheel puts it back; a plain glow never ticks it", function()
   local e = DB:Alert("execute"); e.glowTint = false
-  O:Select("alert", "execute"); local chip = glowSwatch()
+  glowTab("execute"); local chip = glowSwatch()
   chip.scripts.OnClick(chip); wheel.swatchFunc()
   assert(e.glowTint == true and e.glowColor.g == 0.4)
   wheel.cancelFunc(); assert(e.glowTint == false and e.glowColor.g ~= 0.4)
@@ -74,20 +81,20 @@ return {
   local o, e, r = DB:Alert("overpower"), DB:Alert("execute"), DB:Alert("shieldWall")
   e.glowTint, e.glowStyle, r.glowStyle = false, "flames", "procLoop"
   o.glowColor.r, o.glowColor.g, o.glowColor.b = 0.1, 0.2, 0.9
-  O:Select("alert", "overpower")
+  glowTab("overpower")
   local asked; O.Ask = function(_, _, fn) asked = fn end
   for _, w in ipairs(made) do
-    if w.kind == "Button" and w.scripts.OnClick and rawget(w, "text") and w.text.calls.SetText and w.text.calls.SetText[1] == ns.L.OPT_GLOW_COLOUR_ALL then w.scripts.OnClick(w) end
+    if shown(w) and w.kind == "Button" and w.scripts.OnClick and rawget(w, "text") and w.text.calls.SetText and w.text.calls.SetText[1] == ns.L.OPT_GLOW_COLOUR_ALL then w.scripts.OnClick(w) end
   end
   assert(asked and e.glowTint == false); asked()
   assert(e.glowColor.b == 0.9 and e.glowTint == true and r.glowColor.b == 0.9 and r.glowTint == false)
   e.glowTint = false end},
 {"Colour to all answered after the profile was switched writes nothing", function()
   local o = DB:Alert("overpower"); o.glowColor.r, o.glowColor.g, o.glowColor.b = 0.1, 0.2, 0.9
-  O:Select("alert", "overpower")
+  glowTab("overpower")
   local asked; O.Ask = function(_, _, fn) asked = fn end
   for _, w in ipairs(made) do
-    if w.kind == "Button" and w.scripts.OnClick and rawget(w, "text") and w.text.calls.SetText and w.text.calls.SetText[1] == ns.L.OPT_GLOW_COLOUR_ALL then w.scripts.OnClick(w) end
+    if shown(w) and w.kind == "Button" and w.scripts.OnClick and rawget(w, "text") and w.text.calls.SetText and w.text.calls.SetText[1] == ns.L.OPT_GLOW_COLOUR_ALL then w.scripts.OnClick(w) end
   end
   assert(asked and DB:Create("Other") and DB:Use("Other"))
   local before = DB:Alert("execute").glowColor.b; assert(before ~= 0.9)
@@ -99,8 +106,8 @@ return {
   local e, o = DB:Alert("execute"), DB:Alert("overpower")
   e.glowStyle, e.glowTint, o.glowStyle, o.glowTint = "flames", false, "pulse", false
   e.glowColor.g, o.glowColor.g = 0.9, 0.8
-  O:Select("alert", "execute"); local chip = glowSwatch()
-  chip.scripts.OnClick(chip); O:Select("alert", "overpower"); wheel.swatchFunc()
+  glowTab("execute"); local chip = glowSwatch()
+  chip.scripts.OnClick(chip); glowTab("overpower"); wheel.swatchFunc()
   assert(e.glowColor.g == 0.4 and e.glowTint == true and o.glowColor.g == 0.8 and o.glowTint == false)
   wheel.cancelFunc(); assert(e.glowColor.g == 0.9 and e.glowTint == false and o.glowColor.g == 0.8)
   -- and after a switch of profile it does not reach into the new one
@@ -109,7 +116,7 @@ return {
   DB:Use("Bob-Realm"); o.glowStyle = "riposte" end},
 {"the sample button plays the effect, in its own colours or tinted as the page says", function()
   local e = DB:Alert("execute"); e.glow, e.glowTint, e.glowStyle = true, false, "flames"
-  O:Select("alert", "execute")
+  glowTab("execute")
   local glow = sampleGlow(); assert(glow and glow.shown == true)
   local fx = ns.FxList[1]; assert(fx.key == "flames")
   assert(math.abs(glow.calls.SetSize[1] - 36 * fx.size) < 0.001)

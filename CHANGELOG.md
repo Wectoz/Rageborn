@@ -2,6 +2,17 @@
 
 The release workflow takes the section for the version it builds as the release notes on GitHub and CurseForge. Write it for players.
 
+## Unreleased
+
+**Better**
+
+- **See an alert as soon as you open `/rb`.** General shows one of your alerts around a warrior and says how many you have on. Edit alert takes you straight to the one you see. A new character still starts with every alert off. With none on, **Use Standard alerts** asks first and keeps your designs, sizes and places.
+- **Try them together or one at a time.** On General, Alerts has Enable Rageborn, Size of all alerts, Move alerts and Play Rageborn sounds. **Test all at once** shows every enabled alert together. **Dummy run** plays them one by one, as a fight would. For just one, open its page and press **Test this alert**. It repeats while you make changes, until you press Stop test.
+- **General → More settings** has the switches for icons and timers on every alert, the critical hit sound, Play and its sound channel, matching every spell in a macro, the minimap button and both window fonts. Window size stays on the title bar. **Reset current profile** is on Profiles only.
+- **An alert's preview stays put** as you change tabs. **Basics** has Change design, Alert size, sound and Play, Only in combat, the stance hint and the alert's own threshold where it has one. If sounds are off you can still hear a sample and turn them on from here. Enable this alert, Move this alert and Test this alert stay in reach across the tabs.
+- **Appearance** has Show on screen, Colour, Tint or Grey, Brighten, Opacity, Spread, Position, Sides, Icon, Name, Timer, Pulse, Fade and Reset position. You only see what applies. **Button glow** has the switch, style, colour, Tint and opacity for the action button, a sample and the two buttons to use its colour or opacity for all glows.
+- **Off** beside an alert tells you it's switched off. A grey name and icon still mean you haven't learned the spell. Fold **Library** away for a longer alert list, or open it for Gallery, Macros, Consumables, Enchanting and Trinkets. Gallery lets you look around without changing anything. To use a design, choose Change design on the alert. **Only spells I know** above the alerts filters Macros too. Raid ready and Profiles are always below Library.
+
 ## 0.5.1
 
 **New**

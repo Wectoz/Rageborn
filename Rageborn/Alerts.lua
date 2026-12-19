@@ -143,8 +143,8 @@ local function apply(a)
         a.bodies[bodyKey] = b
     end
     for _, other in pairs(a.bodies) do other.body:SetShown(other == b) end
-    a.body, a.style, a.opacity = b.body, b.style, a.fixedStyle and 1 or opt.opacity or 1
-    a.fadeOut = opt.fadeOut == true and not a.fixedStyle    -- gallery tiles stay at full strength
+    a.body, a.style, a.opacity = b.body, b.style, (a.fixedStyle or a.example) and 1 or opt.opacity or 1
+    a.fadeOut = opt.fadeOut == true and not (a.fixedStyle or a.example)    -- tiles and fallback examples stay at full strength
     a.pulse = opt.pulse ~= false
 
     if not a.preview then
@@ -499,9 +499,10 @@ function Alerts:Preview(key, parent, style)
 end
 
 -- Makes a preview show another alert.
-function Alerts:Retarget(frame, key)
+function Alerts:Retarget(frame, key, example)
     local a = frame.alert
-    if a.key == key then return end
+    if a.key == key and a.example == example then return end
+    a.example = example      -- General can illustrate an otherwise invisible design
     a.key, a.since = key, nil       -- its 10 s loop starts over: no half-faded first look
     a.info = previewInfo(key)
     apply(a)

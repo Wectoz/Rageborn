@@ -5,6 +5,7 @@
 -- WIDTHS.lua: how wide each letter of the two stand-in fonts is (ui_mock.py writes it).
 -- PAGE: general, alert, gallery, picker, ready, macros, consumables, enchanting, trinkets, profiles.
 -- STATE: "said" shows a status line, "open" opens the first dropdown, "scrolled" scrolls a list,
+-- "tab:alerts|more" on General, "tab:basics|look|glow" on alerts, "library:open", "empty".
 -- "wheel" opens the colour wheel from the page's first swatch.
 dofile("tests/stub.lua")
 local Layout = dofile("tests/layout.lua")
@@ -155,7 +156,7 @@ local SPELLS = { [20034] = "Enchant Weapon - Crusader", [23799] = "Enchant Weapo
 GetSpellInfo = function(id) return SPELLS[id] end
 
 local ns = Stub.load("Util.lua", {})
-for _, f in ipairs({ "Locale.lua", "Data.lua", "Database.lua", "ArtList.lua", "PaintedList.lua", "SigilList.lua", "Styles.lua",
+for _, f in ipairs({ "Locale.lua", "Data.lua", "Database.lua", "ArtList.lua", "PaintedList.lua", "SigilList.lua", "FxList.lua", "Styles.lua",
                      "Sounds.lua", "Engine.lua", "Alerts.lua", "Glow.lua", "Mover.lua", "Macros.lua", "Consumables.lua", "Trinkets.lua", "ReadyData.lua", "Ready.lua", "Options.lua" }) do
     Stub.load(f, ns)
 end
@@ -178,7 +179,7 @@ end
 pcall(function() ns.Alerts:Start() end)
 RagebornDB = nil
 ns.DB:Init("Bob-Realm")
-ns.DB:ApplyPreset("standard")
+if not ("," .. STATE .. ","):find(",empty,", 1, true) then ns.DB:ApplyPreset("standard") end
 pcall(function() ns.Engine:Reset() end)
 
 ----------------------------------------------------------------------
@@ -209,7 +210,17 @@ local function labelOf(w)
 end
 
 for state in STATE:gmatch("[^,]+") do
-    if state == "said" then
+    local tab = state:match("^tab:(.+)$")
+    if tab then
+        local tabs = { alerts = ns.L.OPT_ALERTS, more = ns.L.OPT_MORE, basics = ns.L.OPT_BASICS,
+                       look = ns.L.OPT_APPEARANCE, glow = ns.L.OPT_GLOW_HEAD }
+        state = "click:" .. assert(tabs[tab], tab)
+    end
+    if state == "library:open" then
+        for _, w in ipairs(frames) do
+            if rawget(w, "page") == "gallery" and not shown(w) then RagebornOptions.library.scripts.OnClick() end
+        end
+    elseif state == "said" then
         -- the status line of the page: any button that reports does (Test is harmless)
         for _, w in ipairs(frames) do
             if shown(w) and w.kind == "Button" and labelOf(w) == ns.L.OPT_PROFILE_EXPORT then w.scripts.OnClick(w) end
@@ -251,6 +262,9 @@ end
 ----------------------------------------------------------------------
 -- The drawing list
 ----------------------------------------------------------------------
+-- Draw a point in the preview loop, including the spell icon and timer.
+ns.Alerts:Update(0, 0)
+ns.Alerts:Update(3, 0.02)
 local win = RagebornOptions
 local wl, _, _, wt = Layout.rect(win)
 local STRATA = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8 }
@@ -371,6 +385,11 @@ for _, r in ipairs(regions) do
                 else item.file = tostring(paint[2]) end
                 local tc = r.calls.SetTexCoord
                 if tc and #tc == 4 then item.coords = { tc[1], tc[2], tc[3], tc[4] } end
+                -- One cell of an animated glow, as the client would show it mid-loop.
+                if item.file and item.file:find("Media\\Fx\\", 1, true) then
+                    local cols, rows = ns.FxList.COLS, ns.FxList.ROWS
+                    item.coords = { 2 / cols, 3 / cols, 1 / rows, 2 / rows }
+                end
                 local g = rawget(r, "gradient")
                 if g then item.gradient = { g[1], { g[2].r, g[2].g, g[2].b, g[2].a }, { g[3].r, g[3].g, g[3].b, g[3].a } } end
                 local own = r.calls.SetAlpha
@@ -411,8 +430,7 @@ for _, item in ipairs(list) do item.key = nil; io.write(json(item), "\n") end
 
 -- controls that overlap or leave the window: a list for the eye, on stderr
 local function report()
-    local _, looked = Layout.blocked(frames)
-    local blocked = Layout.blocked(frames)
+    local blocked, looked = Layout.blocked(frames)
     io.stderr:write(("%s: %d controls, %d covered\n"):format(PAGE, looked, #blocked))
     for _, line in ipairs(blocked) do io.stderr:write("  covered: " .. line .. "\n") end
 end

@@ -37,6 +37,7 @@ function Stub.widget()
             if method == "SetParent" then w.parent = (...) end      -- as tests' own CreateFrame notes a parent
             if method:match("^Create") then
                 local made = Stub.widget()
+                made.parent = w
                 if Stub.regions then Stub.regions[#Stub.regions + 1] = made end    -- a test that wants them sets the list
                 return made
             end
