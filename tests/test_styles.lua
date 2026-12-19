@@ -213,8 +213,23 @@ return {
   assert(class[7549744] == "DEMONHUNTER" and class[7549806] == "DEMONHUNTER")    -- Voidfall, Moment of Craving
   end},
 {"the newer pieces drawn above the character are not sided; the others are", function()
-  for _, file in ipairs({ 4699057, 6160020, 7549806 }) do assert(Styles.Get("art" .. file).sides == false, file) end
-  for _, file in ipairs({ 4699056, 6160021, 7549744 }) do assert(Styles.Get("art" .. file).sides == true, file) end end},
+  for _, file in ipairs({ 4699057, 6160020 }) do assert(Styles.Get("art" .. file).sides == false, file) end
+  for _, file in ipairs({ 4699056, 6160021 }) do assert(Styles.Get("art" .. file).sides == true, file) end end},
+{"a piece Forever's files lack is never offered, though the client says its file loads", function()
+  -- the client answers yes to a file ID it does not have and then draws a plain block of colour
+  assert(not missing[7549744] and not missing[7549806])          -- this fake client says yes too
+  for _, file in ipairs({ 7549744, 7549806 }) do
+    assert(ns.ART_ABSENT[file], file)
+    assert(Styles.FileExists(file) == false, file)
+    assert(Styles.Get("art" .. file) == nil and Styles.Resolve("art" .. file) == "ring", file)
+  end
+  for _, d in ipairs(Styles.List(nil, "game")) do assert(not ns.ART_ABSENT[d.file], d.label) end
+  for _, d in ipairs(Styles.List("overpower", "game")) do assert(d.class ~= "DEMONHUNTER", d.label) end end},
+{"every piece marked absent is on the art list, and no alert's own piece is one", function()
+  local listed = {}
+  for _, a in ipairs(ns.ART) do listed[a[1]] = true end
+  for file in pairs(ns.ART_ABSENT) do assert(listed[file], file) end
+  for key, file in pairs(Styles.OWN_ART) do assert(not ns.ART_ABSENT[file], key) end end},
 {"painted art is registered from the list", function()
   assert(#ns.PAINTED >= 21)
   for _, p in ipairs(ns.PAINTED) do

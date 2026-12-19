@@ -113,6 +113,18 @@ local function atLogin()
         t:SetTexture(nil)
     end
     log(("overlay art: %d of %d load; missing: %s"):format(found, #ART_IDS, table.concat(missing, ",")))
+    -- What the client answers for a file it has, one Forever's files lack and one no game has.
+    -- 0.5.0 drew the lacking ones as plain blocks, so "load" above cannot be trusted: these
+    -- lines are to find an answer that can.
+    for _, id in ipairs({ 449493, 7549744, 999999999 }) do
+        local ok, res = pcall(t.SetTexture, t, id)
+        local _, shown = pcall(t.GetTexture, t)
+        local _, w, h = pcall(t.GetSize, t)
+        local _, fid = pcall(function() return t:GetTextureFileID() end)
+        log(("art file %d: SetTexture %s %s, GetTexture %s, GetTextureFileID %s, size %s x %s"):format(
+            id, tostring(ok), tostring(res), tostring(shown), tostring(fid), tostring(w), tostring(h)))
+        t:SetTexture(nil)
+    end
 end
 
 local frame = CreateFrame("Frame")

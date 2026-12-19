@@ -66,10 +66,12 @@ function Styles.Register(def)
     byKey[def.key] = def
 end
 
--- Whether the client has a file (remembered).
+-- Whether the client has a file (remembered). A game piece known to be missing from Forever's
+-- files (ArtList.lua) is never asked about: the client says yes to it and draws a plain block.
 local probe, exists = nil, {}
 function Styles.FileExists(file)
     if exists[file] ~= nil then return exists[file] end
+    if (ns.ART_ABSENT or {})[file] then exists[file] = false return false end
     if not probe then
         probe = CreateFrame("Frame")
         probe:Hide()

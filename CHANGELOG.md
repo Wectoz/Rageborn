@@ -2,6 +2,12 @@
 
 The release workflow takes the section for the version it builds as the release notes on GitHub and CurseForge. Write it for players.
 
+## 0.5.1
+
+**Fixes**
+
+- **Game art that was only a block of colour.** The Gallery offered two pieces under Demon Hunter, Voidfall and Moment of Craving, that Forever's game files do not have, and the game drew them as a plain block of colour. They are no longer offered. An alert that was set to one of them is drawn as a ring until you pick another design.
+
 ## 0.5.0
 
 The biggest update so far. One thing changes by itself: action buttons whose glow you never changed now wear an animated effect while their proc is up.
