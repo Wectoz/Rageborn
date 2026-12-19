@@ -773,6 +773,8 @@ local function BuildAlert()
     end
     local colourAll = when(Button(p, 636, 380, 98, L.OPT_GLOW_COLOUR_ALL, toAll(L.OPT_GLOW_COLOUR_ASK, function(a, mine)
         a.glowColor.r, a.glowColor.g, a.glowColor.b = mine.glowColor.r, mine.glowColor.g, mine.glowColor.b
+        -- an effect shows the colour only with Tint: asked for on every button, it is ticked on each
+        if ns.Glow and ns.Glow.IsEffect(a.glowStyle) then a.glowTint = true end
     end)), hasButton)
     local opacityAll = when(Button(p, 742, 380, 98, L.OPT_GLOW_OPACITY_ALL, toAll(L.OPT_GLOW_OPACITY_ASK, function(a, mine)
         a.glowOpacity = mine.glowOpacity

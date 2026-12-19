@@ -77,10 +77,10 @@ local OLD15 = {
 }
 local GLOW_GOLD = { 1, 0.85, 0.3 }      -- what every glow once was (repair)
 -- The animated effect a spell's button wears by default (FxList.lua): Execute is on fire,
--- Overpower and Thunder Clap crackle, Revenge and Shield Block are steel, Victory Rush and
--- Rend bleed, the shouts shout, and rage about to spill smoulders. An alert not named here,
--- and every alert on a build without the effect, keeps the proc loop.
-local GLOW_FX = { execute = "flames", overpower = "storm", clapPull = "storm", thunderClap = "storm",
+-- Overpower is two cuts, Thunder Clap crackles, Revenge and Shield Block are steel, Victory
+-- Rush and Rend bleed, the shouts shout, and rage about to spill smoulders. An alert not named
+-- here, and every alert on a build without the effect, keeps the proc loop.
+local GLOW_FX = { execute = "flames", overpower = "slash", clapPull = "storm", thunderClap = "storm",
                   revenge = "steel", shieldBlock = "steel", victoryRush = "blood", rend = "blood",
                   battleShout = "warcry", demoPull = "warcry", demoShout = "warcry", rageDump = "embers" }
 local GLOW_FX_V = 1         -- the newest "once" step for the effects in repair
@@ -376,8 +376,19 @@ local function repair(name)
     -- effects came after version 16's look and have nothing to do with it.)
     local fxV = db.profiles[name].glowFx
     if type(saved) == "table" and (type(fxV) ~= "number" or fxV < GLOW_FX_V) then
-        for _, a in pairs(saved) do
-            if type(a) == "table" and a.glowStyle == "procLoop" then a.glowStyle = nil end       -- the merge below fills in the new default
+        for key, a in pairs(saved) do
+            local def = Data.BY_KEY[key]
+            if type(a) == "table" and def and a.glowStyle == "procLoop" then
+                a.glowStyle = nil       -- the merge below fills in the new default
+                -- A colour the player gave the glow must still show: the effect wears it (Tint).
+                -- A glow still in its spell's own colour gets the effect in the effect's colours.
+                local c, rc = a.glowColor, role(def)
+                if glowStyle(key) ~= "procLoop" and a.glowTint == nil and type(c) == "table"
+                    and type(c.r) == "number" and type(c.g) == "number" and type(c.b) == "number"
+                    and math.abs(c.r - rc[1]) + math.abs(c.g - rc[2]) + math.abs(c.b - rc[3]) > 0.01 then
+                    a.glowTint = true
+                end
+            end
         end
     end
     db.profiles[name].glowFx = math.max(GLOW_FX_V, type(fxV) == "number" and fxV or 0)

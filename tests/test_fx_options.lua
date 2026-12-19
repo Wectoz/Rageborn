@@ -70,6 +70,18 @@ return {
   e.glowStyle = "pulse"; O:Refresh()
   chip.scripts.OnClick(chip); wheel.swatchFunc(); assert(e.glowTint == false and e.glowColor.g == 0.4)
   e.glowStyle = "flames" end},
+{"Colour to all puts the colour on every button: an effect is tinted with it, a plain glow just takes it", function()
+  local o, e, r = DB:Alert("overpower"), DB:Alert("execute"), DB:Alert("racial")
+  e.glowTint, e.glowStyle, r.glowStyle = false, "flames", "procLoop"
+  o.glowColor.r, o.glowColor.g, o.glowColor.b = 0.1, 0.2, 0.9
+  O:Select("alert", "overpower")
+  local asked; StaticPopup_Show = function(_, _, _, fn) asked = fn end
+  for _, w in ipairs(made) do
+    if w.kind == "Button" and w.scripts.OnClick and rawget(w, "text") and w.text.calls.SetText and w.text.calls.SetText[1] == ns.L.OPT_GLOW_COLOUR_ALL then w.scripts.OnClick(w) end
+  end
+  assert(asked and e.glowTint == false); asked()
+  assert(e.glowColor.b == 0.9 and e.glowTint == true and r.glowColor.b == 0.9 and r.glowTint == false)
+  e.glowTint = false end},
 {"the sample button plays the effect, in its own colours or tinted as the page says", function()
   local e = DB:Alert("execute"); e.glow, e.glowTint, e.glowStyle = true, false, "flames"
   O:Select("alert", "execute")

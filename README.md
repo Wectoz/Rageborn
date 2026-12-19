@@ -44,7 +44,7 @@ You only see alerts for abilities your character actually has.
 
 ![Gem sockets for stacks](docs/showcase/04-stacks.png)
 
-**Button glow.** The matching button on your bars glows while an alert is up. It works on macros as well, as long as the macro casts the spell. Four glow styles, and six animated effects: Execute's button burns in execute range, Overpower crackles with lightning, Victory Rush drips blood. Pick another per spell, or go back to a plain glow. Each spell's glow starts in a colour that fits its icon; change the colour and opacity per spell, or copy one to all of them. An effect keeps its own colours until you tick Tint.
+**Button glow.** The matching button on your bars glows while an alert is up. It works on macros as well, as long as the macro casts the spell. Four glow styles, and seven animated effects: Execute's button burns in execute range, two slashes cut across Overpower, Victory Rush drips blood. Pick another per spell, or go back to a plain glow. Each spell's glow starts in a colour that fits its icon; change the colour and opacity per spell, or copy one to all of them. An effect keeps its own colours until you tick Tint.
 
 **Sounds.** Off by default. If you want them, each alert can play one, and there's a separate sound for crits. The list has around a hundred to choose from, including spell sounds from every class, with a few that suit a warrior's crit starred at the top. The game has no volume setting for a single sound, so you pick which of its volume sliders the crit sound follows.
 

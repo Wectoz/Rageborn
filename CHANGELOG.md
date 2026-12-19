@@ -4,8 +4,8 @@ The release workflow takes the section for the version it builds as the release 
 
 ## 0.4.3
 
-- Animated effects on your action buttons. While a proc is up, its button can now burn, bleed or crackle instead of only glowing: Flames, Embers, Storm, Blood, War cry and Steel join the four glow styles in each alert's Button glow list.
-- Execute's button is on fire in execute range. Overpower and Thunder Clap crackle with lightning, Revenge and Shield Block are steel, Victory Rush and Rend bleed, the shouts send out a war cry, and the rage dump smoulders. A button glow you already changed stays as you set it.
+- Animated effects on your action buttons. While a proc is up, its button can now burn, bleed or crackle instead of only glowing: Flames, Embers, Storm, Blood, War cry, Steel and Slash join the four glow styles in each alert's Button glow list.
+- Execute's button is on fire in execute range. Overpower is cut by two slashes, Thunder Clap crackles with lightning, Revenge and Shield Block are steel, Victory Rush and Rend bleed, the shouts send out a war cry, and the rage dump smoulders. A button glow you already changed stays as you set it.
 - An effect comes in its own colours. Tick Tint next to the glow colour, or pick a colour, to have it in yours.
 
 ## 0.4.2

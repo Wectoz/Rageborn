@@ -300,35 +300,40 @@ def blood(n):
     return frames
 
 
-# ---------------------------------------------------------------- war cry: a shout goes out
+# ---------------------------------------------------------------- war cry: a shout bursts out
 def warcry(n):
-    cx, cy, half = 64.0, 80.0, 34.0
+    cx, cy, half = 64.0, 64.0, 31.0
     sd = sd_box(cx, cy, half, 6.0)
-    # the shout leaves the button's top: arcs of a circle centred low in the button, opening upwards
-    ox, oy = cx, cy + 6.0
-    dist = np.hypot(X - ox, Y - oy)
-    ang = np.arctan2(X - ox, -(Y - oy))                           # 0 straight up, positive to the right
-    fan = smooth(1.02, 0.62, np.abs(ang))                         # a cone of some 50 degrees each way
-    rough = Noise(51, 24, 6)
-    first = half + 8.0                                            # the first wave stands just clear of the top edge
+    ang = np.arctan2(Y - cy, X - cx)
+    turn = (ang / TAU + 0.5)
+    # the burst reaches far above, below and from the corners, and stays short at the sides,
+    # where the neighbouring buttons are
+    reach_by = 1.0 - 0.42 * np.abs(np.cos(ang)) ** 2
+    rays = [Noise(51 + k, 90, 1) for k in range(3)]                # which directions carry a ray: thin, many, uneven
+    longs = [Noise(61 + k, 30, 1) for k in range(3)]               # and how far each of them flies
+    outside = smooth(-0.5, 1.5, sd)
     frames = np.zeros((n, CELL, CELL, 4), dtype=np.float32)
     for i in range(n):
         t = i / n
         level = np.zeros((N, N), dtype=np.float32)
-        for k in range(3):                                           # three waves a loop, one behind the other
+        beat = 0.0
+        for k in range(3):                                           # three shouts a loop, each with its own rays
             p = (t + k / 3) % 1.0
-            reach = first + 26.0 * p ** 0.85
-            width = 1.9 + 2.2 * p
-            torn = 0.72 + 0.45 * rough((ang / TAU + 0.5) * 24, p * 6 + k)
-            wave = np.exp(-((dist - reach) / width) ** 2) * (1 - p) ** 0.8 * smooth(0.0, 0.12, p) * torn * 1.25
-            wake = np.exp(-(np.maximum(reach - dist, 0) / (3 + 5 * p)) ** 2) * (dist < reach) * (1 - p) ** 2 * 0.30
-            level = np.maximum(level, np.maximum(wave, wake) * fan * smooth(-0.5, 2.0, sd))
-        # the rim swells with each shout
-        beat = 0.5 + 0.5 * np.cos(TAU * t * 3)
-        rim = np.exp(-((sd - 0.5) / (1.3 + 0.8 * beat)) ** 2) * (0.45 + 0.4 * beat) * (0.55 + 0.45 * smooth(cy + half, cy - half, Y))
+            far = reach_by * (0.5 + 0.5 * longs[k](turn * 30 + k * 3.1, 0 * turn))
+            head = 2.0 + 27.0 * p ** 0.7 * far
+            length = (15.0 * (1 - p) ** 0.6 + 3.0) * far
+            ray = smooth(0.58, 0.68, rays[k](turn * 90 + k * 7.3, 0 * turn))
+            # a streak: sharp and bright at its head, thinning out behind
+            streak = smooth(head - length, head - 0.5, sd) ** 0.9 * smooth(head + 1.0, head - 0.4, sd)
+            front = np.exp(-((sd - (2.0 + 25.0 * p ** 0.7 * reach_by)) / 1.0) ** 2) * 0.16      # a faint shock front behind the rays
+            power = (1 - p) ** 0.8 * smooth(0.0, 0.07, p)
+            level = np.maximum(level, np.maximum(streak * ray, front) * power * outside)
+            beat = max(beat, (1 - p) ** 3 * smooth(0.0, 0.07, p))       # flares over two frames, not in one
+        # the rim flares with each shout
+        rim = np.exp(-((sd - 0.5) / (1.3 + 1.0 * beat)) ** 2) * (0.42 + 0.5 * beat)
         level = np.clip(np.maximum(level, rim), 0, 1)
-        col = ramp(level, [(0.0, (0.85, 0.36, 0.05)), (0.5, (1.0, 0.66, 0.2)), (0.85, (1.0, 0.88, 0.55)), (1.0, (1.0, 0.97, 0.85))])
-        frames[i] = down(col, smooth(0.03, 0.75, level) * WIN)
+        col = ramp(level, [(0.0, (0.80, 0.22, 0.03)), (0.45, (1.0, 0.55, 0.12)), (0.8, (1.0, 0.84, 0.48)), (1.0, (1.0, 0.97, 0.85))])
+        frames[i] = down(col, smooth(0.03, 0.7, level) * WIN)
     return frames
 
 
@@ -344,40 +349,98 @@ def steel(n):
     rng = np.random.default_rng(62)
     sparks = [(rng.uniform(-0.5, 0.9), rng.uniform(-2.2, -0.6), rng.uniform(0.03, 0.12)) for _ in range(7)]      # from the top right corner
     frames = np.zeros((n, CELL, CELL, 4), dtype=np.float32)
-    kx, ky = cx + half - 3.0, cy - half + 3.0                      # where the glint flares
+    # (when the band is half way, the corner it flares at, which way it travels)
+    passes = [(0.22, (cx + half - 3.0, cy - half + 3.0), 1), (0.72, (cx - half + 3.0, cy + half - 3.0), -1)]
     for i in range(n):
         t = i / n
-        sweep = -75 + 150 * smooth(0.05, 0.6, t)                   # crosses in the first part of the loop, then rests
-        band = np.exp(-((diag - sweep) / 7.0) ** 2) * smooth(0.0, 0.08, t) * smooth(0.66, 0.5, t)
+        band = np.zeros((N, N), dtype=np.float32)
+        for mid, _, way in passes:
+            go = smooth(mid - 0.20, mid + 0.20, t)
+            band = np.maximum(band, np.exp(-((diag - way * (-75 + 150 * go)) / 7.0) ** 2) * smooth(mid - 0.20, mid - 0.14, t) * smooth(mid + 0.20, mid + 0.12, t))
         shade = 0.30 + 0.16 * (-(X - cx) - (Y - cy)) / (2 * half) + grain                  # lit from the top left
         metal = np.clip(shade + ridge * 0.22 + band * 0.9, 0, 1)
         col = ramp(metal, [(0.0, (0.16, 0.18, 0.22)), (0.45, (0.50, 0.55, 0.62)), (0.8, (0.86, 0.9, 0.95)), (1.0, (1.0, 1.0, 1.0))])
         alpha = frame * 0.94
         # a faint sheen crosses the icon with the band
-        sheen = band * smooth(0.5, -3.0, sd) * 0.20
+        sheen = band * smooth(0.5, -3.0, sd) * 0.22
         col, alpha = over(col, alpha, np.ones_like(col), sheen)
-        # the four-pointed glint at the corner as the band passes it
-        hit = np.exp(-((t - 0.40) / 0.085) ** 2)
-        dx, dy = X - kx, Y - ky
-        star = np.maximum(np.exp(-(np.abs(dx) / (1.0 + 11.0 * hit)) - (np.abs(dy) / 0.8) ** 2), np.exp(-(np.abs(dy) / (1.0 + 11.0 * hit)) - (np.abs(dx) / 0.8) ** 2))
-        star = np.clip(star * 1.3 + np.exp(-(dx * dx + dy * dy) / (3 + 14 * hit)) * 0.9, 0, 1) * hit
-        col, alpha = over(col, alpha, np.ones_like(col) * np.array([1.0, 0.98, 0.92], np.float32), star)
-        # sparks struck off the corner, falling
-        for vx, vy, late in sparks:
-            life = (t - 0.36 - late) / 0.38
-            if 0 < life < 1:
-                px, py = kx + vx * 26 * life, ky + vy * 12 * life + 30 * life * life
-                tail = np.exp(-((X - px) ** 2 + (Y - py) ** 2) / 1.1) * (1 - life) ** 0.7
-                col, alpha = over(col, alpha, np.ones_like(col) * np.array([1.0, 0.82, 0.45], np.float32), np.clip(tail * 1.2, 0, 1))
+        for mid, (kx, ky), way in passes:
+            # the four-pointed glint at the corner as the band passes it
+            hit = np.exp(-((t - mid) / 0.075) ** 2)
+            dx, dy = X - kx, Y - ky
+            star = np.maximum(np.exp(-(np.abs(dx) / (1.0 + 13.0 * hit)) - (np.abs(dy) / 0.8) ** 2), np.exp(-(np.abs(dy) / (1.0 + 13.0 * hit)) - (np.abs(dx) / 0.8) ** 2))
+            star = np.clip(star * 1.3 + np.exp(-(dx * dx + dy * dy) / (3 + 16 * hit)) * 0.9, 0, 1) * hit
+            col, alpha = over(col, alpha, np.ones_like(col) * np.array([1.0, 0.98, 0.92], np.float32), star)
+            if way < 0:
+                continue
+            for vx, vy, late in sparks:                             # sparks struck off the top corner, falling
+                life = (t - mid + 0.04 - late) / 0.38
+                if 0 < life < 1:
+                    px, py = kx + vx * 26 * life, ky + vy * 12 * life + 30 * life * life
+                    tail = np.exp(-((X - px) ** 2 + (Y - py) ** 2) / 1.1) * (1 - life) ** 0.7
+                    col, alpha = over(col, alpha, np.ones_like(col) * np.array([1.0, 0.82, 0.45], np.float32), np.clip(tail * 1.2, 0, 1))
         frames[i] = down(col, np.clip(alpha, 0, 1) * WIN)
+    return frames
+
+
+# ---------------------------------------------------------------- slash: two cuts cross the button
+def crescent(ax, ay, bx, by, bulge, thick, u0, u1):
+    """A blade's sweep from A towards B, bowed by `bulge`, thickest in the middle and drawn
+    from share u0 to u1 of its way: the polygon between an outer and an inner arc."""
+    us = np.linspace(u0, u1, 28)
+    dx, dy = bx - ax, by - ay
+    length = np.hypot(dx, dy)
+    nx, ny = -dy / length, dx / length
+    outer, inner = [], []
+    for u in us:
+        bow = np.sin(np.pi * u)
+        px, py = ax + dx * u + nx * bulge * bow, ay + dy * u + ny * bulge * bow
+        w = thick * bow ** 0.8 * 0.5 + 0.15
+        outer.append(((px + nx * w) * SS, (py + ny * w) * SS))
+        inner.append(((px - nx * w) * SS, (py - ny * w) * SS))
+    return outer + inner[::-1]
+
+
+def slash(n):
+    cx, cy, half = 64.0, 64.0, 36.0
+    sd = sd_box(cx, cy, half)
+    reach = half + 13.0
+    # (when it lands, from, to, which way it bows)
+    cuts = [(0.06, (cx + reach, cy - reach * 0.86), (cx - reach, cy + reach * 0.86), 7.0),
+            (0.30, (cx - reach, cy - reach * 0.86), (cx + reach, cy + reach * 0.86), -7.0)]
+    frames = np.zeros((n, CELL, CELL, 4), dtype=np.float32)
+    for i in range(n):
+        t = i / n
+        core = np.zeros((N, N), dtype=np.float32)
+        glow = np.zeros((N, N), dtype=np.float32)
+        flash = 0.0
+        for at, (ax, ay), (bx, by), bulge in cuts:
+            age = (t - at) % 1.0
+            if age > 0.42:
+                continue
+            head = smooth(0.0, 0.085, age)                           # the cut is made in three frames
+            tail = smooth(0.06, 0.36, age) * 0.92                    # and closes behind the blade
+            power = 1.0 - smooth(0.10, 0.40, age)
+            im, d = canvas()
+            d.polygon(crescent(ax, ay, bx, by, bulge, 6.4, tail, max(head, tail + 0.04)), fill=1.0)
+            blade = np.asarray(im, dtype=np.float32)
+            core = np.maximum(core, blur(blade, 0.35) * power)
+            glow = np.maximum(glow, np.clip(blur(blade, 2.8) * 2.3, 0, 1) * power)
+            flash = max(flash, power * (1 - smooth(0.0, 0.3, age)))
+        rim = np.exp(-((sd - 0.5) / (1.5 + 1.1 * flash)) ** 2) * (0.42 + 0.5 * flash)
+        level = np.clip(core + glow * 0.5 + rim * 0.75, 0, 1)
+        alpha = np.clip(np.maximum(np.maximum(core, glow * 0.85), rim), 0, 1)
+        col = ramp(level, [(0.0, (0.75, 0.10, 0.05)), (0.35, (1.0, 0.42, 0.16)), (0.7, (1.0, 0.86, 0.66)), (1.0, (1.0, 1.0, 1.0))])
+        frames[i] = down(col, alpha * WIN)
     return frames
 
 
 EFFECTS = {
     "flames": {"label": "Flames", "icon": "execute", "button": 72, "centre": (64, 80), "seconds": 1.6, "blend": "ADD", "frames": flames},
     "embers": {"label": "Embers", "icon": "heroicStrike", "button": 72, "centre": (64, 70), "seconds": 2.4, "blend": "ADD", "frames": embers},
-    "storm": {"label": "Storm", "icon": "overpower", "button": 72, "centre": (64, 64), "seconds": 1.4, "blend": "ADD", "frames": storm},
+    "storm": {"label": "Storm", "icon": "thunderClap", "button": 72, "centre": (64, 64), "seconds": 1.4, "blend": "ADD", "frames": storm},
     "blood": {"label": "Blood", "icon": "victoryRush", "button": 72, "centre": (64, 56), "seconds": 3.2, "blend": "BLEND", "frames": blood},
-    "warcry": {"label": "War cry", "icon": "battleShout", "button": 68, "centre": (64, 80), "seconds": 1.8, "blend": "ADD", "frames": warcry},
-    "steel": {"label": "Steel", "icon": "revenge", "button": 72, "centre": (64, 64), "seconds": 2.2, "blend": "BLEND", "frames": steel},
+    "warcry": {"label": "War cry", "icon": "battleShout", "button": 62, "centre": (64, 64), "seconds": 1.8, "blend": "ADD", "frames": warcry},
+    "steel": {"label": "Steel", "icon": "revenge", "button": 72, "centre": (64, 64), "seconds": 2.6, "blend": "BLEND", "frames": steel},
+    "slash": {"label": "Slash", "icon": "overpower", "button": 72, "centre": (64, 64), "seconds": 1.5, "blend": "ADD", "frames": slash},
 }

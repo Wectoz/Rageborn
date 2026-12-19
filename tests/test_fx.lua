@@ -66,7 +66,7 @@ return {
 {"by default Execute's button is on fire, and every default names an effect there is", function()
   RagebornDB = nil; DB:Init("Bob-Realm")
   assert(DB:Alert("execute").glowStyle == "flames" and DB:Alert("execute").glowTint == false)
-  assert(DB:Alert("overpower").glowStyle == "storm" and DB:Alert("revenge").glowStyle == "steel" and DB:Alert("victoryRush").glowStyle == "blood")
+  assert(DB:Alert("overpower").glowStyle == "slash" and DB:Alert("clapPull").glowStyle == "storm" and DB:Alert("revenge").glowStyle == "steel" and DB:Alert("victoryRush").glowStyle == "blood")
   assert(DB:Alert("battleShout").glowStyle == "warcry" and DB:Alert("rageDump").glowStyle == "embers")
   for _, def in ipairs(ns.Data.ALERTS) do
     local style = DB:Alert(def.key).glowStyle
@@ -79,6 +79,17 @@ return {
   DB:Init("Bob-Realm")
   assert(DB:Alert("execute").glowStyle == "flames" and DB:Alert("overpower").glowStyle == "ants" and DB:Alert("racial").glowStyle == "procLoop")
   assert(DB:Profile().defaultsV == 16 and DB:Profile().glowFx == 1)
+  -- a glow colour the player chose still shows on the effect (Tint); the spell's own colour leaves the effect in its colours
+  local own = DB:Alert("revenge").glowColor
+  RagebornDB = { profiles = { ["Bob-Realm"] = { defaultsV = 16, alerts = {
+    execute = { glowStyle = "procLoop", glowColor = { r = 0, g = 0, b = 1 } },
+    revenge = { glowStyle = "procLoop", glowColor = { r = own.r, g = own.g, b = own.b } },
+    racial = { glowStyle = "procLoop", glowColor = { r = 0, g = 0, b = 1 } },
+    overpower = { glowStyle = "ants", glowColor = { r = 0, g = 0, b = 1 } } } } } }
+  DB:Init("Bob-Realm")
+  assert(DB:Alert("execute").glowStyle == "flames" and DB:Alert("execute").glowTint == true and DB:Alert("execute").glowColor.b == 1)
+  assert(DB:Alert("revenge").glowStyle == "steel" and DB:Alert("revenge").glowTint == false)
+  assert(DB:Alert("racial").glowTint == false and DB:Alert("overpower").glowTint == false)        -- no effect there: nothing to tint
   -- back on the proc loop by the player's hand: it stays there
   DB:Alert("execute").glowStyle = "procLoop"; DB:Init("Bob-Realm"); assert(DB:Alert("execute").glowStyle == "procLoop")
   -- a marker from a newer version, or one that is no number, is left alone or mended
