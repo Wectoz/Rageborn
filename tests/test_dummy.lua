@@ -437,6 +437,27 @@ T("a client that won't say when you are hit: no run in a fight there, and a figh
   CreateFrame, ns.Dummy = make, D
   assert(ok, err) end),
 
+T("a run that can't start leaves no caption behind, and Stop always closes the caption", function()
+  -- loaded afresh: the caption has never been built, as on the first /rb dummy after login
+  local first = #made
+  local ok, err = pcall(function()
+    local D2 = Stub.load("Dummy.lua", ns).Dummy
+    local function caption() for i = first + 1, #made do if rawget(made[i], "head") then return made[i] end end end
+    for _, d in ipairs(Data.ALERTS) do DB:Alert(d.key).enabled = false end
+    assert(D2:Start() == L.DUMMY_NOTHING and not D2:IsOn())
+    assert(caption() == nil or caption().shown == false, "an empty caption is left on screen")
+    DB:Alert("execute").enabled = true
+    assert(D2:Start("overpower"):find("switched off")); assert(caption() == nil or caption().shown == false)
+    assert(D2:Start("execute") == nil and caption().shown == true)
+    caption().stop.scripts.OnClick(); assert(not D2:IsOn() and caption().shown == false)
+    -- a caption that is up with no run behind it (whatever put it there) still closes
+    caption():Show(); caption().stop.scripts.OnClick(); assert(caption().shown == false)
+    caption():Show(); D2:Command("stop"); assert(caption().shown == false)
+    caption():Show(); caption().next.scripts.OnClick(); assert(caption().shown == false)
+  end)
+  ns.Dummy = D
+  assert(ok, err) end),
+
 T("an alert that plays again in another scene pops as new, and an evaluator that fails leaves the engine's memory its own", function()
   D:Start("execute"); play(1.2)
   local a = A:Frame("execute"); assert(a.shown)

@@ -4,8 +4,6 @@ Stub.regions = {}
 CreateFrame = function(kind, _, parent) local w = Stub.widget(); w.kind, w.parent = kind, parent; made[#made + 1] = w; return w end
 InCombatLockdown = function() return false end
 UIParent, GameFontNormal, ChatFontNormal = Stub.widget(), Stub.widget(), Stub.widget()
-StaticPopupDialogs = {}
-StaticPopup_Show = function() end
 ACCEPT, CANCEL = "Accept", "Cancel"
 C_Texture = { GetAtlasInfo = function() return {} end }
 local wheel
@@ -75,7 +73,7 @@ return {
   e.glowTint, e.glowStyle, r.glowStyle = false, "flames", "procLoop"
   o.glowColor.r, o.glowColor.g, o.glowColor.b = 0.1, 0.2, 0.9
   O:Select("alert", "overpower")
-  local asked; StaticPopup_Show = function(_, _, _, fn) asked = fn end
+  local asked; O.Ask = function(_, _, fn) asked = fn end
   for _, w in ipairs(made) do
     if w.kind == "Button" and w.scripts.OnClick and rawget(w, "text") and w.text.calls.SetText and w.text.calls.SetText[1] == ns.L.OPT_GLOW_COLOUR_ALL then w.scripts.OnClick(w) end
   end
@@ -85,7 +83,7 @@ return {
 {"Colour to all answered after the profile was switched writes nothing", function()
   local o = DB:Alert("overpower"); o.glowColor.r, o.glowColor.g, o.glowColor.b = 0.1, 0.2, 0.9
   O:Select("alert", "overpower")
-  local asked; StaticPopup_Show = function(_, _, _, fn) asked = fn end
+  local asked; O.Ask = function(_, _, fn) asked = fn end
   for _, w in ipairs(made) do
     if w.kind == "Button" and w.scripts.OnClick and rawget(w, "text") and w.text.calls.SetText and w.text.calls.SetText[1] == ns.L.OPT_GLOW_COLOUR_ALL then w.scripts.OnClick(w) end
   end

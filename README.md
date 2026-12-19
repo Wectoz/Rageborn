@@ -36,11 +36,11 @@ Everything starts off, so installing it changes nothing on your screen. Type `/r
 
 You only see alerts for abilities your character actually has.
 
-**Looks.** Procs use the game's own proc art, at the sides of your character or above it, drawn calm and all at the same brightness. Four colours tell you what kind of thing it is: amber for an attack you can press, steel for protection and upkeep, blood red for your Fury buffs, scarlet for react now. Three sizes do the same: small for effects running on you, medium for counters, large for Execute and danger. Procs that can be up together are told apart by side and size, so they don't cover each other. Cooldowns and reminders are icons in rows under your character. Every alert can have its own design, colour, opacity, size and place on screen. The Gallery sorts every design into four categories, and any of them can go on any alert: the game's art, a cyber sigilism set (thin, sharp, thorned linework that curves around your character), painted art meant to look like it shipped with the old game, and plain rings, bars and frames.
+**Looks.** Procs start on a cyber sigilism set made for Rageborn: thin, sharp linework at the sides of your character or above it, drawn calm. The game's own proc art is one click away in the Gallery; it stands around your character the same way and takes the same size, opacity and side settings. Four colours tell you what kind of thing it is: amber for an attack you can press, steel for protection and upkeep, blood red for your Fury buffs, scarlet for react now. Three sizes do the same: small for effects running on you, medium for counters, large for Execute and danger. Procs that are usually up together are told apart by side and size. Cooldowns and reminders are icons in rows under your character. Every alert can have its own design, colour, opacity, size and place on screen. The Gallery sorts every design into four categories, and any of them can go on any alert: the game's art, a cyber sigilism set (thin, sharp, thorned linework that curves around your character), painted art meant to look like it shipped with the old game, and plain rings, bars and frames.
 
 ![Procs that fire together stay apart](docs/showcase/03-together.png)
 
-**Stacks and timers you can read.** Stacks are a row of gem sockets, like combo points: Gore Drinker shows three gems under your character and a claw mark at each side, and each attack empties one. You can drag the gems anywhere with `/rb move`. Sunder Armor is a plain big number on its icon that turns gold at five. Shield Wall, Last Stand and other lasting effects show their time left on the icon and dim as it runs out.
+**Stacks and timers you can read.** Stacks are a row of gem sockets, like combo points: Gore Drinker shows three gems under your character beside its mark at your left, and each attack empties one. You can drag the gems anywhere with `/rb move`. Sunder Armor is a plain big number on its icon that turns gold at five. Last Stand, Recklessness and the other cooldowns in the rows show their time left on the icon and dim as it runs out.
 
 ![Gem sockets for stacks](docs/showcase/04-stacks.png)
 
@@ -66,7 +66,7 @@ You only see alerts for abilities your character actually has.
 |---|---|
 | `/rb` | Open or close the settings |
 | `/rb test` | Show all your alerts so you can see how they look |
-| `/rb move` | Drag alerts where you want them. The settings window steps aside; click Done or press Escape to lock them |
+| `/rb move` | Drag alerts where you want them, and click one to change its size, colour and more on the spot. The settings window steps aside; click Done or press Escape to lock them |
 | `/rb reset` | Put the current profile back to its defaults |
 | `/rb ready` | Check your flask, elixirs, food and weapon stones now |
 | `/rb sounds` | Turn all sounds on or off |
@@ -83,7 +83,7 @@ You only see alerts for abilities your character actually has.
 
 ## Action bar addons
 
-The glow finds buttons on the default bars, EllesmereUI, Dominos, Bartender4 and ElvUI, and on any bar built on LibActionButton, which includes ConsolePort's controller bar. Playing with a controller on the normal bars works too: the glow sits on the button, however you press it. I only use EllesmereUI and the default bars myself, so the rest are untested. If the glow doesn't show up on yours, let me know which one you run.
+The glow finds buttons on the default bars, EllesmereUI, Dominos, Bartender4 and ElvUI, and on any bar built on LibActionButton, which includes ConsolePort's controller bar. Playing with a controller on the normal bars works too: the glow sits on the button, however you press it. With the game's own controller interface, and with Controller Forever on top of it, the alerts show as always, but the glow does not reach the controller's own bars yet. I only use EllesmereUI and the default bars myself, so the rest are untested. If the glow doesn't show up on yours, let me know which one you run.
 
 ## Good to know
 

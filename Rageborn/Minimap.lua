@@ -55,7 +55,7 @@ end
 
 function Button:Start()
     if button or not Minimap then return end
-    button = CreateFrame("Button", nil, Minimap)
+    button = U.MakeIn(Minimap, "Button")
     button:SetSize(31, 31)
     button:SetFrameStrata("MEDIUM")
     button:SetFrameLevel(8)
